@@ -1,0 +1,16 @@
+**/node_modules
+**/target
+**/.nuxt
+**/.output
+**/.DS_Store
+.git
+/data
+/media
+/design
+/artifacts
+/apps/apple
+# В образе своя версия Rust; файл заставил бы rustup качать ещё одну
+rust-toolchain.toml
+**/.env
+**/.env.*
+!.env.example

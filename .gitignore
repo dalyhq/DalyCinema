@@ -1,0 +1,41 @@
+# Зависимости и сборки
+node_modules/
+target/
+.nuxt/
+.output/
+dist/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Собирает xcodegen из locales/
+/apps/apple/Shared/Languages/
+
+# Секреты и личные данные
+.env
+.env.*
+!.env.example
+*.pem
+# Открытый ключ выпусков: им приложение для Windows сверяет обновление
+!apps/windows/Core/release-key.pem
+*.key
+*.p12
+
+# Медиа, кэш и данные локального сервера
+/data/
+/media/
+
+# Скриншоты пересобирает tools/shot.mjs; в репозитории — только листы сравнения design/compare-*.jpg
+design/shots/
+artifacts/
+
+.DS_Store
+.claude/settings.local.json
+.claude/worktrees/
+
+# Собранные плагины
+*.wasm
+__pycache__/
+
+# Готовые приложения для сайта (ops/apps.sh)
+/build/

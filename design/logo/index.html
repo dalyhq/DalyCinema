@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DalyCinema · логотип</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0c; --panel: #131316; --panel-2: #1a1a1f; --line: #26262c; --text: #f3f3f5; --muted: #9c9ca6;
+    --radius: 20px; --accent: #f7a43a;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 Onest, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 32px; }
+  header { padding: 48px 0 28px; }
+  h1 { font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 8px; }
+  header > p { margin: 0; color: var(--muted); max-width: 720px; }
+
+  /* Переключатели */
+  .controls { display: grid; gap: 10px; margin-top: 24px; }
+  .ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ctl > span { width: 92px; flex: none; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 9px; padding: 7px 14px; border-radius: 999px; min-height: 38px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-weight: 500; font-size: 14px; cursor: pointer;
+  }
+  .pill:has(i) { padding-left: 8px; }
+  .pill[aria-pressed="true"] { color: var(--text); border-color: #4c4c56; background: var(--panel-2); }
+  .pill i { width: 22px; height: 22px; border-radius: 50%; display: block; flex: none; }
+  .pill em { font-style: normal; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
+
+  section.block { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; margin-bottom: 28px; }
+  .block > h2, .section-title { margin: 0 0 6px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .section-title { margin: 8px 0 16px; }
+  .note { margin: 0; color: var(--muted); font-size: 14px; }
+  .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin: 0 0 10px; }
+
+  .chosen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 1.7fr; gap: 16px; margin-top: 22px; align-items: end; }
+  .chosen figure { margin: 0; display: grid; justify-items: center; gap: 10px; }
+  .chosen img { width: min(170px, 100%); height: auto; display: block; }
+  .chosen img.sq { width: min(140px, 82%); border-radius: 23%; margin-bottom: 10%; }
+  .chosen img.tinted { background: linear-gradient(180deg, #2a2418, #121008); }
+  .chosen .wide img { width: 100%; max-width: 300px; border-radius: 14px; margin-bottom: 10%; }
+  .chosen figcaption { display: grid; justify-items: center; gap: 2px; font-size: 14px; text-align: center; }
+  .chosen figcaption span { color: var(--muted); font-size: 13px; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--panel-2); padding: 1px 6px; border-radius: 6px; }
+  @media (max-width: 1000px) { .chosen { grid-template-columns: repeat(2, minmax(0, 1fr)); } .chosen .wide { grid-column: 1 / -1; } }
+
+  /* Матрица цвет × отделка */
+  .matrix { display: grid; grid-template-columns: 150px repeat(3, minmax(0, 1fr)); gap: 14px 16px; margin-top: 24px; align-items: center; }
+  .matrix .colhead { font-size: 13px; color: var(--muted); text-align: center; }
+  .matrix .rowhead { display: grid; gap: 2px; }
+  .matrix .rowhead b { font-weight: 600; }
+  .matrix .rowhead span { color: var(--muted); font-size: 13px; }
+  .matrix button { background: none; border: 0; padding: 6px; border-radius: 26px; cursor: pointer; display: grid; place-items: center; }
+  .matrix button[aria-pressed="true"] { background: var(--panel-2); box-shadow: inset 0 0 0 1px #4c4c56; }
+  .matrix svg { width: min(112px, 100%); height: auto; display: block; filter: drop-shadow(0 12px 22px rgba(0,0,0,.45)); }
+  .matrix .rowhead.ref { opacity: .72; }
+
+  .family { margin-top: 28px; display: grid; gap: 10px; justify-items: center; }
+  .dock { width: max-content; max-width: 100%; display: flex; align-items: flex-end; gap: 14px; padding: 10px 14px; border-radius: 22px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); }
+  .dock figure { margin: 0; display: grid; justify-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .dock img, .dock svg { width: 64px; height: 64px; display: block; }
+  .dock .sep { width: 1px; align-self: stretch; background: rgba(255,255,255,.14); margin: 4px 2px 22px; }
+
+  /* Карточки знаков */
+  .marks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding-bottom: 36px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; display: grid; gap: 22px; min-width: 0; align-content: start; }
+  .card > * { min-width: 0; }
+  .card.focus { border-color: color-mix(in oklab, var(--accent) 55%, var(--line)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent); }
+  .top { display: grid; grid-template-columns: 148px 1fr; gap: 22px; align-items: center; }
+  .top svg { width: 148px; height: 148px; display: block; filter: drop-shadow(0 18px 30px rgba(0,0,0,.45)); }
+  .card h3 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .badge.pick { background: var(--accent); }
+  .badge { font-size: 12px; font-weight: 600; color: #0a0a0c; background: var(--text); padding: 2px 8px; border-radius: 999px; letter-spacing: 0; }
+  .pros { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; }
+  .pros li { color: var(--muted); padding-left: 18px; position: relative; }
+  .pros li::before { position: absolute; left: 0; top: 0; }
+  .pros li.plus::before { content: '+'; color: #7fd49a; }
+  .pros li.minus::before { content: '−'; color: #f08a8a; }
+  .use { margin-top: 12px; padding: 6px 12px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font-size: 13px; cursor: pointer; }
+  .card.focus .use { color: var(--text); border-color: #4c4c56; }
+  .sizes { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .sizes svg { display: block; }
+  .surfaces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .surface { border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 96px; overflow: hidden; }
+  .surface.dark { background: #000; }
+  .surface.light { background: #f4f4f6; color: #111; }
+  .surface.tv { background: radial-gradient(120% 120% at 50% 0%, #1d1f26, #08080a 70%); justify-content: center; }
+  .lockup { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 21px; letter-spacing: -0.025em; white-space: nowrap; }
+  .lockup svg { flex: none; }
+  .tab { display: flex; align-items: center; gap: 8px; background: #2a2a31; border-radius: 10px 10px 0 0; padding: 8px 12px; font-size: 13px; color: #d9d9e0; width: max-content; max-width: 100%; white-space: nowrap; overflow: hidden; }
+  .home { display: grid; justify-items: center; gap: 6px; font-size: 12px; color: #fff; }
+  .tvicon { display: grid; justify-items: center; gap: 6px; font-size: 11px; color: #cfd0d6; }
+  .tvicon svg { display: block; border-radius: 9px; box-shadow: 0 10px 24px rgba(0,0,0,.6); }
+
+  /* Цвет в интерфейсе */
+  .heroes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+  .hero { position: relative; border-radius: 16px; overflow: hidden; min-height: 330px; display: flex; flex-direction: column; justify-content: flex-end; isolation: isolate; cursor: pointer; border: 1px solid transparent; }
+  .hero[aria-pressed="true"] { border-color: #55555f; }
+  .hero .art { position: absolute; inset: 0; z-index: -1;
+    background:
+      radial-gradient(14% 11% at 72% 26%, #e9e3d4 0 40%, rgba(233,227,212,.25) 60%, transparent 100%),
+      linear-gradient(180deg, #161d29 0%, #2a3242 55%, #1c212c 100%); }
+  .hero .art::before { content: ''; position: absolute; inset: 40% 0 0 0; background: #0b0d12;
+    clip-path: polygon(0 30%, 14% 8%, 26% 22%, 40% 0, 55% 26%, 68% 12%, 82% 30%, 100% 10%, 100% 100%, 0 100%); }
+  .hero .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, rgba(8,8,10,.92) 78%); }
+  .hero .meta { padding: 16px; display: grid; gap: 9px; }
+  .hero small { color: #b7b7c0; font-size: 12px; }
+  .hero h4 { margin: 0; font-size: 22px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
+  .hero .row { display: flex; gap: 8px; align-items: center; }
+  .hero .play { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px; padding: 10px 12px; font-weight: 600; font-size: 14px; background: var(--a); color: var(--on); }
+  .hero .play svg { width: 12px; height: 12px; }
+  .hero .ghost { width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; font-size: 20px; line-height: 1; }
+  .hero .progress { height: 4px; border-radius: 4px; background: rgba(255,255,255,.16); overflow: hidden; }
+  .hero .progress i { display: block; height: 100%; width: 38%; background: var(--a); border-radius: 4px; }
+  .hero .track { font-size: 12px; color: #cfcfd6; display: flex; align-items: center; gap: 6px; }
+  .hero .track b { width: 6px; height: 6px; border-radius: 50%; background: var(--a); flex: none; }
+  .hero .skip { position: absolute; top: 14px; right: 14px; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+    background: rgba(10,10,12,.55); border: 1px solid color-mix(in oklab, var(--a) 70%, transparent); color: #fff; }
+  .hero .cap { position: absolute; top: 14px; left: 14px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .hero .cap i { width: 10px; height: 10px; border-radius: 50%; background: var(--a); }
+
+  /* Названия */
+  .names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+  .name { text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: grid; gap: 12px; cursor: pointer; align-content: start; }
+  .name[aria-pressed="true"] { border-color: color-mix(in oklab, var(--accent) 60%, var(--line)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 30%, transparent); }
+  .name .lockup { font-size: 23px; }
+  .name .say { font-size: 13px; color: var(--muted); }
+  .name .pros { margin: 0; }
+
+  footer { color: var(--muted); font-size: 13px; padding: 0 0 48px; }
+
+  @media (max-width: 1000px) {
+    .marks { grid-template-columns: 1fr; }
+    .heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .names { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px; }
+    header { padding-top: 28px; }
+    h1 { font-size: 28px; }
+    .ctl > span { width: 100%; }
+    section.block { padding: 20px 16px; }
+    .matrix { grid-template-columns: 74px repeat(3, minmax(0, 1fr)); gap: 10px 6px; }
+    .matrix .rowhead span { display: none; }
+    .matrix .colhead { font-size: 11px; }
+    .matrix button { padding: 3px; border-radius: 18px; }
+    .dock { gap: 8px; padding: 8px 10px; }
+    .dock img, .dock svg { width: 48px; height: 48px; }
+    .top { grid-template-columns: 112px 1fr; gap: 16px; }
+    .top svg { width: 112px; height: 112px; }
+    .surfaces { grid-template-columns: 1fr; }
+    .heroes { grid-template-columns: 1fr; }
+    .names { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Логотип DalyCinema</h1>
+    <p>Шесть идей знака, три цвета без градиента и три отделки иконки. Почерк общий с DalyWave: один простой знак на поле, скруглённые концы линий, та же форма иконки и шрифт Onest. Свой у DalyCinema — цвет. Переключатели меняют всю страницу; клик по иконке в сравнении или по карточке названия — тоже.</p>
+    <div class="controls">
+      <div class="ctl" id="ctl-color"><span>Цвет</span></div>
+      <div class="ctl" id="ctl-finish"><span>Отделка</span></div>
+      <div class="ctl" id="ctl-name"><span>Название</span></div>
+    </div>
+  </header>
+
+  <section class="block" aria-labelledby="chosen-title">
+    <h2 id="chosen-title">Выбрано: «Проектор» на янтаре</h2>
+    <p class="note">Основная иконка — плоская; «Со светом» — альтернативная в настройках приложения, как у DalyWave «Ночь» и «Закат». Все файлы собирает <code>bun tools/brand.mjs</code> в <code>design/brand/</code>.</p>
+    <div class="chosen">
+      <figure><img src="../brand/icon-macos-1024.png" alt=""><figcaption><b>Основная</b><span>плоский янтарь</span></figcaption></figure>
+      <figure><img src="../brand/icon-macos-1024-light.png" alt=""><figcaption><b>Со светом</b><span>альтернативная</span></figcaption></figure>
+      <figure><img class="sq" src="../brand/icon-1024-dark.png" alt=""><figcaption><b>Тёмная тема</b><span>iOS и macOS 26</span></figcaption></figure>
+      <figure><img class="sq tinted" src="../brand/icon-ios-tinted-1024.png" alt=""><figcaption><b>Монохромная</b><span>система тонирует сама</span></figcaption></figure>
+      <figure class="wide"><img src="../brand/icon-tvos-1280.png" alt=""><figcaption><b>Apple TV</b><span>1280 × 768, слои для параллакса в tv/</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="matrix-title">
+    <h2 id="matrix-title">Цвет и отделка: <span id="matrix-mark"></span></h2>
+    <p class="note">Один знак во всех сочетаниях. Знак для сравнения выбирается кнопкой «Сравнить этот» в карточке ниже. Фиолетовый — из черновика спецификации, только чтобы было видно разницу.</p>
+    <div class="matrix" id="matrix"></div>
+    <div class="family">
+      <div class="dock" id="dock"></div>
+      <p class="note">Рядом с DalyWave на панели Dock: родство по форме, разница по цвету.</p>
+    </div>
+  </section>
+
+  <h2 class="section-title">Варианты знака</h2>
+  <main class="marks" id="marks"></main>
+
+  <section class="block" aria-labelledby="ui-title">
+    <h2 id="ui-title">Цвет в интерфейсе</h2>
+    <p class="note">Фирменный цвет в приложении — только для главного действия, прогресса и активной дорожки, остальное нейтральное и тёмное: картинку красит сам фильм. Кадр — заглушка, одинаковая для всех цветов.</p>
+    <div class="heroes" id="heroes"></div>
+  </section>
+
+  <section class="block" aria-labelledby="names-title">
+    <h2 id="names-title">Название</h2>
+    <p class="note">Все варианты — в семье Daly. Выбранное подставляется во все надписи на странице: на домашнем экране, во вкладке браузера, на Apple TV.</p>
+    <div class="names" id="names"></div>
+  </section>
+
+  <footer>Каждый знак работает одним цветом: чёрным, белым и в монохромной теме iOS. Ссылка на страницу хранит выбранные знак, цвет, отделку и название.</footer>
+</div>
+<script>
+// ——— Цвета: один основной тон, без перехода между оттенками ———
+const colors = {
+  amber:  { name: 'Янтарь', note: 'свет проектора · выбран', base: '#EE8E16', hi: '#FFC572', lo: '#A9540A', ink: '#fff', glow: '#F7A43A', on: '#1a1104', dark: '#100d0a' },
+  velvet: { name: 'Бархат', note: 'кресла и занавес', base: '#A3182E', hi: '#E14B5E', lo: '#5C0916', ink: '#fff', glow: '#F0475F', on: '#fff', dark: '#100a0b' },
+  teal:   { name: 'Бирюза', note: 'холодная половина кинограйда', base: '#0D968E', hi: '#52DCCD', lo: '#034E49', ink: '#fff', glow: '#2FD3C3', on: '#04201d', dark: '#090f0e' },
+  draft:  { name: 'Фиолетовый', note: 'из черновика, для сравнения', base: '#7545F5', hi: '#AE92FF', lo: '#3A1AA8', ink: '#fff', glow: '#A277FF', on: '#fff', dark: '#0c0a12', ref: true },
+};
+const finishes = {
+  flat:  { name: 'Плоский', short: 'Плоский', note: 'знак белый, поле — фирменный цвет' },
+  dark:  { name: 'Тёмный', short: 'Тёмный', note: 'почти чёрное поле, знак в цвете' },
+  light: { name: 'Один тон со светом', short: 'Со светом', note: 'тот же цвет светлее в углу, как пятно проектора' },
+};
+const names = [
+  { id: 'DalyCinema', say: 'Дейли Синема', pros: ['Сразу понятно: Wave — музыка, Cinema — кино', 'Работает на любом языке'], cons: ['Длинное: 10 букв, под иконкой iPhone помещается впритык'] },
+  { id: 'DalyKino', say: 'Дейли Кино', pros: ['Коротко, по-русски, украински и немецки понятно без перевода', 'Звучит тепло, не как сервис'], cons: ['Для англоязычных «kino» экзотика', 'Рядом Кинопоиск и kino.pub'] },
+  { id: 'DalyCine', say: 'Дейли Сине', pros: ['Коротко; «cine» — кино во французском, испанском, итальянском'], cons: ['По-русски чтение неочевидно: «сине» или «сайн»'] },
+  { id: 'DalyFrame', say: 'Дейли Фрейм', pros: ['Кадр; современно и нейтрально', 'Хорошо ложится на знаки «Видоискатель» и «Широкий кадр»'], cons: ['Не говорит, что это кино', 'Samsung The Frame'] },
+  { id: 'DalyScreen', say: 'Дейли Скрин', pros: ['Экран — одинаково про телефон, Mac и телевизор'], cons: ['Звучит технически, как программа для записи экрана'] },
+  { id: 'Dalyfin', say: 'Дейлифин', pros: ['Как папка проекта, коротко'], cons: ['Читается как форк Jellyfin — для открытого проекта путает', 'Не связано по смыслу с DalyWave'] },
+];
+
+// ——— Геометрия ———
+function smoothPath(pts) {
+  const p = [pts[0], ...pts, pts[pts.length - 1]];
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < p.length - 2; i++) {
+    const [x0, y0] = p[i - 1], [x1, y1] = p[i], [x2, y2] = p[i + 1], [x3, y3] = p[i + 2];
+    const c1 = [x1 + (x2 - x0) / 6, y1 + (y2 - y0) / 6];
+    const c2 = [x2 - (x3 - x1) / 6, y2 - (y3 - y1) / 6];
+    d += `C${c1[0].toFixed(2)} ${c1[1].toFixed(2)} ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} ${x2} ${y2}`;
+  }
+  return d;
+}
+// Суперэллипс — форма иконок iOS и macOS, как у DalyWave
+function squircle(size, n = 5, steps = 240) {
+  const a = size / 2;
+  let d = '';
+  for (let i = 0; i <= steps; i++) {
+    const t = 2 * Math.PI * i / steps;
+    const c = Math.cos(t), s = Math.sin(t);
+    d += (i ? 'L' : 'M') + (a + a * Math.sign(c) * Math.abs(c) ** (2 / n)).toFixed(2) + ' ' + (a + a * Math.sign(s) * Math.abs(s) ** (2 / n)).toFixed(2);
+  }
+  return d + 'Z';
+}
+const SQ = squircle(100);
+
+// ——— Знаки (поле 100×100, знак занимает около 68 %) ———
+const marks = [
+  {
+    id: 'projector', name: 'Проектор', pick: true,
+    note: 'Кнопка воспроизведения — это луч проектора, если посмотреть на зал сбоку: слева экран, справа объектив. Стойка и треугольник вместе читаются как D.',
+    pros: ['Своя история: «плей» и кино в одном знаке', 'Не похож на знаки других кинотеатров'], cons: ['Три детали — в 16 пикселях точка объектива почти пропадает'],
+    glyph: (c) => `<g fill="${c}" stroke="${c}" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 25V75" fill="none" stroke-width="10.5"/>
+        <path d="M35 31V69L66 50Z" stroke-width="8"/>
+        <circle cx="82" cy="50" r="7.5" stroke="none"/></g>`,
+  },
+  {
+    id: 'dplay', name: 'D‑плей', scale: .64,
+    note: 'Монограмма: сплошная буква D, в которой вырезан треугольник воспроизведения. Как «Волна‑W» — это и буква названия, и смысл приложения.',
+    pros: ['Самый плотный — лучше всех держится в 16 пикселях и на телевизоре', 'Буква D роднит с Daly'], cons: ['Похожие монограммы «буква + плей» встречаются часто'],
+    glyph: (c, uid) => `<defs><mask id="m-${uid}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
+          <path d="M22 18H46A32 32 0 0 1 46 82H22Z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
+          <path d="M42 37V63L63 50Z" fill="#000" stroke="#000" stroke-width="7" stroke-linejoin="round"/>
+        </mask></defs>
+        <rect x="-20" y="-20" width="140" height="140" fill="${c}" mask="url(#m-${uid})"/>`,
+  },
+  {
+    id: 'hall', name: 'Зал',
+    note: 'Вид из последнего ряда: светящийся экран и силуэты голов перед ним. Самый тёплый и «человеческий» знак — про то, что кино смотрят вместе.',
+    pros: ['Сразу считывается как место, а не как кнопка', 'Хорошо анимируется в заставке: экран загорается, зрители появляются'], cons: ['Головы в 16 пикселях сливаются в волнистый край'],
+    glyph: (c, uid) => `<defs><mask id="m-${uid}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
+          <rect x="12" y="17" width="76" height="52" rx="7" fill="#fff"/>
+          <g fill="#000"><circle cx="24" cy="83" r="15.5"/><circle cx="50" cy="83" r="15.5"/><circle cx="76" cy="83" r="15.5"/></g>
+          <g fill="#fff"><circle cx="24" cy="83" r="11"/><circle cx="50" cy="83" r="11"/><circle cx="76" cy="83" r="11"/></g>
+          <rect x="-20" y="83" width="140" height="40" fill="#000"/>
+        </mask></defs>
+        <rect x="-20" y="-20" width="140" height="140" fill="${c}" mask="url(#m-${uid})"/>`,
+  },
+  {
+    id: 'scope', name: 'Широкий кадр',
+    note: 'Чёрные полосы широкоформатного кино и воспроизведение между ними. Говорит «кино» быстрее всех остальных.',
+    pros: ['Понятно с первого взгляда', 'Полосы — готовый приём для заставки и плеера'], cons: ['Полосы напоминают «равно» и кнопку меню'],
+    glyph: (c) => `<g stroke="${c}" fill="${c}" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17 26H83M17 74H83" stroke-width="10.5" fill="none"/>
+        <path d="M44 40V60L61 50Z" stroke-width="7"/></g>`,
+  },
+  {
+    id: 'reel', name: 'Плёнка',
+    note: 'Ближайший родственник «Волны‑W»: одна линия той же толщины, только с петлёй — лента, которая разматывается с катушки.',
+    pros: ['Почерк DalyWave один в один', 'Линию можно «протянуть» в заставке'], cons: ['Про кино говорит тише всех; петля похожа на рукописную «l»'],
+    glyph: (c) => `<path d="${smoothPath([[12, 73], [30, 73], [52, 67], [65, 51], [61, 32], [46, 25], [33, 33], [32, 51], [45, 66], [68, 73], [88, 73]])}" fill="none" stroke="${c}" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  {
+    id: 'finder', name: 'Видоискатель',
+    note: 'Уголки кадра в широком формате, внутри — воспроизведение. Чистый и строгий знак, хорошо ложится на название DalyFrame.',
+    pros: ['Строгий, «технологичный»', 'Уголки — удобная рамка для выделения в интерфейсе'], cons: ['Похож на камеру или сканер QR-кода'],
+    glyph: (c) => `<path d="M14 42V28H31M69 28H86V42M86 58V72H69M31 72H14V58" fill="none" stroke="${c}" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M43 39V61L61 50Z" fill="${c}" stroke="${c}" stroke-width="7" stroke-linejoin="round"/>`,
+  },
+];
+
+// ——— Отрисовка поля ———
+let uidCounter = 0;
+function paint(color, finish, uid, w, h) {
+  if (finish === 'flat') return { defs: '', fill: color.base, fg: color.ink };
+  if (finish === 'dark') return { defs: '', fill: color.dark, fg: color.glow, ring: 'rgba(255,255,255,.12)' };
+  return {
+    defs: `<radialGradient id="l-${uid}" cx="${w * .2}" cy="${h * .08}" r="${Math.max(w, h) * 1.12}" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="${color.hi}"/><stop offset=".46" stop-color="${color.base}"/><stop offset="1" stop-color="${color.lo}"/></radialGradient>`,
+    fill: `url(#l-${uid})`, fg: color.ink,
+  };
+}
+function icon(mark, color, finish, px, mono) {
+  const uid = 'u' + uidCounter++;
+  let p = paint(color, finish, uid, 100, 100);
+  if (mono === 'black') p = { defs: '', fill: '#000', fg: '#fff', ring: 'rgba(255,255,255,.12)' };
+  if (mono === 'white') p = { defs: '', fill: '#fff', fg: '#000', ring: 'rgba(0,0,0,.1)' };
+  const sc = mark.scale ?? .68;
+  return `<svg width="${px}" height="${px}" viewBox="0 0 100 100" role="img" aria-label="${mark.name}">
+    <defs>${p.defs}<clipPath id="c-${uid}"><path d="${SQ}"/></clipPath></defs>
+    <g clip-path="url(#c-${uid})">
+      <rect width="100" height="100" fill="${p.fill}"/>
+      ${p.ring ? `<path d="${SQ}" fill="none" stroke="${p.ring}" stroke-width="2"/>` : ''}
+      <g transform="translate(50 50) scale(${sc}) translate(-50 -50)">${mark.glyph(p.fg, uid)}</g>
+    </g></svg>`;
+}
+// Иконка Apple TV: 16:10, знак по центру
+function tvIcon(mark, color, finish, w) {
+  const uid = 'u' + uidCounter++;
+  const p = paint(color, finish, uid, 160, 100);
+  const sc = (mark.scale ?? .68) * .72;
+  return `<svg width="${w}" height="${w * 100 / 160}" viewBox="0 0 160 100" role="img" aria-label="${mark.name} на Apple TV">
+    <defs>${p.defs}</defs>
+    <rect width="160" height="100" rx="9" fill="${p.fill}"/>
+    ${p.ring ? `<rect x="1" y="1" width="158" height="98" rx="8" fill="none" stroke="${p.ring}" stroke-width="2"/>` : ''}
+    <g transform="translate(80 50) scale(${sc}) translate(-50 -50)">${mark.glyph(p.fg, uid)}</g></svg>`;
+}
+const playSvg = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>';
+
+// ——— Состояние, хранится в ссылке ———
+const state = { mark: 'projector', color: 'amber', finish: 'flat', name: 'DalyCinema' };
+const fromHash = new URLSearchParams(location.hash.slice(1));
+for (const k of Object.keys(state)) if (fromHash.get(k)) state[k] = fromHash.get(k);
+if (!marks.some((m) => m.id === state.mark)) state.mark = marks[0].id;
+if (!colors[state.color]) state.color = 'amber';
+if (!finishes[state.finish]) state.finish = 'flat';
+if (!names.some((n) => n.id === state.name)) state.name = names[0].id;
+function set(patch) { Object.assign(state, patch); history.replaceState(null, '', '#' + new URLSearchParams(state)); render(); }
+
+function controls() {
+  const pill = (pressed, html, on) => { const b = document.createElement('button'); b.className = 'pill'; b.innerHTML = html; b.setAttribute('aria-pressed', pressed); b.onclick = on; return b; };
+  const c = document.getElementById('ctl-color'), f = document.getElementById('ctl-finish'), n = document.getElementById('ctl-name');
+  [c, f, n].forEach((el) => el.querySelectorAll('button').forEach((b) => b.remove()));
+  for (const [k, v] of Object.entries(colors)) c.append(pill(state.color === k, `<i style="background:${v.base}"></i>${v.name}${v.ref ? '<em>черновик</em>' : ''}`, () => set({ color: k })));
+  for (const [k, v] of Object.entries(finishes)) f.append(pill(state.finish === k, v.name, () => set({ finish: k })));
+  for (const v of names) n.append(pill(state.name === v.id, v.id, () => set({ name: v.id })));
+}
+
+function render() {
+  const color = colors[state.color], mark = marks.find((m) => m.id === state.mark), name = state.name;
+  document.documentElement.style.setProperty('--accent', color.glow);
+  controls();
+
+  // Матрица
+  document.getElementById('matrix-mark').textContent = `«${mark.name}»`;
+  let mx = '<div></div>' + Object.values(finishes).map((f) => `<div class="colhead">${f.name}</div>`).join('');
+  for (const [ck, c] of Object.entries(colors)) {
+    mx += `<div class="rowhead${c.ref ? ' ref' : ''}"><b>${c.name}</b><span>${c.note}</span></div>`;
+    for (const fk of Object.keys(finishes)) {
+      mx += `<button class="${c.ref ? 'ref' : ''}" data-c="${ck}" data-f="${fk}" aria-pressed="${state.color === ck && state.finish === fk}" aria-label="${c.name}, ${finishes[fk].name}">${icon(mark, c, fk, 112)}</button>`;
+    }
+  }
+  const mxEl = document.getElementById('matrix');
+  mxEl.innerHTML = mx;
+  mxEl.querySelectorAll('button').forEach((b) => b.onclick = () => set({ color: b.dataset.c, finish: b.dataset.f }));
+
+  // Dock с DalyWave
+  document.getElementById('dock').innerHTML =
+    `<figure><img src="../ref/dalywave-icon.svg" alt="DalyWave"><figcaption>DalyWave</figcaption></figure><span class="sep"></span>` +
+    Object.entries(finishes).map(([fk, f]) => `<figure>${icon(mark, color, fk, 64)}<figcaption>${f.short}</figcaption></figure>`).join('');
+
+  // Карточки знаков
+  const marksEl = document.getElementById('marks');
+  marksEl.innerHTML = marks.map((m) => {
+    const f = state.finish;
+    return `<article class="card ${m.id === state.mark ? 'focus' : ''}">
+      <div class="top">
+        ${icon(m, color, f, 148)}
+        <div>
+          <h3>${m.name}${m.pick ? '<span class="badge pick">выбран</span>' : ''}${m.id === state.mark ? '<span class="badge">в сравнении</span>' : ''}</h3>
+          <p class="note">${m.note}</p>
+          <ul class="pros">${m.pros.map((x) => `<li class="plus">${x}</li>`).join('')}${m.cons.map((x) => `<li class="minus">${x}</li>`).join('')}</ul>
+          <button class="use" data-m="${m.id}">${m.id === state.mark ? 'Сейчас в сравнении' : 'Сравнить этот'}</button>
+        </div>
+      </div>
+      <div>
+        <p class="label">Размеры: 96, 64, 40, 32, 16</p>
+        <div class="sizes">${[96, 64, 40, 32, 16].map((s) => icon(m, color, f, s)).join('')}</div>
+      </div>
+      <div>
+        <p class="label">Одним цветом</p>
+        <div class="sizes">${icon(m, color, f, 64, 'black')}${icon(m, color, f, 64, 'white')}</div>
+      </div>
+      <div>
+        <p class="label">С названием и в деле</p>
+        <div class="surfaces">
+          <div class="surface dark"><span class="lockup">${icon(m, color, f, 34)}${name}</span></div>
+          <div class="surface light"><span class="lockup">${icon(m, color, f, 34)}${name}</span></div>
+          <div class="surface dark"><span class="home">${icon(m, color, f, 60)}<span>${name}</span></span></div>
+          <div class="surface tv"><span class="tvicon">${tvIcon(m, color, f, 112)}<span>${name}</span></span></div>
+          <div class="surface light" style="align-items:flex-end;padding-bottom:0;grid-column:1/-1"><span class="tab">${icon(m, color, f, 16)}${name} — Продолжить просмотр</span></div>
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+  marksEl.querySelectorAll('.use').forEach((b) => b.onclick = () => { set({ mark: b.dataset.m }); document.getElementById('matrix-title').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+
+  // Цвет в интерфейсе
+  const heroes = document.getElementById('heroes');
+  heroes.innerHTML = Object.entries(colors).map(([ck, c]) => `
+    <div class="hero" role="button" tabindex="0" data-c="${ck}" aria-pressed="${state.color === ck}" style="--a:${c.glow};--on:${c.on}">
+      <div class="art"></div>
+      <span class="cap"><i></i>${c.name}</span>
+      <span class="skip">Пропустить опенинг</span>
+      <div class="meta">
+        <small>Сериал · 2025 · 2 сезона</small>
+        <h4>Северный свет</h4>
+        <div class="row"><button class="play" tabindex="-1">${playSvg}Смотреть С1 Э4</button><button class="ghost" tabindex="-1" aria-label="В список">+</button></div>
+        <div class="progress"><i></i></div>
+        <div class="track"><b></b>Русский · Jaskier · многоголосая · 5.1</div>
+      </div>
+    </div>`).join('');
+  heroes.querySelectorAll('.hero').forEach((h) => {
+    h.onclick = () => set({ color: h.dataset.c });
+    h.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set({ color: h.dataset.c }); } };
+  });
+
+  // Названия
+  const namesEl = document.getElementById('names');
+  namesEl.innerHTML = names.map((n) => `
+    <button class="name" data-n="${n.id}" aria-pressed="${state.name === n.id}">
+      <span class="lockup">${icon(mark, color, state.finish, 32)}${n.id}</span>
+      <span class="say">${n.say}</span>
+      <ul class="pros">${n.pros.map((x) => `<li class="plus">${x}</li>`).join('')}${n.cons.map((x) => `<li class="minus">${x}</li>`).join('')}</ul>
+    </button>`).join('');
+  namesEl.querySelectorAll('.name').forEach((b) => b.onclick = () => set({ name: b.dataset.n }));
+
+  // Фавиконка и заголовок вкладки — текущий выбор
+  const favSvg = icon(mark, color, state.finish, 64).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  let fav = document.querySelector('link[rel="icon"]');
+  if (!fav) { fav = document.createElement('link'); fav.rel = 'icon'; document.head.append(fav); }
+  fav.href = 'data:image/svg+xml,' + encodeURIComponent(favSvg);
+  document.title = `${name} · логотип`;
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Общая логика без интерфейса: собирается и проверяется на любой системе -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>DalyCinema.Core</AssemblyName>
+    <RootNamespace>DalyCinema.Core</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Приложение может обрезаться: отражение здесь — ошибка сборки -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Свои вызовы ICU -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.DateTimeOffset" Alias="Date" />
+    <Using Include="DalyCinema.Core.Words" Static="true" />
+    <InternalsVisibleTo Include="DalyCinema.Core.Tests" />
+    <!-- Открытый ключ, которым проверяется обновление: Updates.cs -->
+    <EmbeddedResource Include="release-key.pem" LogicalName="release-key.pem" />
+    <!-- Словари общие с iPhone, Mac и Android; русский — сами фразы кода -->
+    <EmbeddedResource Include="../../../locales/**/apps.json" LogicalName="words/%(RecursiveDir)apps.json" WithCulture="false" Link="words/%(RecursiveDir)apps.json" />
+  </ItemGroup>
+</Project>

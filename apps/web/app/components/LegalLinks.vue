@@ -1,0 +1,1 @@
+<template><nav class="legal__links" :aria-label="$t('legal.about')"><slot /><NuxtLink to="/privacy">{{ $t('legal.privacy.title') }}</NuxtLink><NuxtLink to="/support">{{ $t('legal.support.title') }}</NuxtLink></nav></template>

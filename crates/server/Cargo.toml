@@ -1,0 +1,73 @@
+[package]
+name = "dalycinema-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "dalycinema_server"
+
+[[bin]]
+name = "dalycinema"
+path = "src/main.rs"
+
+[dependencies]
+dalycinema-indexers = { path = "../indexers" }
+dalycinema-naming = { path = "../naming" }
+dalycinema-markers = { path = "../markers" }
+dalycinema-meaning = { path = "../meaning" }
+dalycinema-plugin = { path = "../plugin" }
+dalycinema-taste = { path = "../taste" }
+dalycinema-torrents = { path = "../torrents" }
+dalycinema-upscale = { path = "../upscale" }
+
+anyhow = "1"
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc"] }
+axum = { version = "0.8.9", features = ["macros", "ws"] }
+axum-extra = { version = "0.12", features = ["cookie-private", "cookie-key-expansion"] }
+base64 = "0.22"
+bytes = "1"
+chardetng = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+dotenvy = "0.15"
+encoding_rs = "0.8"
+flate2 = "1"
+futures-util = "0.3"
+getrandom = "0.4"
+hex = "0.4"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+notify = { version = "8.2", default-features = false, features = ["macos_fsevent"] }
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "http2", "gzip", "stream"] }
+ring = "0.17"
+roxmltree = "0.21"
+resvg = { version = "0.49", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_path_to_error = "0.1"
+sha2 = "0.11"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "migrate", "macros"] }
+subtle = "2.6"
+sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
+thiserror = "2"
+time = "0.3"
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time", "process", "io-util", "fs"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", features = ["compression-br", "compression-gzip", "fs", "limit", "set-header", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
+wasmtime = { version = "52", default-features = false, features = ["cranelift", "pooling-allocator", "runtime", "std"] }
+dolby_vision = "3.5.0"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
+[dev-dependencies]
+wat = "1"
+tempfile = "3"

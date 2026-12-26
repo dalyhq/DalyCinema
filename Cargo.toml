@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "1.2.0"
+edition = "2024"
+rust-version = "1.99"
+license = "PolyForm-Noncommercial-1.0.0"
+# Единственное место, где записан адрес репозитория для кода; остальные файлы меняет tools/version.py
+repository = "https://github.com/dalyhq/DalyCinema"
+publish = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "symbols"
+
+# Отпечатки звука и разбор картинок без оптимизации в разы медленнее самого ffmpeg
+[profile.dev.package."*"]
+opt-level = 2
+
+# Сравнение тысяч описаний и сборка каталога в признаки: то же самое
+[profile.dev.package.dalycinema-meaning]
+opt-level = 2
+
+[profile.dev.package.dalycinema-taste]
+opt-level = 2
+
+# Сеть, которая рисует кадры: без оптимизации она в десятки раз медленнее
+[profile.dev.package.dalycinema-upscale]
+opt-level = 3
+
+# Полная отладочная информация раздувала target до 50 ГБ; для следа ошибки хватает номеров строк
+[profile.dev]
+debug = "line-tables-only"

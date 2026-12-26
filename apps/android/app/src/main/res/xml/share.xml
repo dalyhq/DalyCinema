@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Только картинки, которыми делятся: остальной кэш наружу не отдаём -->
+<paths><cache-path name="share" path="share/" /></paths>

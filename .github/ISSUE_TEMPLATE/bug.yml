@@ -1,0 +1,21 @@
+name: Ошибка · Bug
+description: Что-то работает не так
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось · What happened
+      description: Что вы сделали, чего ждали и что вышло. Названия фильмов и адреса писать не нужно.
+    validations: { required: true }
+  - type: textarea
+    id: about
+    attributes:
+      label: Сведения о сервере · Server details
+      description: «Управление → Сервер → Состояние → Скопировать сведения». У просмотра — ещё и отчёт из «Журнала просмотра».
+      render: text
+  - type: input
+    id: where
+    attributes:
+      label: Где · Where
+      placeholder: Сайт в Safari, iPhone, Android TV, Meta Quest…

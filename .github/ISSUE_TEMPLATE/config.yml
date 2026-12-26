@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Дыра в безопасности · Security issue
+    url: https://github.com/dalyhq/DalyCinema/security/advisories/new
+    about: Не пишите о ней здесь. Please do not report it publicly.
+  - name: Как поставить и настроить · Installation guide
+    url: https://github.com/dalyhq/DalyCinema/blob/main/docs/self-hosting.md
+    about: Установка, вход, медиатека, приложения

@@ -1,0 +1,13 @@
+{
+  "id": "dalycinema",
+  "name": "DalyCinema",
+  "version": "1.2.0",
+  "description": "Home cinema server: movies, series and anime from your own files, with apps for phones, TVs, computers and headsets.",
+  "logo": "dalycinema.svg",
+  "links": {
+    "github": "https://github.com/dalyhq/DalyCinema",
+    "website": "https://github.com/dalyhq/DalyCinema",
+    "docs": "https://github.com/dalyhq/DalyCinema/blob/main/docs/self-hosting.md"
+  },
+  "tags": ["media", "movies", "streaming", "self-hosted"]
+}

@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations><Platform Name="x64" /></Configurations>
+  <Project Path="Core/Core.csproj" />
+  <Project Path="Core.Tests/Core.Tests.csproj" />
+  <Project Path="App/App.csproj" />
+  <Project Path="Setup/Setup.csproj" />
+</Solution>

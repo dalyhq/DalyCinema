@@ -1,0 +1,8 @@
+# Собрать образ из этих исходников, а не брать готовый:
+#   cd infra/selfhost && docker compose -f docker-compose.yml -f build.yml up -d --build
+services:
+  app:
+    build: { context: ../.., dockerfile: infra/Dockerfile }
+    image: dalycinema:latest
+  torrents:
+    image: dalycinema:latest

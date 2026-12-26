@@ -1,0 +1,68 @@
+# Прод за общим Traefik. Секреты — в ~/dalycinema/.env (права 600). Выкладывает ops/deploy.sh.
+# В .env: SITE_ADDRESS, POSTGRES_PASSWORD, MEDIA_DIR, DALYCINEMA_SECRET_KEY, DALYCINEMA_OIDC_*, DALYCINEMA_ADMIN_PASSWORD
+name: dalycinema
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dalycinema
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: dalycinema
+    volumes: [pgdata:/var/lib/postgresql]
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dalycinema"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    image: dalycinema:latest
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    env_file: [../.env]
+    environment:
+      DALYCINEMA_DATABASE_URL: postgres://dalycinema:${POSTGRES_PASSWORD}@db:5432/dalycinema
+      DALYCINEMA_PUBLIC_URL: https://${SITE_ADDRESS:?set SITE_ADDRESS}
+      DALYCINEMA_LISTEN: 0.0.0.0:8500
+      DALYCINEMA_DATA_DIR: /data
+      DALYCINEMA_MEDIA_ROOTS: /media
+      DALYCINEMA_STATIC_DIR: /srv/web
+      DALYCINEMA_TORRENT_PORT: 6881
+    # Входящие соединения раздач; порт надо открыть и в правилах облака
+    ports: ["6881:6881/tcp"]
+    volumes:
+      - data:/data
+      - ${MEDIA_DIR:?set MEDIA_DIR}:/media
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [default, traefik-public]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik-public
+      traefik.http.routers.dalycinema.rule: Host(`${SITE_ADDRESS}`)
+      traefik.http.routers.dalycinema.entrypoints: websecure
+      traefik.http.routers.dalycinema.tls.certresolver: myresolver
+      traefik.http.services.dalycinema.loadbalancer.server.port: "8500"
+
+  # Ежедневный дамп базы, хранится 14 дней. Имя файл получает, только когда дамп дописан до конца
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    entrypoint: ["/bin/sh", "-c", "while true; do if pg_dump -h db -U dalycinema -Z 6 -f /backup/part dalycinema; then mv /backup/part /backup/dalycinema-$$(date +%F).sql.gz; find /backup -name '*.sql.gz' -mtime +14 -delete; sleep 86400; else sleep 600; fi; done"]
+    volumes: [backups:/backup]
+    # После сервера: до его первого запуска таблиц ещё нет
+    depends_on:
+      app: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  data:
+  backups:
+
+networks:
+  traefik-public:
+    external: true

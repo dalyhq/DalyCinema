@@ -1,0 +1,256 @@
+{
+ "author": "Blender Foundation",
+ "movies": [
+  {
+   "title": "Big Buck Bunny",
+   "year": 2008,
+   "url": "https://download.blender.org/demo/movies/BBB/bbb_sunflower_1080p_30fps_normal.mp4.zip",
+   "mb": 263,
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+   "home": "https://peach.blender.org/",
+   "director": [
+    "Sacha Goedegebure"
+   ],
+   "genres": [
+    "Animation",
+    "Comedy",
+    "Family"
+   ],
+   "plot": "A giant rabbit with a heart of gold finds his quiet morning ruined by three bullying rodents. Harassed one time too many, he sets out to teach them a lesson they will not forget.",
+   "mpaa": "G",
+   "frame": 0.18
+  },
+  {
+   "title": "Elephants Dream",
+   "year": 2006,
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Elephants_Dream_(2006)_1080p24.webm",
+   "mb": 787,
+   "license": "CC BY 2.5",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.5/",
+   "home": "https://orange.blender.org/",
+   "director": [
+    "Bassam Kurdali"
+   ],
+   "genres": [
+    "Animation",
+    "Fantasy",
+    "Science Fiction"
+   ],
+   "plot": "Two men wander through a vast, ever-changing machine. The older one insists on showing the younger its wonders, but the young man does not see what his guide sees.",
+   "mpaa": "PG",
+   "frame": 0.702,
+   "posterFrame": 0.702,
+   "posterX": 0.24
+  },
+  {
+   "title": "Sintel",
+   "year": 2010,
+   "url": "https://archive.org/download/Sintel/sintel-2048-surround.mp4",
+   "mb": 296,
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+   "home": "https://durian.blender.org/",
+   "director": [
+    "Colin Levy"
+   ],
+   "genres": [
+    "Animation",
+    "Adventure",
+    "Fantasy"
+   ],
+   "plot": "A lonely young woman named Sintel befriends a wounded baby dragon. When he is taken from her, she crosses the world to bring him back, and pays more for the journey than she knows.",
+   "mpaa": "PG-13",
+   "frame": 0.367,
+   "subs": {
+    "ru": "https://download.blender.org/durian/subs/sintel_ru.srt",
+    "uk": "https://download.blender.org/durian/subs/sintel_uk.srt",
+    "fr": "https://download.blender.org/durian/subs/sintel_fr.srt",
+    "pl": "https://download.blender.org/durian/subs/sintel_pl.srt"
+   },
+   "posterFrame": 0.135,
+   "posterX": 0.58
+  },
+  {
+   "title": "Tears of Steel",
+   "year": 2012,
+   "url": "https://download.blender.org/demo/movies/ToS/tears_of_steel_1080p.mov.zip",
+   "mb": 557,
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+   "home": "https://mango.blender.org/",
+   "director": [
+    "Ian Hubert"
+   ],
+   "genres": [
+    "Science Fiction",
+    "Action"
+   ],
+   "plot": "A group of warriors and scientists gathers at the Oude Kerk in Amsterdam to stage a crucial event from the past, in a desperate attempt to rescue the world from destructive robots.",
+   "mpaa": "PG-13",
+   "frame": 0.35,
+   "subs": {
+    "en": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt",
+    "ru": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-ru.srt",
+    "de": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-de.srt",
+    "es": "https://download.blender.org/demo/movies/ToS/subtitles/TOS-es.srt"
+   }
+  },
+  {
+   "title": "Cosmos Laundromat",
+   "year": 2015,
+   "url": "https://archive.org/download/CosmosLaundromatFirstCycle/Cosmos%20Laundromat%20-%20First%20Cycle%20%281080p%29.mp4",
+   "mb": 209,
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "home": "https://gooseberry.blender.org/",
+   "director": [
+    "Mathieu Auvray"
+   ],
+   "genres": [
+    "Animation",
+    "Drama",
+    "Fantasy"
+   ],
+   "plot": "On a desolate island, a weary sheep named Franck meets a quirky salesman who offers him the gift of a lifetime. He is about to find out how many lives fit into one laundry cycle.",
+   "mpaa": "PG-13",
+   "frame": 0.2,
+   "subs": {
+    "en": "https://archive.org/download/CosmosLaundromatFirstCycle/CosmosLaundromat-FirstCycle1080p.en.srt",
+    "es": "https://archive.org/download/CosmosLaundromatFirstCycle/CosmosLaundromat-FirstCycle1080p.es.srt",
+    "fr": "https://archive.org/download/CosmosLaundromatFirstCycle/CosmosLaundromat-FirstCycle1080p.fr.srt"
+   }
+  },
+  {
+   "title": "Spring",
+   "year": 2019,
+   "url": "https://archive.org/download/springopenmovie/springopenmovie.mp4",
+   "mb": 86,
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "home": "https://studio.blender.org/projects/spring/",
+   "director": [
+    "Andy Goralczyk"
+   ],
+   "genres": [
+    "Animation",
+    "Fantasy"
+   ],
+   "plot": "A shepherd girl and her dog face ancient spirits in order to continue the cycle of life and bring spring back to the mountains.",
+   "mpaa": "G",
+   "frame": 0.535,
+   "posterFrame": 0.535,
+   "posterX": 0.55
+  },
+  {
+   "title": "Sprite Fright",
+   "year": 2021,
+   "url": "https://archive.org/download/sprite-fright-2021/Sprite%20Fright%20%282021%29.mkv",
+   "mb": 159,
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "home": "https://studio.blender.org/projects/sprite-fright/",
+   "director": [
+    "Matthew Luhn",
+    "Hjalti Hjálmarsson"
+   ],
+   "genres": [
+    "Animation",
+    "Comedy",
+    "Horror"
+   ],
+   "plot": "A group of rowdy teenagers trek into an isolated forest and discover peaceful mushroom creatures that turn out to be an unexpected force of nature.",
+   "mpaa": "PG-13",
+   "frame": 0.25
+  },
+  {
+   "title": "Charge",
+   "year": 2022,
+   "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Charge_-_Blender_Open_Movie-full_movie.webm",
+   "mb": 213,
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "home": "https://studio.blender.org/projects/charge/",
+   "director": [
+    "Hjalti Hjálmarsson"
+   ],
+   "genres": [
+    "Animation",
+    "Action",
+    "Science Fiction"
+   ],
+   "plot": "In an energy-scarce future, a destitute old man breaks into a battery factory, only to find himself face to face with a deadly security droid.",
+   "mpaa": "PG-13",
+   "frame": 0.45
+  },
+  {
+   "title": "Wing It!",
+   "year": 2023,
+   "url": "https://archive.org/download/wing_it/wing_it.mp4",
+   "mb": 62,
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "home": "https://studio.blender.org/projects/wing-it/",
+   "director": [
+    "Rik Schutte"
+   ],
+   "genres": [
+    "Animation",
+    "Comedy",
+    "Family"
+   ],
+   "plot": "An eager engineer cat has a detailed plan for a rocket. An impatient dog would rather just take off. The launch does not go according to either plan.",
+   "mpaa": "G",
+   "frame": 0.4
+  }
+ ],
+ "series": [
+  {
+   "title": "Caminandes",
+   "year": 2013,
+   "home": "https://studio.blender.org/films/",
+   "director": [
+    "Pablo Vázquez"
+   ],
+   "genres": [
+    "Animation",
+    "Comedy",
+    "Family"
+   ],
+   "mpaa": "G",
+   "plot": "Koro the llama wants the greener grass, the last berry and a little peace. Patagonia has other plans for him.",
+   "episodes": [
+    {
+     "number": 1,
+     "title": "Llama Drama",
+     "url": "https://archive.org/download/Caminandes1LlamaDrama/01_llama_drama_1080p.mp4",
+     "mb": 33,
+     "license": "CC BY 3.0",
+     "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+     "plot": "Koro tries to cross an empty road. The road is never empty for long.",
+     "frame": 0.4
+    },
+    {
+     "number": 2,
+     "title": "Gran Dillama",
+     "url": "https://archive.org/download/Caminandes2GranDillama/02_gran_dillama_1080p.mp4",
+     "mb": 120,
+     "license": "CC BY 3.0",
+     "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+     "plot": "There is better food on the other side of the fence. The fence, however, is electric.",
+     "frame": 0.4
+    },
+    {
+     "number": 3,
+     "title": "Llamigos",
+     "url": "https://archive.org/download/CaminandesLlamigos/Caminandes_%20Llamigos-1080p.mp4",
+     "mb": 132,
+     "license": "CC BY 3.0",
+     "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+     "plot": "Koro meets Oti, a pesky little penguin, and both of them want the same last berry.",
+     "frame": 0.4
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,101 @@
+# DalyCinema на своём сервере. Рядом нужен файл .env: его создаёт install.sh, образец — .env.example.
+#   docker compose up -d                          — запустить
+#   docker compose pull && docker compose up -d   — обновить
+# Открывается один порт по обычному HTTP. Для интернета нужен HTTPS: COMPOSE_PROFILES=https и DALYCINEMA_HOST в .env
+# поднимут его сами. Есть свой обратный прокси — оставьте порт только ему: HTTP_PORT=127.0.0.1:8500.
+# Собрать образ из исходников — build.yml.
+name: dalycinema
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dalycinema
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}
+      POSTGRES_DB: dalycinema
+    volumes: [pgdata:/var/lib/postgresql]
+    shm_size: 256mb
+    healthcheck:
+      # По сети: пока база создаётся, временный сервер отвечает только через сокет
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dalycinema"]
+      interval: 5s
+      retries: 20
+
+  app:
+    image: ghcr.io/dalyhq/dalycinema:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    # Владелец файлов медиатеки: загрузки и правки пишутся от его имени
+    user: "${PUID:-1000}:${PGID:-1000}"
+    env_file: [.env]
+    environment:
+      DALYCINEMA_DATABASE_URL: postgres://dalycinema:${POSTGRES_PASSWORD}@db:5432/dalycinema
+      DALYCINEMA_SECRET_KEY: ${DALYCINEMA_SECRET_KEY:?задайте DALYCINEMA_SECRET_KEY в .env}
+      DALYCINEMA_LISTEN: 0.0.0.0:8500
+      DALYCINEMA_DATA_DIR: /data
+      DALYCINEMA_MEDIA_ROOTS: /media
+      DALYCINEMA_STATIC_DIR: /srv/web
+      # Есть токен — движок раздач в контейнере torrents, нет — внутри сервера. Вдвоём в одной папке им нельзя
+      DALYCINEMA_TORRENTS_URL: ${DALYCINEMA_TORRENTS_TOKEN:+http://torrents:8600}
+    ports:
+      - "${HTTP_PORT:-8500}:8500"
+      # Входящие соединения раздач: раскомментируйте и задайте DALYCINEMA_TORRENT_PORT в .env
+      # - "${DALYCINEMA_TORRENT_PORT}:${DALYCINEMA_TORRENT_PORT}"
+    volumes:
+      - data:/data
+      - ${MEDIA_DIR:?задайте MEDIA_DIR в .env}:/media
+    # Аппаратное кодирование Intel и AMD на Linux: раскомментируйте
+    # devices: [/dev/dri:/dev/dri]
+    depends_on:
+      db: { condition: service_healthy }
+      torrents: { condition: service_healthy, required: false }
+
+  # HTTPS: сертификат получает и продлевает сам. Нужны свободные 80 и 443 и домен, который ведёт на этот сервер
+  https:
+    profiles: [https]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", "${DALYCINEMA_HOST:-localhost}", "--to", "app:8500"]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: [caddy:/data]
+    depends_on: [app]
+
+  # Необязательно: движок раздач отдельным процессом. В .env — COMPOSE_PROFILES=torrents и DALYCINEMA_TORRENTS_TOKEN.
+  # Порт 8600 наружу не открывается: к нему ходит только app по внутренней сети
+  torrents:
+    profiles: [torrents]
+    image: ghcr.io/dalyhq/dalycinema:${IMAGE_TAG:-latest}
+    command: [dalycinema-torrents]
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      DALYCINEMA_TORRENTS_TOKEN: ${DALYCINEMA_TORRENTS_TOKEN:-}
+      DALYCINEMA_TORRENT_PORT: ${DALYCINEMA_TORRENT_PORT:-}
+      DALYCINEMA_DATA_DIR: /data
+    # Тогда порт раздач открывается здесь, а не у app
+    # ports: ["${DALYCINEMA_TORRENT_PORT}:${DALYCINEMA_TORRENT_PORT}"]
+    # Та же папка, что у app: готовые файлы в медиатеку переносит он
+    volumes: [data:/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8600/health"]
+      interval: 15s
+      timeout: 3s
+      start_period: 20s
+      retries: 5
+
+  # Ежедневный дамп базы, хранится 14 дней. Имя файл получает, только когда дамп дописан до конца
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    entrypoint: ["/bin/sh", "-c", "while true; do if pg_dump -h db -U dalycinema -Z 6 -f /backup/part dalycinema; then mv /backup/part /backup/dalycinema-$$(date +%F).sql.gz; find /backup -name '*.sql.gz' -mtime +14 -delete; sleep 86400; else sleep 600; fi; done"]
+    volumes: [backups:/backup]
+    # После сервера: до его первого запуска таблиц ещё нет
+    depends_on:
+      app: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  data:
+  backups:
+  caddy:

@@ -1,0 +1,17 @@
+# База для разработки: localhost:5500. `make up`
+name: dalycinema-dev
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: dalycinema
+      POSTGRES_PASSWORD: dalycinema
+      POSTGRES_DB: dalycinema
+    ports: ["127.0.0.1:5500:5432"]
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dalycinema"]
+      interval: 2s
+      retries: 30
+volumes:
+  pgdata:

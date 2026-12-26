@@ -1,0 +1,261 @@
+# Проект собирает XcodeGen: `xcodegen` в этой папке. .xcodeproj не коммитится.
+name: DalyCinema
+options:
+  bundleIdPrefix: rest.daly.cinema
+  deploymentTarget: { iOS: "18.0", macOS: "15.0", tvOS: "18.0", visionOS: "26.0" }
+  createIntermediateGroups: true
+  groupSortPosition: top
+  # Языки приложения собираются из locales/ в корне репозитория
+  preGenCommand: python3 scripts/words.py build
+  # Незнакомый язык — английский
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+    PRODUCT_NAME: DalyCinema
+    # Подпись задаёт тот, кто собирает: в репозитории команды нет
+    CODE_SIGN_STYLE: Automatic
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    # Словари лежат в locales/, а cargo читает исходники и свой кэш: обе папки вне известных Xcode
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
+    # YES — приложение для Mac обновляет себя само. Ставит только сборка dmg (ops/apps.sh): в App Store ни кода, ни службы быть не должно
+    DC_SELF_UPDATE: NO
+
+targetTemplates:
+  App:
+    type: application
+    sources:
+      - Shared
+      # Те же рисунки, что у сайта
+      - { path: ../web/public/stickers, type: folder, buildPhase: resources }
+      # Сети улучшения картинки и их лицензия: одни на всех
+      - { path: ../web/public/upscale, type: folder, buildPhase: resources }
+    # Со старым словарём часть фраз осталась бы по-русски, поэтому он обновляется при каждой сборке
+    preBuildScripts:
+      - name: Языки
+        script: 'cd "$SRCROOT" && python3 scripts/words.py build'
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: rest.daly.cinema
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      # Общее для всех платформ. XcodeGen сам добавит это к своему у каждой цели: повторить там — задвоить списки
+      properties:
+        CFBundleDisplayName: DalyCinema
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        ITSAppUsesNonExemptEncryption: false
+        # Приглашение смотреть вместе: dalycinema://watch/<тайтл>?room=<комната>
+        CFBundleURLTypes: [{ CFBundleURLName: rest.daly.cinema.invite, CFBundleURLSchemes: [dalycinema] }]
+        # Демо-сервер для кнопки «Попробовать демо» на экране подключения. Пусто — кнопки нет
+        DCDemoServer: https://demo-cinema.daly.rest
+        # Свой сервер часто живёт в домашней сети без HTTPS: по IP и .local можно, по имени из интернета — только HTTPS.
+        # NSAllowsArbitraryLoads рядом с этим ключом система не учитывает, а на проверке App Store его пришлось бы объяснять
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+
+targets:
+  DalyCinema-iOS:
+    templates: [App]
+    platform: iOS
+    sources: [iOS, iOS-macOS]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: iOS/Info.plist
+      properties:
+        NSLocalNetworkUsageDescription: DalyCinema подключается к вашему серверу в домашней сети.
+        UILaunchScreen: { UIColorName: "" }
+        UIUserInterfaceStyle: Dark
+        UIBackgroundModes: [audio]
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  DalyCinema-macOS:
+    templates: [App]
+    platform: macOS
+    sources: [macOS, iOS-macOS]
+    settings:
+      base:
+        ENABLE_HARDENED_RUNTIME: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(DC_UPDATE_CODE_$(DC_SELF_UPDATE))
+        DC_UPDATE_CODE_YES: SELF_UPDATE
+        # Без самообновления служба в приложение не кладётся
+        EXCLUDED_SOURCE_FILE_NAMES: $(inherited) $(DC_UPDATE_SKIP_$(DC_SELF_UPDATE))
+        DC_UPDATE_SKIP_NO: DalyCinemaUpdater.xpc
+    dependencies: [{ target: DalyCinemaUpdater }]
+    entitlements:
+      path: macOS/DalyCinema.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        # Свой мем, cookie и списки выбирают из файлов, а выгруженный список сохраняют
+        com.apple.security.files.user-selected.read-write: true
+    # Домашний агент: собирается из crates/agent. Без Rust приложение соберётся и без него
+    postCompileScripts:
+      - name: Домашний агент
+        script: '"$SRCROOT/scripts/agent.sh"'
+        basedOnDependencyAnalysis: false
+    info:
+      path: macOS/Info.plist
+      properties:
+        NSLocalNetworkUsageDescription: DalyCinema подключается к вашему серверу в домашней сети.
+        LSApplicationCategoryType: public.app-category.entertainment
+        NSRequiresAquaSystemAppearance: false
+  # Меняет приложение на новое: из песочницы этого не сделать. Своих прав у службы нет, и песочницы тоже
+  DalyCinemaUpdater:
+    type: xpc-service
+    platform: macOS
+    sources: [Updater, macOS/Update/AppVersion.swift, macOS/Update/Signature.swift]
+    settings:
+      base:
+        PRODUCT_NAME: DalyCinemaUpdater
+        PRODUCT_BUNDLE_IDENTIFIER: rest.daly.cinema.updater
+        # Отдельный файл символов попал бы и в архив для App Store
+        DEBUG_INFORMATION_FORMAT: dwarf
+        ENABLE_HARDENED_RUNTIME: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) SELF_UPDATE
+    info:
+      path: Updater/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        XPCService: { ServiceType: Application }
+  DalyCinema-tvOS:
+    templates: [App]
+    platform: tvOS
+    sources: [tvOS]
+    dependencies: [{ target: DalyCinemaTopShelf }]
+    entitlements:
+      path: tvOS/DalyCinema.entitlements
+      # Та же группа, что у приложения и так: записана, чтобы верхняя полка читала из неё
+      properties: { keychain-access-groups: [$(AppIdentifierPrefix)rest.daly.cinema] }
+    info:
+      path: tvOS/Info.plist
+      properties:
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UIBackgroundModes: [audio]
+  DalyCinema-visionOS:
+    templates: [App]
+    platform: visionOS
+    sources:
+      - path: visionOS
+        excludes: [Hall]
+      # Папкой: картинку света Xcode не должен пережимать
+      - { path: visionOS/Hall, type: folder, buildPhase: resources }
+      # Экраны общие с iPhone, iPad и Mac, а корень и плеер у шлема свои
+      - path: iOS-macOS
+        excludes: [RootView.swift, PlayerScreen.swift, PlayerSettings.swift, PlayerSurface.swift, GlanceHover.swift]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "7"
+    info:
+      path: visionOS/Info.plist
+      properties:
+        NSLocalNetworkUsageDescription: DalyCinema подключается к вашему серверу в домашней сети.
+        UIBackgroundModes: [audio]
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true, UIApplicationPreferredDefaultSceneSessionRole: UIWindowSceneSessionRoleApplication, UISceneConfigurations: {} }
+  # Верхняя полка на главном экране Apple TV
+  DalyCinemaTopShelf:
+    # Не tv-app-extension: у него прежняя точка входа, и полка закрывается, не ответив
+    type: app-extension
+    platform: tvOS
+    sources: [TopShelf, Shared/Core, Shared/Languages, { path: tvOS/PrivacyInfo.xcprivacy, buildPhase: resources }]
+    settings:
+      base:
+        PRODUCT_NAME: DalyCinemaTopShelf
+        PRODUCT_BUNDLE_IDENTIFIER: rest.daly.cinema.topshelf
+        APPLICATION_EXTENSION_API_ONLY: YES
+    entitlements:
+      path: TopShelf/TopShelf.entitlements
+      # Связка ключей самого приложения: адрес сервера и вход лежат там
+      properties: { keychain-access-groups: [$(AppIdentifierPrefix)rest.daly.cinema] }
+    info:
+      path: TopShelf/Info.plist
+      properties:
+        CFBundleDisplayName: DalyCinema
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        # Без этого App Store не принимает сборку: у приложения ключ ставит Xcode, у полки — нет
+        UIRequiredDeviceCapabilities: [arm64]
+        NSExtension: { NSExtensionPointIdentifier: com.apple.tv-top-shelf, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TopShelfProvider }
+  # Чистая логика проверяется без приложения и симулятора
+  DalyCinemaTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - Shared/Core
+      - { path: ../web/public/upscale, type: folder, buildPhase: resources }
+      # Эталон сетей улучшения
+      - { path: ../../tools/upscale/samples, type: folder, buildPhase: resources }
+    settings:
+      base:
+        PRODUCT_NAME: DalyCinemaTests
+        PRODUCT_BUNDLE_IDENTIFIER: rest.daly.cinema.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_IDENTITY: "-"
+  # Плеер и экраны Mac без окна: на настоящем сервере и на встроенных данных
+  DalyCinemaMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [MacTests, Shared, iOS-macOS, macOS/Agent, macOS/Update, Updater/Installer.swift, { path: ../web/public/upscale, type: folder, buildPhase: resources }]
+    settings:
+      base:
+        PRODUCT_NAME: DalyCinemaMacTests
+        PRODUCT_BUNDLE_IDENTIFIER: rest.daly.cinema.mactests
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) SELF_UPDATE
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES
+        CODE_SIGN_IDENTITY: "-"
+  # Внутри самого приложения: окно, строка меню и помощник в настоящей песочнице. Отдельная схема: запускает приложение
+  DalyCinemaMacAppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [MacAppTests]
+    dependencies: [{ target: DalyCinema-macOS }]
+    settings:
+      base:
+        PRODUCT_NAME: DalyCinemaMacAppTests
+        PRODUCT_BUNDLE_IDENTIFIER: rest.daly.cinema.macapptests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/DalyCinema.app/Contents/MacOS/DalyCinema
+        BUNDLE_LOADER: $(TEST_HOST)
+  # Прогон по экранам на встроенных данных: нажатия, пульт, снимки
+  DalyCinemaUI-iOS:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [{ path: UITests, excludes: [TV*] }]
+    dependencies: [{ target: DalyCinema-iOS }]
+    settings: { base: { PRODUCT_NAME: DalyCinemaUI, TARGETED_DEVICE_FAMILY: "1,2", PRODUCT_BUNDLE_IDENTIFIER: rest.daly.cinema.uitests, GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: DalyCinema-iOS } }
+  DalyCinemaUI-tvOS:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [{ path: UITests, excludes: [Hand*, Offline*, Duo*] }]
+    dependencies: [{ target: DalyCinema-tvOS }]
+    settings: { base: { PRODUCT_NAME: DalyCinemaUI, PRODUCT_BUNDLE_IDENTIFIER: rest.daly.cinema.uitests, GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: DalyCinema-tvOS } }
+
+schemes:
+  DalyCinema-iOS:
+    build: { targets: { DalyCinema-iOS: all, DalyCinemaUI-iOS: [test] } }
+    test: { targets: [DalyCinemaUI-iOS], language: ru, region: RU }
+  DalyCinema-macOS:
+    build: { targets: { DalyCinema-macOS: all, DalyCinemaTests: [test], DalyCinemaMacTests: [test] } }
+    test: { targets: [DalyCinemaTests, DalyCinemaMacTests], language: ru, region: RU }
+  DalyCinema-macOS-App:
+    build: { targets: { DalyCinema-macOS: all, DalyCinemaMacAppTests: [test] } }
+    test: { targets: [DalyCinemaMacAppTests], language: ru, region: RU }
+  DalyCinema-visionOS:
+    build: { targets: { DalyCinema-visionOS: all } }
+  DalyCinema-tvOS:
+    build: { targets: { DalyCinema-tvOS: all, DalyCinemaUI-tvOS: [test] } }
+    test: { targets: [DalyCinemaUI-tvOS], language: ru, region: RU }

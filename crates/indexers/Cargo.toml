@@ -1,0 +1,29 @@
+[package]
+name = "dalycinema-indexers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Источники раздач: описание, запрос и разбор ответа"
+
+[dependencies]
+anyhow = "1"
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["alloc", "serde", "std"] }
+cookie_store = { version = "0.22", default-features = false, features = ["serde", "serde_json"] }
+encoding_rs = "0.8"
+futures-util = "0.3"
+percent-encoding = "2"
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "gzip"] }
+roxmltree = "0.21"
+scraper = { version = "0.29", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1.54", features = ["rt", "net", "time"] }
+url = "2"
+
+[dev-dependencies]
+axum = "0.8.9"
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread"] }

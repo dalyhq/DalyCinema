@@ -1,0 +1,21 @@
+[variables]
+main_domain = "${domain}"
+# 64 знака 0-9a-f: этим ключом зашифрованы пароли источников и копии
+secret_key = "${hash:64}"
+# Только буквы и цифры: пароль попадает в адрес базы
+db_password = "${password:32}"
+
+[config]
+# DALYCINEMA_PUBLIC_URL — ровно тот адрес, который открывают люди: когда у домена появится HTTPS, замените http на https.
+# Остальные настройки: https://github.com/dalyhq/DalyCinema/blob/main/.env.example
+env = [
+  "DALYCINEMA_PUBLIC_URL=http://${main_domain}",
+  "DALYCINEMA_SECRET_KEY=${secret_key}",
+  "POSTGRES_PASSWORD=${db_password}",
+]
+mounts = []
+
+[[config.domains]]
+serviceName = "dalycinema"
+port = 8500
+host = "${main_domain}"

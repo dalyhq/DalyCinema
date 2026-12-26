@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Только в отладочной сборке: шаг `poll` в scripts/droid.py -->
+        <receiver android:name=".CheckReceiver" android:exported="true" />
+        <!-- Шаг `nets`: сети улучшения картинки против эталона -->
+        <receiver android:name=".player.NetsReceiver" android:exported="true" />
+    </application>
+</manifest>

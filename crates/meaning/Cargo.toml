@@ -1,0 +1,11 @@
+[package]
+name = "dalycinema-meaning"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Смысл текста числами: похожие описания и поиск по описанию"
+
+[dependencies]
+thiserror = "2"
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
+tract-onnx = "0.23"

@@ -1,0 +1,33 @@
+[
+  {
+    "key": "internet-archive",
+    "name": "Internet Archive",
+    "description": "Фильмы и записи в общественном достоянии и под свободными лицензиями с archive.org.",
+    "kind": "json",
+    "url": "https://archive.org/advancedsearch.php?q=title:({q})%20AND%20mediatype:movies%20AND%20format:%22Archive%20BitTorrent%22&fl[]=identifier&fl[]=title&fl[]=item_size&fl[]=publicdate&sort[]=downloads%20desc&rows=100&output=json",
+    "config": {
+      "rows": "response.docs",
+      "fields": {
+        "title": { "select": "title" },
+        "link": { "template": "https://archive.org/download/{identifier}/{identifier}_archive.torrent" },
+        "details": { "template": "https://archive.org/details/{identifier}" },
+        "size": { "select": "item_size" },
+        "published": { "select": "publicdate" }
+      }
+    }
+  },
+  {
+    "key": "webtorrent",
+    "name": "Свободные фильмы WebTorrent",
+    "description": "Открытые фильмы Blender: Big Buck Bunny, Sintel, Tears of Steel и Cosmos Laundromat.",
+    "kind": "html",
+    "url": "https://webtorrent.io/free-torrents",
+    "config": {
+      "rows": "article li",
+      "fields": {
+        "title": { "regex": "^(.+?)\\s*\\(torrent file\\)" },
+        "link": { "select": "a[href$='.torrent']", "attr": "href" }
+      }
+    }
+  }
+]

@@ -1,0 +1,38 @@
+@layer theme, base, components, utilities;
+@import 'tailwindcss';
+@import '@fontsource-variable/onest';
+@import './tokens.css';
+@import './dark.css' layer(components);
+@import './pages.css' layer(components);
+@import './player.css' layer(components);
+@import './admin.css' layer(components);
+@import './cinema.css' layer(components);
+@import './taste.css' layer(components);
+@import './films.css' layer(components);
+@import './anime.css' layer(components);
+@import './glance.css' layer(components);
+@import './recall.css' layer(components);
+@import './recap.css' layer(components);
+
+/* Токены как утилиты Tailwind: bg-ink-2, text-fg-2, rounded-md… */
+@theme inline {
+  --font-sans: "Onest Variable", Onest, system-ui, sans-serif;
+  --color-ink-0: var(--ink-0);
+  --color-ink-1: var(--ink-1);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-fg: var(--text-1);
+  --color-fg-2: var(--text-2);
+  --color-fg-3: var(--text-3);
+  --color-fg-4: var(--text-4);
+  --color-hair: var(--hair);
+  --color-line: var(--line);
+  --color-fill-1: var(--fill-1);
+  --color-fill-2: var(--fill-2);
+  --color-amber: var(--amber);
+  --color-danger: var(--danger);
+  --radius-xs: var(--r-xs);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+}

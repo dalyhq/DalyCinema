@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Экран строится кодом, без XAML-файлов: поэтому типы проверяются и на Mac (dotnet build), а запускается только на Windows -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>DalyCinema</AssemblyName><RootNamespace>DalyCinema</RootNamespace>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <Platforms>x64</Platforms><Platform>x64</Platform><RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks><ImplicitUsings>enable</ImplicitUsings><LangVersion>latest</LangVersion><TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- MVVMTK/CsWinRT: свои классы не отдаём обрезанной сборке без нужды -->
+    <NoWarn>$(NoWarn);CsWinRT1028;CsWinRT1030;NETSDK1198</NoWarn>
+    <UseWinUI>true</UseWinUI><WindowsPackageType>None</WindowsPackageType><EnableDefaultXamlItems>false</EnableDefaultXamlItems>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version Condition="'$(Version)' == ''">1.2.0</Version><Build Condition="'$(Build)' == ''">0</Build>
+    <Demo Condition="'$(Demo)' == ''"></Demo>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <!-- На Windows среда выполнения едет вместе с приложением; на Mac только проверяются типы -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))"><SelfContained>true</SelfContained><WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained><ApplicationIcon>Assets\DalyCinema.ico</ApplicationIcon></PropertyGroup>
+  <PropertyGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))"><EnableWindowsTargeting>true</EnableWindowsTargeting><SelfContained>false</SelfContained><WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
+    <ProjectReference Include="../Core/Core.csproj" />
+    <Content Include="Assets/**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../web/public/stickers/**" LinkBase="Assets/stickers" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Сети улучшения картинки — одни на сайт и все приложения -->
+    <Content Include="../../web/public/upscale/**" LinkBase="Assets/upscale" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyMetadata Include="Build" Value="$(Build)" /><AssemblyMetadata Include="Demo" Value="$(Demo)" />
+  </ItemGroup>
+  <!-- Без своего .pri приложение не найдёт ни стилей, ни шрифтов WinUI, а publish его не берёт -->
+  <Target Name="OwnPri" AfterTargets="Publish" Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <Copy SourceFiles="$(OutDir)$(TargetName).pri" DestinationFolder="$(PublishDir)" />
+  </Target>
+</Project>

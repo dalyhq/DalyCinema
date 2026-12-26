@@ -1,0 +1,108 @@
+/* Раздел «Аниме»: ссылки, расписание, свои статусы, персонажи, перенос списка */
+
+.alinks { display: flex; gap: 6px; }
+.alinks > * { flex: none; }
+.alinks .chip:hover { background: var(--fill-2); color: var(--text-1); }
+.alinks .has-dot::after { top: 2px; right: 4px; }
+
+/* Полка под «Сегодня выходят» уже не первая */
+.today + .shelf--continue { padding-top: 40px; }
+
+/* ---------- Расписание ---------- */
+.adays { display: grid; grid-template-columns: repeat(7, minmax(52px, 1fr)); max-width: 640px; margin-bottom: 28px; }
+.aday { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 0 12px; border-radius: var(--r-sm); color: var(--text-3); transition: color var(--t-fast), background var(--t-fast); }
+.aday span { font-size: 13px; }
+.aday b { font-size: 19px; font-weight: 600; letter-spacing: -.02em; color: var(--text-2); }
+.aday:hover { background: var(--fill-1); }
+.aday.is-today span, .aday[aria-checked="true"], .aday[aria-checked="true"] b { color: var(--text-1); }
+.aday.is-today b { color: var(--text-1); }
+.aday[aria-checked="true"]::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 5px; height: 2px; border-radius: 2px; background: var(--amber); }
+.airday { transition: opacity var(--t-mid); }
+.airday[aria-busy="true"] { opacity: .5; }
+.airday + .airday { margin-top: 40px; }
+.airday__title { font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--text-2); margin-bottom: 14px; }
+.airday__title.is-today { color: var(--text-1); }
+.airs { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px 28px; }
+.air { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; align-items: start; min-width: 0; }
+.air__img { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--r-xs); background: var(--ink-2); }
+.air__img img { width: 100%; height: 100%; object-fit: cover; transition: opacity var(--t-slow); }
+.air__img .noart span, .char__img .noart span { display: none; }
+.air__text { display: grid; gap: 2px; min-width: 0; }
+.air__time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 12px; color: var(--text-3); }
+.air__time time { font-size: 16px; font-weight: 600; color: var(--text-1); }
+.air.is-out .air__time time { color: var(--text-3); }
+.air__title { font-size: 14px; font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; transition: color var(--t-fast); }
+.air:hover .air__title { color: var(--amber-hover); }
+.air__sub { font-size: 12px; color: var(--text-3); }
+.air__marks { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; font-size: 12px; color: var(--text-2); }
+.air__marks > span { display: inline-flex; align-items: center; gap: 5px; }
+.air__marks .ic { font-size: 14px; }
+.air__marks .is-here { color: var(--text-1); }
+.air__mine { margin-right: 5px; font-size: 12px; vertical-align: -1px; color: var(--text-1); }
+
+/* Названия аниме длинные: две строки, а ряды сетки ровные всё равно */
+.grid-posters--long .card__title { white-space: normal; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+
+/* ---------- Сезоны ---------- */
+.aseason { display: flex; gap: 8px; }
+.aseason .select--title { font-size: 30px; font-weight: 650; }
+.aseason__nav { margin-left: -8px; }
+
+/* ---------- Над сериями ---------- */
+.block__head--eps { margin-bottom: 0; }
+.select--title { height: 44px; padding: 0 8px 0 0; background: none; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.select--title:is(:hover, [data-state="open"]) { background: none; }
+.select--title .ic { font-size: 15px; }
+.epsabout { display: grid; gap: 4px; padding: 0 var(--pad); margin: 0 0 18px; font-size: 14px; line-height: 1.45; color: var(--text-3); }
+.epsabout b { font-weight: 500; color: var(--text-2); }
+.epsabout .status { margin: 0; color: inherit; }
+.epsabout .status__text { min-height: 32px; }
+/* Студия человека на карточке */
+.dubm::before { content: " · "; }
+.dubm .ic { display: inline-block; margin-right: 3px; font-size: 13px; vertical-align: -2px; }
+.dubm.is-here .ic { color: var(--text-1); }
+.dubask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 18px; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.dubask p { margin: 0 8px 0 0; }
+.char { position: relative; width: 268px; display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: start; }
+.char__img { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--r-xs); background: var(--ink-2); }
+.char__img img { width: 100%; height: 100%; object-fit: cover; }
+.char__text { display: grid; gap: 2px; min-width: 0; }
+.char__name { font-size: 14px; font-weight: 500; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.char__role { font-size: 12px; color: var(--text-3); }
+.char__voice { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13px; line-height: 1.3; color: var(--text-2); text-decoration-color: transparent; }
+.char__voice:hover { color: var(--text-1); }
+/* Имя сэйю — в две строки */
+.char__voice > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+span.char__voice:hover { color: var(--text-2); }
+.char__voice img, .char__mono { flex: none; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.char__mono { display: grid; place-items: center; background: var(--ink-3); font-size: 10px; font-weight: 600; color: var(--text-3); }
+
+/* ---------- Перенос списков ---------- */
+.drop { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 84px; padding: 16px 18px; border-radius: var(--r-md); background: var(--fill-1); text-align: left; cursor: pointer; transition: background var(--t-fast); }
+.drop:hover, .drop.is-over { background: var(--fill-2); }
+.drop .ic { flex: none; font-size: 26px; color: var(--text-2); }
+.drop .line__name, .drop .line__meta { white-space: normal; }
+.imp__row { display: flex; gap: 8px; }
+.imp__row .btn { flex: none; }
+.imp__go { display: grid; gap: 12px; }
+.imp__sum { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.imp__list { display: grid; gap: 0; margin: 0; }
+.imp__list > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--hair); font-size: 14px; }
+.imp__list dt { color: var(--text-2); }
+.imp__list dd { margin: 0; }
+.imp__missing { margin: 0; padding: 4px 0 0; list-style: none; max-height: 220px; overflow-y: auto; font-size: 14px; line-height: 1.6; color: var(--text-2); overflow-wrap: anywhere; }
+
+@media (max-width: 699px) {
+  .alinks { margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); }
+  .today + .shelf--continue { padding-top: 32px; }
+  .page__head--week .cal__nav { order: 3; }
+  .adays { max-width: none; margin-bottom: 20px; grid-template-columns: repeat(7, minmax(44px, 1fr)); }
+  .airs { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .airday + .airday { margin-top: 32px; }
+  .aseason { min-width: 0; flex: 1; }
+  .aseason .select--title { font-size: 22px; }
+  .aseason__nav { margin: 0; flex: none; }
+  .select--title { font-size: 20px; }
+  .epsabout { font-size: 13px; }
+  .char { width: 240px; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; }
+}

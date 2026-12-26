@@ -1,0 +1,19 @@
+# Домашний агент DalyCinema: служба пользователя, root ей не нужен.
+#   mkdir -p ~/.config/systemd/user
+#   dalycinema-agent unit > ~/.config/systemd/user/dalycinema-agent.service
+#   systemctl --user enable --now dalycinema-agent
+#   loginctl enable-linger   # работать и без входа в систему
+# Токена здесь нет: он в ~/.config/dalycinema/agent.json.
+[Unit]
+Description=DalyCinema home agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/dalycinema-agent run
+Restart=always
+RestartSec=30
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

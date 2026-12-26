@@ -1,0 +1,50 @@
+//! Сервер DalyCinema: API, очередь фоновых задач и раздача собранного интерфейса.
+
+pub mod access;
+pub mod accounts;
+pub mod agent;
+pub mod audit;
+pub mod auth;
+pub mod backup;
+pub mod boot;
+pub mod config;
+pub mod crypto;
+pub mod download;
+pub mod error;
+pub mod flow;
+pub mod friends;
+pub mod guests;
+pub mod images;
+pub mod jobs;
+pub mod library;
+pub mod limits;
+pub mod live;
+pub mod logs;
+pub mod media;
+pub mod metadata;
+pub mod notices;
+pub mod offline;
+pub mod oidc;
+pub mod playing;
+pub mod plugins;
+pub mod push;
+pub mod releases;
+pub mod rooms;
+pub mod routes;
+pub mod say;
+pub mod schedule;
+pub mod secrets;
+pub mod settings;
+pub mod shared;
+pub mod state;
+pub mod stickers;
+pub mod tell;
+pub mod torrents;
+pub mod upscale;
+pub mod webhooks;
+pub mod words;
+
+pub use config::Config;
+pub use state::AppState;
+
+pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!();

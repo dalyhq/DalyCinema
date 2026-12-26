@@ -1,0 +1,9 @@
+[package]
+name = "dalycinema-markers"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Поиск опенингов, эндингов и титров: совпадение звука между сериями, главы, чёрный кадр"
+
+[dependencies]
+rusty-chromaprint = "0.3"

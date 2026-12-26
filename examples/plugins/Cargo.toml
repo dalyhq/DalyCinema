@@ -1,0 +1,24 @@
+# Отдельно от сервера: `cargo test --workspace` не должен требовать цели wasm.
+[workspace]
+resolver = "3"
+members = ["archive", "blender", "club", "diary", "forum", "ntfy", "template", "wikidata"]
+# Заготовки — template, club и forum — не готовые плагины: в набор сервера они не входят
+default-members = ["archive", "blender", "diary", "ntfy", "wikidata"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.95"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+
+[workspace.dependencies]
+dalycinema-plugin = { path = "../../crates/plugin" }
+
+# Плагин хранится в базе и компилируется при запуске: чем он меньше, тем лучше
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

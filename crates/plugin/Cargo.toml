@@ -1,0 +1,22 @@
+[package]
+name = "dalycinema-plugin"
+version.workspace = true
+edition.workspace = true
+# Ниже, чем у сервера: плагины собирают чем есть. Проверено этой версией
+rust-version = "1.95"
+license.workspace = true
+publish.workspace = true
+description = "Набор для авторов плагинов DalyCinema: типаж, типы и обращения к серверу"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Разбор страниц живёт на сервере; здесь он нужен ему же и тестам плагинов
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+roxmltree = "0.21"
+scraper = { version = "0.29", default-features = false }
+url = "2"
+
+[dev-dependencies]
+wat = "1"

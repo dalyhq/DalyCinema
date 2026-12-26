@@ -1,0 +1,66 @@
+# Демо-сервер demo-cinema.daly.rest: «Попробовать демо» в приложениях и проверка в App Store. Обычный DalyCinema со
+# своими настройками: без модуля загрузок и заявок, без внешних каталогов и плагинов, со своим входом вместо daly.rest.
+# Фильмы — только со свободными лицензиями (LICENSES.md). Каждую ночь всё возвращается к снимку (reset.sh).
+#
+# На сервере: ~/dalycinema-demo, отдельно от ~/dalycinema; секреты — в .env (600), их создаёт deploy.sh.
+name: dalycinema-demo
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dalycinema
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: dalycinema
+    volumes: [pgdata:/var/lib/postgresql]
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dalycinema"]
+      interval: 5s
+      retries: 20
+
+  app:
+    image: dalycinema:demo
+    restart: unless-stopped
+    # Хозяин папок data и media: номер записывает в .env deploy.sh
+    user: ${APP_USER:?}
+    # На той же машине живёт настоящий кинотеатр: демо не должно отнимать у него процессор
+    cpus: 4
+    mem_limit: 6g
+    environment:
+      DALYCINEMA_DATABASE_URL: postgres://dalycinema:${POSTGRES_PASSWORD}@db:5432/dalycinema
+      DALYCINEMA_PUBLIC_URL: https://${SITE_ADDRESS:?}
+      DALYCINEMA_SECRET_KEY: ${DALYCINEMA_SECRET_KEY:?}
+      DALYCINEMA_ADMIN_PASSWORD: ${DALYCINEMA_ADMIN_PASSWORD:?}
+      DALYCINEMA_LISTEN: 0.0.0.0:8500
+      DALYCINEMA_DATA_DIR: /data
+      DALYCINEMA_MEDIA_ROOTS: /media
+      DALYCINEMA_STATIC_DIR: /srv/web
+      DALYCINEMA_DOWNLOADS: "false"
+      DALYCINEMA_REQUESTS: "false"
+      DALYCINEMA_CATALOGS: "false"
+      DALYCINEMA_PLUGINS_CATALOG: "off"
+      DALYCINEMA_DEMO: "true"
+      DALYCINEMA_DEMO_LIKE: appreview
+      DALYCINEMA_LOCAL_LOGIN: appreview
+      DALYCINEMA_LOCAL_PASSWORD: ${DEMO_REVIEW_PASSWORD:?}
+    volumes:
+      - ./data:/data
+      - ./media:/media:ro
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [default, traefik-public]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik-public
+      traefik.http.routers.dalycinema-demo.rule: Host(`${SITE_ADDRESS}`)
+      traefik.http.routers.dalycinema-demo.entrypoints: websecure
+      traefik.http.routers.dalycinema-demo.tls.certresolver: myresolver
+      traefik.http.services.dalycinema-demo.loadbalancer.server.port: "8500"
+
+volumes:
+  pgdata:
+
+networks:
+  traefik-public:
+    external: true

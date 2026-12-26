@@ -1,0 +1,10 @@
+[package]
+name = "dalycinema-naming"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Разбор имён медиафайлов: название, год, сезон, серия, озвучка"
+
+[dependencies]
+regex = "1"
+unicode-normalization = "0.1"

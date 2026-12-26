@@ -1,0 +1,20 @@
+import { describe, expect, test } from 'bun:test'
+import { onPicture, pictureBox } from '../app/utils/stickers'
+
+describe('стикеры на кадре', () => {
+  test('широкий фильм: полосы сверху и снизу не считаются картинкой', () => {
+    const b = pictureBox(1600, 900, 2, 'contain')
+    expect(b).toEqual({ left: 0, top: 50, width: 1600, height: 800 })
+    expect(onPicture(b, 800, 450)).toEqual({ x: 0.5, y: 0.5 })
+    expect(onPicture(b, 800, 20)).toBeNull()
+  })
+  test('одно лицо у всех: место не зависит от окна', () => {
+    const at = (w: number, h: number) => { const b = pictureBox(w, h, 2.4, 'contain'); return onPicture(b, b.left + b.width * 0.3, b.top + b.height * 0.4)! }
+    for (const p of [at(1920, 1080), at(390, 219), at(900, 1200)]) { expect(p.x).toBeCloseTo(0.3); expect(p.y).toBeCloseTo(0.4) }
+  })
+  test('обрезка и растяжение', () => {
+    expect(pictureBox(1600, 900, 2, 'cover')).toEqual({ left: -100, top: 0, width: 1800, height: 900 })
+    expect(pictureBox(1600, 900, 2, 'fill')).toEqual({ left: 0, top: 0, width: 1600, height: 900 })
+    expect(pictureBox(1600, 900, Number.NaN, 'contain').height).toBe(900)
+  })
+})
