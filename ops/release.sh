@@ -3,7 +3,7 @@
 #   ops/release.sh build пользователь@компьютер-с-Windows   — собрать всё в build/release/<версия>
 #   ops/release.sh draft                                    — отправить тег и сделать черновик выпуска
 # Черновик публикуют на GitHub руками, когда «Образы» в Actions позеленеют: сразу после этого серверы увидят новую версию.
-# Версию ставит tools/version.py, что нового — раздел в CHANGELOG.md. Собрать часть: ONLY="android quest" ops/release.sh build …
+# Версию ставит tools/version.py, что нового — раздел в CHANGELOG.md и его переводах. Собрать часть: ONLY="android quest" ops/release.sh build …
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version="$(python3 tools/version.py)"
@@ -52,7 +52,7 @@ draft() {
   git rev-parse -q --verify "refs/tags/v$version" > /dev/null || git tag -a "v$version" -m "DalyCinema $version"
   [ "$(git rev-list -n1 "v$version")" = "$(git rev-parse HEAD)" ] || { echo "тег v$version стоит на другом коммите"; exit 1; }
   git push "https://github.com/$repo.git" "refs/tags/v$version"
-  notes | gh release create "v$version" --repo "$repo" --draft --verify-tag --title "DalyCinema $version" --notes-file - \
+  { notes; printf '\n[Русский](https://github.com/%s/blob/v%s/CHANGELOG.ru.md) · [Українська](https://github.com/%s/blob/v%s/CHANGELOG.uk.md)\n' "$repo" "$version" "$repo" "$version"; } | gh release create "v$version" --repo "$repo" --draft --verify-tag --title "DalyCinema $version" --notes-file - \
     "$out"/DalyCinema-*.apk "$out"/DalyCinema-*.dmg "$out"/DalyCinema-*.exe "$out"/{install.sh,docker-compose.yml,signatures.json,checksums.txt}
   echo "Черновик готов. Дождитесь образов и опубликуйте: https://github.com/$repo/releases"
 }

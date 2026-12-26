@@ -1,66 +1,69 @@
-# API для своих программ
+# API for your own programs
 
-Табло, скрипты и домашняя автоматика ходят к серверу с ключом. Ключ создаёт администратор: «Управление → Сервер → Ключи API».
-Показывается он один раз, сервер хранит только хеш.
+English · [Русский](api.ru.md) · [Українська](api.uk.md)
+
+Dashboards, scripts and home automation talk to the server with a key. An administrator creates it in Manage → Server → API keys.
+The key is shown only once; the server stores just its hash.
 
 ```bash
-curl -H "Authorization: Bearer dck_…" https://cinema.example.com/api/titles?limit=5
+curl -H "Authorization: Bearer dck_…" 'https://cinema.example.com/api/titles?limit=5'
 ```
 
-Ключ принимается только в этом заголовке: в адресе он попал бы в чужие журналы.
+The key is accepted only in this header: in the address it would end up in other people's logs.
 
-## Что можно
+## What a key can do
 
-Каждая следующая область включает прежние.
+Each scope includes the ones above it.
 
-| Область | Что открывает |
+| Scope | What it opens |
 | --- | --- |
-| `read` | каталог, поиск, картинки, календарь, загрузки; обзор, медиатеки, задачи и расписание |
-| `library` | обход медиатек, описания и файлы без пары, раздачи, загрузки, слежение, ответы на заявки |
-| `admin` | люди, приглашения, источники, вебхуки, настройки, журналы, резервная копия |
+| `read` | catalog, search, images, calendar, downloads; overview, libraries, jobs and schedule |
+| `library` | scanning libraries, metadata and unmatched files, releases, downloads, following, answering requests |
+| `admin` | people, invites, sources, webhooks, settings, logs, backup |
 
-Точный список — таблица `OPEN` в `crates/server/src/routes/keys.rs`. Остальное ключу закрыто (403): смотреть видео, «моё»
-(`/api/me`, списки, история), назначать администраторов, создавать ключи, ставить плагины, скачивать копию.
+The exact list is the `OPEN` table in `crates/server/src/routes/keys.rs`. Everything else is closed to a key (403): watching video,
+personal data (`/api/me`, lists, history), appointing administrators, creating keys, installing plugins, downloading a backup.
 
-Ключ действует от имени того, кто его создал, и перестаёт работать, если тот больше не администратор. Каталог он видит
-целиком. Действия с ключом записаны в журнале с его названием.
+A key acts on behalf of the person who created it and stops working if that person is no longer an administrator. It sees the whole
+catalog. What is done with a key is recorded in the log under the key's name.
 
-## Ответы
+## Responses
 
-JSON, имена полей — camelCase, пустое — `null`, время — ISO 8601 в UTC, длительности — миллисекунды (`…Ms`).
-Все формы описаны в `apps/web/app/api/types.ts`. Язык текстов выбирает заголовок `Accept-Language`: `ru`, `en`, `uk`.
+JSON, field names in camelCase, empty values as `null`, time in ISO 8601 UTC, durations in milliseconds (`…Ms`).
+All shapes are described in `apps/web/app/api/types.ts`. The `Accept-Language` header sets the language of texts: `ru`, `en`, `uk` or any other
+from the `locales` folder. Without it the texts are in Russian; if the language is unknown, in English.
 
-Ошибка — всегда `{ "error": { "code": "…", "message": "…" } }`: `code` для программы, `message` для человека. У ошибки поля
-есть ещё `field`.
+An error is always `{ "error": { "code": "…", "message": "…" } }`: `code` is for the program, `message` is for a person. A field error
+also has `field`.
 
-| Ответ | Когда |
+| Status | When |
 | --- | --- |
-| 400 | неверный запрос; `field` подскажет, что поправить |
-| 401 | ключа нет, он удалён или его создатель больше не администратор |
-| 403 | этой области маршрут закрыт |
-| 404 | такого нет |
-| 409 | сейчас нельзя: `code` говорит почему |
-| 429 | слишком часто, подождите |
+| 400 | bad request; `field` tells you what to fix |
+| 401 | there is no key, it was deleted, or its creator is no longer an administrator |
+| 403 | the route is closed to this scope |
+| 404 | no such thing |
+| 409 | not possible right now: `code` says why |
+| 429 | too many requests, wait a little |
 
-## Без ключа
+## Without a key
 
-Ключ не нужен приложениям, которые лежат на сервере: `GET /api/apps` — последние версии, `GET /api/apps/{файл}` — сам файл с
-докачкой. Короткие адреса `/apk`, `/quest`, `/windows` и `/mac` перенаправляют на последний файл.
+No key is needed for the apps stored on the server: `GET /api/apps` returns the latest versions, `GET /api/apps/{file}` the file itself,
+with resumable download. The short addresses `/apk`, `/quest`, `/windows` and `/mac` redirect to the latest file.
 
-## Примеры
+## Examples
 
 ```bash
 api() { curl -sS -H "Authorization: Bearer $DALYCINEMA_KEY" -H 'Content-Type: application/json' "$@"; }
 
-# Кто сейчас смотрит (read)
+# Who is watching now (read)
 api https://cinema.example.com/api/admin/overview | jq '.playing[] | {who: .user.name, title, video}'
 
-# Просмотреть папки после копирования файлов (library)
+# Scan the folders after copying files (library)
 api -X POST https://cinema.example.com/api/admin/libraries/<id>/scan
 
-# Приглашение гостю на неделю (admin); ссылка — в поле url
-api https://cinema.example.com/api/admin/invites -d '{"name":"Гость","roles":["viewer"],"accessDays":7,"uses":1,"expiresInDays":2}'
+# An invite for a guest for a week (admin); the link is in the url field
+api https://cinema.example.com/api/admin/invites -d '{"name":"Guest","roles":["viewer"],"accessDays":7,"uses":1,"expiresInDays":2}'
 
-# Копия перед обновлением (admin)
+# A backup before an update (admin)
 api -X POST https://cinema.example.com/api/admin/backup
 ```

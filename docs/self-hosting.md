@@ -1,24 +1,27 @@
-# Свой сервер
+# Your own server
 
-## Что понадобится
+English · [Русский](self-hosting.ru.md) · [Українська](self-hosting.uk.md)
 
-- Docker и Docker Compose. Подойдёт x86-64 и ARM64.
-- Папка с видео. Сервер кладёт в неё скачанные раздачи и удаляет только то, что положил сам. Если скачивать не будете, её
-  можно подключить только на чтение (`:ro`).
-- Место под просмотр раздач — по умолчанию до 20 ГБ в томе `data`, то есть на диске Docker, а не в папке с видео.
-- Процессор — по аппетитам: отдача файла как есть почти ничего не стоит, перекодирование 1080p занимает несколько ядер.
-  На Linux с видеокартой Intel или AMD раскомментируйте `devices` в compose, и кодировать будет она.
+## What you need
 
-## Одной командой
+- Docker and Docker Compose. Both x86-64 and ARM64 work.
+- A folder with videos. The server puts downloaded releases there and deletes only what it put there itself. If you don't plan to
+  download, you can mount it read-only (`:ro`).
+- Space for streaming torrents: up to 20 GB by default in the `data` volume, that is, on the Docker disk and not in the video folder.
+- A processor to match your appetite: sending a file as is costs almost nothing, transcoding 1080p takes several cores.
+  On Linux with an Intel or AMD graphics card, uncomment `devices` in the compose file, and the card will do the encoding.
+
+## One command
 
 ```sh
 curl -fsSL https://github.com/dalyhq/DalyCinema/releases/latest/download/install.sh | sh
 ```
 
-Установщик проверит Docker, спросит папку с фильмами и адрес, придумает пароли и запустит сервер. Всё лежит в `~/dalycinema`:
-`docker-compose.yml` и `.env`. Впишете `https://` и свой домен — сертификат сервер получит сам, если порты 80 и 443 свободны.
+The installer checks Docker, asks for your movie folder and address, makes up the passwords and starts the server. Everything lives in
+`~/dalycinema`: `docker-compose.yml` and `.env`. Enter `https://` and your domain, and the server gets a certificate by itself, as long as
+ports 80 and 443 are free.
 
-Повторный запуск обновляет: сохраняет копию базы, скачивает новый образ и перезапускает. Без вопросов — переменными:
+Run it again to update: it saves a copy of the database, downloads the new image and restarts. To skip the questions, use variables:
 
 ```sh
 curl -fsSL https://github.com/dalyhq/DalyCinema/releases/latest/download/install.sh | YES=1 MEDIA_DIR=/srv/media ADDRESS=https://cinema.example.com sh
@@ -26,20 +29,20 @@ curl -fsSL https://github.com/dalyhq/DalyCinema/releases/latest/download/install
 
 ## Docker Compose
 
-То же самое руками, в пустой папке:
+The same by hand, in an empty folder:
 
 ```sh
 curl -fsSLO https://github.com/dalyhq/DalyCinema/releases/latest/download/docker-compose.yml
 ```
 
-Рядом создайте `.env` с правами 600:
+Next to it, create `.env` with permissions 600:
 
 ```sh
 DALYCINEMA_PUBLIC_URL=http://192.168.1.10:8500
 MEDIA_DIR=/srv/media
 PUID=1000
 PGID=1000
-# openssl rand -hex 32 — для каждой строки свой
+# openssl rand -hex 32 — a different one for each line
 DALYCINEMA_SECRET_KEY=
 POSTGRES_PASSWORD=
 ```
@@ -48,259 +51,262 @@ POSTGRES_PASSWORD=
 docker compose up -d
 ```
 
-Образ — `ghcr.io/dalyhq/dalycinema`, для x86-64 и ARM64. Теги: `latest`, номер версии (`1.2.0`), её исправления (`1.2`) и `edge` — последняя
-сборка из main. Свой выбор — `IMAGE_TAG` в `.env`.
+The image is `ghcr.io/dalyhq/dalycinema`, for x86-64 and ARM64. Tags: `latest`, the version number (`1.2.0`), its fixes (`1.2`) and `edge`, the
+latest build from main. To choose one, set `IMAGE_TAG` in `.env`.
 
-**Из исходников:** положите `.env` в `infra/selfhost` и там же
+**From source:** put `.env` in `infra/selfhost` and run there
 `docker compose -f docker-compose.yml -f build.yml up -d --build`.
 
 ## Dokploy
 
-«Create Service → Compose», внутри — «Advanced → Import»: вставьте содержимое
-[import.base64](../infra/dokploy/import.base64). Dokploy сам придумает пароли и домен. Когда включите у домена HTTPS, поменяйте в
-«Environment» `http` на `https` в `DALYCINEMA_PUBLIC_URL` и разверните ещё раз.
+“Create Service → Compose”, then “Advanced → Import” inside: paste the contents of
+[import.base64](../infra/dokploy/import.base64). Dokploy makes up the passwords and the domain itself. Once you turn on HTTPS for the domain,
+change `http` to `https` in `DALYCINEMA_PUBLIC_URL` under “Environment” and deploy again.
 
-Фильмы лежат в томе `dalycinema-media`. Чтобы взять папку сервера, замените в compose строку `dalycinema-media:/media` на
-`/путь/к/фильмам:/media` и впишите её владельца в `user`. Версию меняйте в строке `image`.
+Movies live in the `dalycinema-media` volume. To use a folder on the server, replace the line `dalycinema-media:/media` in the compose file with
+`/path/to/movies:/media` and put the folder's owner in `user`. Change the version in the `image` line.
 
-## Настройка
+## Configuration
 
-Все переменные с пояснениями — в [.env.example](../.env.example): допишите нужные в `.env` и повторите `docker compose up -d`.
-`PUID` и `PGID` — владелец файлов медиатеки (по умолчанию 1000).
+All variables with explanations are in [.env.example](../.env.example): add the ones you need to `.env` and run `docker compose up -d` again.
+`PUID` and `PGID` are the owner of the library files (1000 by default).
 
-`DALYCINEMA_PUBLIC_URL` должен точно совпадать с адресом в браузере: по нему проверяются cookie и запросы.
+`DALYCINEMA_PUBLIC_URL` must match the address in the browser exactly: cookies and requests are checked against it.
 
-## Вход
+## Sign-in
 
-Аккаунты можно держать на самом сервере или доверить провайдеру входа. Аварийный пароль — отдельно, на крайний случай.
+You can keep accounts on the server itself or leave them to a sign-in provider. The emergency password is separate, for the worst case.
 
-1. **Свои аккаунты** — если провайдер не настроен. Кто первым откроет пустой сервер, создаст аккаунт администратора, поэтому
-   сделайте это сразу после запуска, до того как адрес узнают другие. Остальным нужна ссылка-приглашение: «Управление → Люди →
-   Пригласить». Забыл пароль — администратор выдаёт одноразовую ссылку: «Люди → человек → Ссылка для нового пароля». Выключаются
-   свои аккаунты строкой `DALYCINEMA_LOCAL_AUTH=false`, а рядом с провайдером включаются через `true`.
-2. **OpenID Connect.** Зарегистрируйте у провайдера клиента с адресом возврата `<PUBLIC_URL>/api/auth/oidc/callback`,
-   впишите issuer, id и секрет. Новый человек увидит «ждём доступа», пока администратор не выдаст роль. Кто у провайдера
-   в `roles` имеет `admin`, тот администратор и здесь; названия меняются переменными `DALYCINEMA_OIDC_ADMIN_*`.
-3. **Аварийный пароль** `DALYCINEMA_ADMIN_PASSWORD` — длинная случайная строка на случай, когда провайдер недоступен.
+1. **Your own accounts**, if no provider is configured. Whoever opens an empty server first creates the administrator account, so
+   do it right after the start, before others learn the address. Everyone else needs an invite link: “Manage → People →
+   Invite”. If someone forgets their password, the administrator gives them a one-time link: “People → person → New password link”. To turn
+   your own accounts off, set `DALYCINEMA_LOCAL_AUTH=false`; to have them alongside a provider, set it to `true`.
+2. **OpenID Connect.** Register a client with your provider, with the redirect address `<PUBLIC_URL>/api/auth/oidc/callback`, and
+   enter the issuer, id and secret. A new person sees “Waiting for access” until an administrator gives them a role. Whoever has `admin` in
+   `roles` at the provider is an administrator here too; the names can be changed with the `DALYCINEMA_OIDC_ADMIN_*` variables.
+3. **The emergency password** `DALYCINEMA_ADMIN_PASSWORD` is a long random string for when the provider is unavailable. At least 32
+   characters: `openssl rand -hex 24`.
 
-Для сервера, который показывают незнакомым, есть ещё два способа, оба по умолчанию выключены. `DALYCINEMA_DEMO=true` добавляет
-кнопку «Попробовать демо»: каждый получает своего гостя на сутки, потом тот удаляется. `DALYCINEMA_DEMO_LIKE` — почта или логин
-человека, чьи списки, оценки и места просмотра гость получит в копии. `DALYCINEMA_LOCAL_LOGIN` и `DALYCINEMA_LOCAL_PASSWORD`
-(от 12 знаков) заводят одного зрителя с паролем.
+A server you show to strangers has two more ways in, both off by default. `DALYCINEMA_DEMO=true` adds a “Try the demo” button:
+everyone gets a guest of their own for a day, and then it is deleted. `DALYCINEMA_DEMO_LIKE` is the email or login of the person whose
+lists, ratings and playback positions the guest gets a copy of. `DALYCINEMA_LOCAL_LOGIN` and `DALYCINEMA_LOCAL_PASSWORD`
+(at least 12 characters) create a single viewer with a password.
 
-Роли складываются: `viewer` смотрит и просит добавить, `finder` сам выбирает раздачу и смотрит без заявок, `downloader` ещё и
-оставляет её на сервере, `approver` решает чужие заявки, `admin` управляет сервером. Проще всего выдать их набором —
-«Друг», «Помощник», «Зритель» или «Детский» — прямо в приглашении: «Управление → Люди → Пригласить».
+Roles add up: `viewer` watches and asks for titles, `finder` picks releases and watches without requests, `downloader` can also
+keep a release on the server, `approver` decides on other people's requests, `admin` runs the server. The easiest way is to give them as a preset,
+“Friend”, “Helper”, “Viewer” or “Kids”, right in the invite: “Manage → People → Invite”.
 
-## Обратный прокси
+## Reverse proxy
 
-Наружу сервер говорит по HTTP, шифрование — дело прокси. Своего нет — впишите в `.env` две строки, `COMPOSE_PROFILES=https` и
-`DALYCINEMA_HOST=cinema.example.com`: рядом поднимется Caddy и сам получит сертификат. Есть свой — направьте его на порт сервера, а
-порт оставьте только ему, `HTTP_PORT=127.0.0.1:8500`. Для Caddy хватит строки:
+The server speaks plain HTTP to the outside; encryption is the proxy's job. If you don't have one, add two lines to `.env`, `COMPOSE_PROFILES=https` and
+`DALYCINEMA_HOST=cinema.example.com`: Caddy starts alongside and gets a certificate by itself. If you do, point it at the server's port and
+keep that port for the proxy only, `HTTP_PORT=127.0.0.1:8500`. For Caddy, one line is enough:
 
 ```
-cinema.example.com { reverse_proxy 127.0.0.1:8500 }
+cinema.example.com {
+    reverse_proxy 127.0.0.1:8500
+}
 ```
 
-Если 80 и 443 на сервере уже держит общий Traefik, положите рядом
-[traefik.yml](../infra/selfhost/traefik.yml) и впишите в `.env` `COMPOSE_FILE=docker-compose.yml:traefik.yml` и `DALYCINEMA_HOST`: сервер подключится к сети `traefik-public`, а своего порта не откроет.
+If a shared Traefik already holds ports 80 and 443 on the server, put
+[traefik.yml](../infra/selfhost/traefik.yml) next to the compose file and add `COMPOSE_FILE=docker-compose.yml:traefik.yml` and `DALYCINEMA_HOST` to `.env`: the server joins the `traefik-public` network and opens no port of its own.
 
-Отключите в прокси буферизацию ответов, если она включена: видео отдаётся кусками по запросу. Просмотру вместе нужен
-WebSocket: Caddy и Traefik пропускают его сами, в nginx добавьте заголовки `Upgrade` и `Connection`.
+Turn off response buffering in the proxy if it is on: video is sent in pieces, on request. Watching together needs
+WebSocket: Caddy and Traefik pass it through by themselves, in nginx add the `Upgrade` and `Connection` headers.
 
-## Первый запуск
+## First run
 
-1. Откройте сайт: мастер создаст аккаунт администратора, спросит папки с фильмами и ключ TMDB для описаний (бесплатно на
-   themoviedb.org). С провайдером входа мастера нет — войдите администратором.
-2. Папки и ключ меняются в «Управление → Медиатека» и «Управление → Настройки → Описания».
-3. Чего сервер не узнал по имени, лежит в «Файлах без пары».
+1. Open the site: a wizard creates the administrator account and asks for your movie folders and a TMDB key for descriptions (free at
+   themoviedb.org). With a sign-in provider there is no wizard: sign in as an administrator.
+2. The folders and the key can be changed in “Manage → Library” and “Manage → Settings → Metadata”.
+3. Whatever the server couldn't recognise by name is in “Unmatched files”.
 
-В карточке медиатеки — папки (их может быть несколько), язык описаний, порядок поставщиков, `.nfo` и слежение за папками. Новые
-файлы на своём диске появляются сами через четверть минуты после копирования, на сетевом — за несколько минут. Если диск
-отключится, фильмы и отметки о просмотре останутся и вернутся вместе с ним.
+A library's card holds its folders (there can be several), the language of descriptions, the order of providers, `.nfo` and folder watching. New
+files on a local disk appear by themselves a quarter of a minute after they are copied, on a network disk in a few minutes. If the disk
+disconnects, your movies and watched marks stay and come back together with it.
 
-Чтобы сервер писал `.nfo`, правил и удалял файлы, папке нужен доступ на запись; для просмотра хватает чтения (`:ro`).
+For the server to write `.nfo` and to edit and delete files, it needs write access to the folder; for watching, read access is enough (`:ro`).
 
-Отметки опенингов появляются в фоне: для сравнения нужны хотя бы две серии сезона.
+Opening markers appear in the background: the comparison needs at least two episodes of a season.
 
-## Раздачи и источники
+## Torrents and sources
 
-Всё настраивается на сайте, в «Управлении»: торрент-клиент и поиск уже внутри, другие программы ставить не нужно. Выбирать
-раздачи могут администратор и те, кому это открыто («Выбирает раздачу сам»), смотреть открытое — все зрители.
+Everything is set up on the site, under “Manage”: the torrent client and search are already inside, no other programs are needed. Releases can be
+picked by an administrator and by those who are allowed to (“Picks a release themselves”); once a release is opened, every viewer can watch it.
 
-Не нужны раздачи — `DALYCINEMA_DOWNLOADS=false`: сервер покажет только то, что лежит в ваших папках, а в интерфейсе не останется ни
-источников, ни слежения. `DALYCINEMA_REQUESTS=false` убирает заявки. `DALYCINEMA_CATALOGS=false` — сервер не обращается к TMDB,
-AniList, Jikan и TVmaze: описания и картинки он берёт из файлов рядом с видео, а чужого на главной и в поиске нет.
+If you don't need torrents, set `DALYCINEMA_DOWNLOADS=false`: the server shows only what is in your folders, and neither
+sources nor following remain in the interface. `DALYCINEMA_REQUESTS=false` removes requests. With `DALYCINEMA_CATALOGS=false` the server doesn't contact TMDB,
+AniList, Jikan or TVmaze: it takes descriptions and pictures from the files next to the videos, and the home page and search show nothing you don't have.
 
-- **Смотреть** — сразу. Серии появляются в каталоге, на диск попадает только то, что включили.
-- **Скачать** — насовсем. Раздача докачивается и переезжает в медиатеку, место остановки сохраняется.
+- **Play** starts right away. The episodes appear in the catalogue, and only what you play gets to the disk.
+- **Download** is for good. The release finishes downloading and moves to the library, and your place in it is kept.
 
-### Добавить источник
+### Add a source
 
-Пока источников нет, сервер нигде не ищет; magnet-ссылку или файл .torrent можно добавить и без них, в «Загрузках».
+While there are no sources, the server searches nowhere; you can add a magnet link or a .torrent file without them, in “Downloads”.
 
-1. Откройте «Управление → Раздачи → Источники». Готовый (Internet Archive) подключается одной кнопкой.
-2. Для любого другого откройте «Свой источник» и выберите, что он отдаёт. Для Torznab хватит адреса и ключа, для RSS — обычно
-   одного адреса, для JSON и HTML нужны ещё правила: где список и где в строке название и ссылка.
-3. В адресе поставьте `{q}` там, где должен быть запрос: `https://example.org/search?q={q}`. Номера сезона и серии —
-   `{season}` и `{episode}`, с нулём — `{season:02}` и `{episode:02}`.
-4. Введите любое название и нажмите «Проверить»: видно и разобранные строки, и сам ответ. Когда всё на месте — сохраните.
+1. Open “Manage → Releases → Sources”. The ready-made one (Internet Archive) connects with one button.
+2. For any other, open “Custom source” and choose what it returns. Torznab needs only an address and a key, RSS usually
+   just an address, JSON and HTML also need rules: where the list is, and where in a row the title and the link are.
+3. In the address, put `{q}` where the search query goes: `https://example.org/search?q={q}`. Season and episode numbers are
+   `{season}` and `{episode}`, with a leading zero `{season:02}` and `{episode:02}`.
+4. Enter any title and press “Test”: you see both the parsed rows and the raw response. When everything is in place, save.
 
-Если сайт показывает поиск только после входа, впишите cookie. У HTML и JSON можно задать и вход по форме: адрес страницы
-входа, имена её полей, логин и пароль — тогда сервер входит сам. Сайт просит подтвердить, что вы человек, — останется cookie.
-Ключи, cookie и пароли обратно не показываются. Перенести источник на другой сервер можно через «Описание текстом», секретов
-в нём нет.
+If the site shows search only after signing in, enter cookies. For HTML and JSON you can also set up a form sign-in: the address of the sign-in
+page, the names of its fields, the login and the password, and then the server signs in by itself. If the site asks you to confirm that you are human, cookies are what's left.
+Keys, cookies and passwords are never shown again. To move a source to another server, use “Description as text”; it contains
+no secrets.
 
-Подключайте то, на что у вас есть права: за содержимое источников отвечает владелец сервера.
+Connect only what you have the rights to: the owner of the server is responsible for what the sources contain.
 
-### Плагины
+### Plugins
 
-То, чего правилами не описать, делает плагин: свой источник, описания и оценки, субтитры, полки, своя страница, дела по
-расписанию. Несколько приехали вместе с сервером и ставятся без интернета.
-«Управление → Плагины»; как написать свой и что ему можно — в [plugins.md](plugins.md).
+A plugin does what rules can't describe: a source of its own, descriptions and ratings, subtitles, shelves, a page of its own, scheduled
+tasks. Several come with the server and install without the internet.
+“Manage → Plugins”; how to write your own and what it may do is in [plugins.md](plugins.md).
 
-### Домашний агент
+### Home agent
 
-Нужен, если сайт источника отвечает только домашнему адресу, а сервер стоит не дома. Агент работает на вашем компьютере, сам
-подключается к серверу и открывает сайты только тех источников и плагинов, где вы это включили. Порты на роутере не нужны, видео
-через него не идёт. Компьютер выключен — не отвечают только эти источники.
+You need it if a source's site only answers a home address and the server is not at home. The agent runs on your computer, connects
+to the server itself and opens the sites of only those sources and plugins where you turned it on. No ports on the router are needed, and video
+doesn't go through it. When the computer is off, only those sources stop answering.
 
-Этот агент — общий: он работает за всех, у кого нет своего. Как люди подключают свои, — [ниже](#свой-компьютер-у-каждого).
+This agent is shared: it works for everyone who doesn't have their own. How people connect theirs is described [below](#a-computer-for-each-person).
 
-**На Mac** агент уже внутри приложения DalyCinema: «Настройки → Общий агент → Работать на этом Mac». Токен приложение возьмёт
-само. Как собрать приложение — в [apps/apple](../apps/apple/README.md).
+**On a Mac and on Windows** the agent is already inside the DalyCinema app: “Settings → Shared agent → Run on this Mac” or “Run on this
+computer”. The app gets the token by itself.
 
-**На Linux или на Mac без приложения** — на том компьютере, где он будет работать, из папки с исходниками DalyCinema:
+**On Linux, or without the app**, on the computer where it will run, from the folder with the DalyCinema source code:
 
 ```sh
 cargo install --locked --path crates/agent
-dalycinema-agent setup    # спросит адрес сервера и токен
+dalycinema-agent setup    # asks for the server address and the token
 dalycinema-agent run
 ```
 
-Токен создаётся на сайте, «Управление → Раздачи → Домашний агент», и показывается один раз. Общий агент один: новый токен отключает прежний.
+The token is created on the site, “Manage → Releases → Home agent”, and is shown once. There is only one shared agent: a new token disconnects the previous one.
 
-Чтобы агент запускался сам, на Linux:
+To start the agent automatically on Linux:
 
 ```sh
 mkdir -p ~/.config/systemd/user
 dalycinema-agent unit > ~/.config/systemd/user/dalycinema-agent.service
 systemctl --user enable --now dalycinema-agent
-loginctl enable-linger    # работать и без входа в систему
+loginctl enable-linger    # keep running even when you are not logged in
 ```
 
-На Mac:
+On a Mac:
 
 ```sh
 dalycinema-agent unit > ~/Library/LaunchAgents/rest.daly.cinema.agent.plist
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/rest.daly.cinema.agent.plist
 ```
 
-Когда на сайте появится «На связи», включите «Через домашнего агента» на карточке источника или плагина.
+When the site shows “Connected”, turn on “Through the home agent” on the card of a source or a plugin.
 
-Агент открывает только сайты в интернете. Если источник живёт в вашей домашней сети, добавьте к `setup` ключ
-`--home-network`, а если на том же компьютере — `--this-computer`; плагину нужен ещё и «Доступ к домашней сети» на его карточке.
-У настроенного агента это `homeNetwork` и `thisComputer` в файле настроек, после правки перезапустите его. Без нужды не
-включайте: это последняя преграда, если сервер взломают.
+The agent opens only sites on the internet. If a source lives in your home network, add the
+`--home-network` flag to `setup`, and if it is on the same computer, `--this-computer`; a plugin also needs “Home network access” on its card.
+For an agent that is already set up, these are `homeNetwork` and `thisComputer` in the settings file; restart the agent after editing it. Don't turn
+them on without a need: this is the last barrier if the server gets hacked.
 
-Настройки — в `~/.config/dalycinema/agent.json`, там токен, поэтому файл доступен только вам. К серверу агент подключается по https;
-http — только к `localhost`. Почему не на связи, скажет `dalycinema-agent status`. Потеряли компьютер — нажмите «Отключить» на
-сайте: токен перестанет действовать сразу.
+The settings are in `~/.config/dalycinema/agent.json`; the token is there, so only you can access the file. The agent connects to the server over https;
+http works only for `localhost`. `dalycinema-agent status` tells you why it isn't connected. If you lose the computer, press “Disconnect” on
+the site: the token stops working at once.
 
-#### Свой компьютер у каждого
+#### A computer for each person
 
-Человек, который сам ищет раздачи, может подключить до пяти своих компьютеров: «Настройки → Мои компьютеры». Плагины ходят через них
-только от его имени. Домашняя сеть и сам компьютер при этом закрыты всегда. Кому это можно, решает «Свой домашний агент» в доступе
-человека.
+A person who searches for releases themselves can connect up to five computers of their own: “Settings → Devices → My computers”. Plugins go through them
+only on that person's behalf. The home network and the computer itself are always closed to them. Who may do this is decided by “Own home agent” in the
+person's access.
 
-В приложении для Mac это один переключатель, «Настройки → Мой компьютер». Для Windows и Linux сайт показывает готовые команды с кодом:
+In the Mac and Windows apps it is a single switch, “Settings → My computer”. For Linux the site shows ready-made commands with a code:
 
 ```sh
 dalycinema-agent setup https://cinema.example ABCD-2345
 dalycinema-agent run
 ```
 
-Код действует десять минут и один раз. На Windows настройки лежат в `%APPDATA%\dalycinema\agent.json`, а `dalycinema-agent unit`
-печатает команду для Планировщика заданий.
+The code works for ten minutes and only once. On Windows the settings are in `%APPDATA%\dalycinema\agent.json`, and `dalycinema-agent unit`
+prints a command for Task Scheduler.
 
-Чтобы людям не собирать программу из исходников, положите готовые файлы в папку `agents` внутри `DALYCINEMA_DATA_DIR` (другая папка —
-`DALYCINEMA_AGENTS_DIR`), и сайт предложит их сам. Имена: `dalycinema-agent-windows-x86_64.exe`, `dalycinema-agent-windows-aarch64.exe`,
+So that people don't have to build the program from source, put ready-made files in the `agents` folder inside `DALYCINEMA_DATA_DIR` (for another folder, set
+`DALYCINEMA_AGENTS_DIR`), and the site will offer them itself. The names: `dalycinema-agent-windows-x86_64.exe`, `dalycinema-agent-windows-aarch64.exe`,
 `dalycinema-agent-linux-x86_64`, `dalycinema-agent-linux-aarch64`, `dalycinema-agent-macos-aarch64`, `dalycinema-agent-macos-x86_64`.
-Собирать проще всего на такой же системе:
+It is easiest to build on the same kind of system:
 
 ```sh
 cargo build --release --locked -p dalycinema-agent
 cp target/release/dalycinema-agent data/agents/dalycinema-agent-linux-x86_64
 ```
 
-С Mac или Linux файл для Windows собирается целью `x86_64-pc-windows-gnu`, нужны mingw-w64 и NASM. Для Linux цель
-`x86_64-unknown-linux-musl` даёт файл, который не зависит от версии системы.
+On a Mac or Linux, the file for Windows is built with the `x86_64-pc-windows-gnu` target and needs mingw-w64 and NASM. For Linux, the
+`x86_64-unknown-linux-musl` target gives a file that doesn't depend on the system version.
 
-### Слежение
+### Following
 
-Включается на странице тайтла: сервер сам ищет вышедшие серии и берёт лучшую раздачу по профилю качества. Правила —
-в «Управлении»: допустимые высоты, озвучки, студии, размер, слова в названии. Там же журнал с причинами и чёрный список.
-Зрители просят тайтлы заявками, решает загрузчик или администратор.
+You turn it on on a title's page: the server looks for released episodes itself and takes the best release by the quality profile. The rules are
+under “Manage”: allowed heights, audio, studios, size, words in the name. The log with reasons and the blocklist are there too.
+Viewers ask for titles with requests; an administrator or a person with the `approver` role decides.
 
-Серию, которая вышла только что, сервер ищет каждые полчаса, старые — реже. Раздачу, которая шесть часов ничего не
-отдаёт, он меняет на другую. Оба срока задаются в `.env`: `DALYCINEMA_FOLLOW_EVERY` и `DALYCINEMA_FOLLOW_STALL`.
+The server looks for an episode that has just come out every half an hour, for older ones less often. A release that gives nothing for six hours
+is replaced with another. Both intervals are set in `.env`: `DALYCINEMA_FOLLOW_EVERY` and `DALYCINEMA_FOLLOW_STALL`.
 
-### Место для просмотра
+### Space for streaming
 
-«Управление → Настройки → Раздачи → Место для просмотра» — сколько диска могут занять раздачи, которые только смотрят. Сверх
-лимита сервер убирает то, что открывали раньше всего; серия при этом остаётся в каталоге и при новом запуске
-докачается. То, что смотрят сейчас, не убирается, поэтому лимит меньше одного фильма не поможет. Скачанное целиком
-в лимит не входит. «Освободить» убирает всё лишнее сразу.
+“Manage → Settings → Downloads → Space for streaming releases” is how much disk space releases that are only being watched can take. Over
+the limit, the server removes what was opened longest ago; the episode stays in the catalogue and downloads again the next
+time it is played. What is being watched now is not removed, so a limit smaller than one movie won't help. What was downloaded in full
+doesn't count towards the limit. “Free up” removes everything extra at once.
 
-### Порт для входящих соединений
+### Port for incoming connections
 
-Без него всё работает, но раздача идёт только с теми, к кому сервер подключился сам. Если раздачи открываются медленно,
-задайте в `.env` `DALYCINEMA_TORRENT_PORT` (например, 6881), раскомментируйте строку с ним в `ports` и пробросьте этот
-порт TCP на роутере.
+Everything works without it, but data is exchanged only with those the server connected to itself. If releases open slowly,
+set `DALYCINEMA_TORRENT_PORT` in `.env` (6881, for example), uncomment the line with it in `ports` and forward this
+TCP port on the router.
 
-### Движок отдельным контейнером
+### The engine in a separate container
 
-Нужен редко: например, чтобы ограничить раздачам память и сеть отдельно от сайта. Два движка в одной папке мешают друг
-другу, поэтому сначала остановите прежний.
+Rarely needed: for example, to limit memory and network for torrents separately from the site. Two engines in one folder get in each
+other's way, so stop the previous one first.
 
 1. `docker compose stop app`
-2. Впишите в `.env` `COMPOSE_PROFILES=torrents` и `DALYCINEMA_TORRENTS_TOKEN` (`openssl rand -hex 32`).
-3. Повторите `docker compose up -d`.
+2. Add `COMPOSE_PROFILES=torrents` and `DALYCINEMA_TORRENTS_TOKEN` (`openssl rand -hex 32`) to `.env`.
+3. Run `docker compose up -d` again.
 
-Порт раздач теперь открывается у `torrents`, а не у `app`; порт 8600 наружу открывать нельзя. Чтобы вернуть всё внутрь,
-выполните ту же команду с `rm -sf torrents` вместо `stop app`, уберите обе строки из `.env` и повторите `up`.
+The torrent port is now opened on `torrents` and not on `app`; port 8600 must not be opened to the outside. To bring everything back inside,
+run the same command with `rm -sf torrents` instead of `stop app`, remove both lines from `.env` and run `up` again.
 
-### Удалить скачанное
+### Delete a download
 
-«Загрузки → … → Удалить», галочка «Удалить и скачанные файлы». Уйдут только файлы, которые положила эта загрузка. Чужую
-загрузку вместе с файлами удаляет администратор. У загрузок, сделанных до появления этой возможности, галочки нет.
+“Downloads → … → Delete”, the “Also delete the downloaded files” checkbox. Only the files that this download put there are deleted. Someone else's
+download can be deleted together with its files by an administrator. Downloads made before this feature appeared have no checkbox.
 
-## Приложения
+## Apps
 
-Делать ничего не нужно. Сервер сам узнаёт о новых версиях на GitHub и предлагает приложения на странице `/apps`: она открыта без
-входа, ссылки на неё — на странице входа, в меню человека и в настройках. Файл он скачивает, когда его впервые попросят, проверяет
-сумму и дальше раздаёт со своего диска. Приложения обращаются только к вашему серверу и так же через него узнают об обновлениях.
+There is nothing to do. The server learns about new versions on GitHub itself and offers the apps on the `/apps` page: it opens without
+signing in, and there are links to it on the sign-in page, in the user menu and in the settings. The server downloads a file when someone asks for it for the first time, checks
+its checksum and then serves it from its own disk. The apps talk only to your server and learn about updates through it too.
 
-`/apk`, `/quest`, `/windows` и `/mac` сразу отдают последний файл: `cinema.example/apk` удобно набрать пультом в Downloader на телевизоре.
-Приложение для iPhone, iPad, Apple TV и Vision Pro сайт предложит сам, когда оно выйдет в App Store.
+`/apk`, `/quest`, `/windows` and `/mac` give the latest file straight away: `cinema.example/apk` is easy to type with a remote in Downloader on a TV.
+The site will offer the app for iPhone, iPad, Apple TV and Vision Pro itself once it is out in the App Store.
 
-Не нужно, чтобы сервер ходил на GitHub, — `DALYCINEMA_RELEASES=off`. Держите форк со своими выпусками — впишите туда
-`владелец/репозиторий`.
+If you don't want the server to contact GitHub, set `DALYCINEMA_RELEASES=off`. If you keep a fork with its own releases, put
+`owner/repository` there.
 
-### Свои сборки
+### Your own builds
 
-Собрали приложение сами — положите его в папку `apps` внутри `DALYCINEMA_DATA_DIR` (другая папка — `DALYCINEMA_APPS_DIR`). Из неё и из
-выпусков GitHub сайт предложит то, что новее.
+If you built an app yourself, put it in the `apps` folder inside `DALYCINEMA_DATA_DIR` (for another folder, set `DALYCINEMA_APPS_DIR`). Out of this folder and
+the GitHub releases, the site offers whichever is newer.
 
-| Файл | Для чего | Как собрать |
+| File | What it is for | How to build |
 | --- | --- | --- |
-| `DalyCinema-1.1-202612241830.apk` | телефон, планшет и телевизор с Android 8 | [apps/android](../apps/android/README.md) |
-| `DalyCinema-Quest-1.1-202612241830.apk` | шлем Meta Quest 2, 3, 3S и Pro | [apps/android](../apps/android/README.md) |
+| `DalyCinema-1.1-202612241830.apk` | phone, tablet and TV with Android 8 | [apps/android](../apps/android/README.md) |
+| `DalyCinema-Quest-1.1-202612241830.apk` | Meta Quest 2, 3, 3S and Pro headsets | [apps/android](../apps/android/README.md) |
 | `DalyCinema-1.1-202612241830.exe` | Windows 10 | [apps/windows](../apps/windows/README.md) |
 | `DalyCinema-1.1-202612241830.dmg` | macOS 15 | [apps/apple](../apps/apple/README.md) |
 
-В имени — версия и номер сборки, только цифры. Сайт предлагает самую новую: сначала смотрит на версию (1.10 новее 1.9), потом на
-сборку. Файлы с другими именами он не видит, поэтому копируйте под временным именем, а переименовывайте в конце:
+The name holds the version and the build number, digits only. The site offers the newest one: it looks at the version first (1.10 is newer than 1.9), then at
+the build. It doesn't see files with other names, so copy under a temporary name and rename at the end:
 
 ```sh
 f=DalyCinema-1.1-202612241830.apk
@@ -308,81 +314,81 @@ docker compose exec app mkdir -p /data/apps
 docker compose cp $f app:/data/apps/$f.part && docker compose exec app mv /data/apps/$f.part /data/apps/$f
 ```
 
-Перезапускать ничего не нужно. Что лежит на сервере, видно в «Управление → Сервер → Состояние». Прошлые сборки можно удалить.
+Nothing needs restarting. What is on the server is shown in “Manage → Server → Status”. Old builds can be deleted.
 
-Приложение для Windows обновляет себя, только если рядом с файлом лежит подпись, `<имя файла>.sig`: base64 от RSA PKCS#1 v1.5 с
-SHA-256 над строками «имя файла» и «сумма sha256», а открытый ключ вшит при сборке. Android и macOS проверяют подпись самого приложения.
+The Windows app updates itself only if there is a signature next to the file, `<file name>.sig`: base64 of RSA PKCS#1 v1.5 with
+SHA-256 over the lines “file name” and “sha256 sum”; the public key is built in at compile time. Android and macOS check the signature of the app itself.
 
-## Люди
+## People
 
-Роли и доступ — в «Управление → Люди». «Доступ» ограничивает человека медиатеками и возрастом: скрытого для него нет ни в
-каталоге, ни в поиске, ни по прямой ссылке. При ограничении по возрасту скрывается и всё без возрастной метки. На
-администраторов ограничения не действуют.
+Roles and access are in “Manage → People”. “Access” limits a person to certain libraries and an age: what is hidden from them is not in
+the catalogue, nor in search, nor behind a direct link. With an age limit, everything without an age rating is hidden too. The
+limits don't apply to administrators.
 
-- **Приглашение** — ссылка, по которой человек войдёт и сразу получит роли, медиатеки, пределы и срок. Показывается один раз;
-  её можно отозвать, ограничить по числу людей и по времени.
-- **Пределы** — сколько смотреть одновременно, какое качество, можно ли перекодировать, сколько просить и качать, можно ли
-  сохранять файлы себе (по умолчанию нельзя).
-- **Блокировка, срок и «закрыть вход»** действуют сразу, в том числе на то, что уже играет.
-- **История просмотров** других людей скрыта, пока её не включат в настройках. Каждый видит, открыта ли его история.
-- **Жалобы** приходят администраторам уведомлением и ждут в «Управление → Люди → Жалобы». Слова, которые в чате комнат станут
-  звёздочками, — «Управление → Настройки → Общее».
+- **An invite** is a link that lets a person sign in and get roles, libraries, limits and an expiry date at once. It is shown once;
+  you can revoke it and limit it by the number of people and by time.
+- **Limits** are how many things to watch at once, in what quality, whether transcoding is allowed, how much to request and download, and whether
+  a person can save files to their device (not by default).
+- **“Block” and the expiry date** take effect at once, including on what is already playing.
+- **Watch history** of other people is hidden until it is turned on in the settings. Everyone can see whether their history is open.
+- **Reports** come to administrators as a notification and wait in “Manage → People → Reports”. The words that become
+  asterisks in room chat are in “Manage → Settings → General”.
 
-Политика и помощь открыты всем по адресам `/privacy` и `/support`. На `/support` написано, что на жалобу отвечают за сутки:
-заглядывайте туда вовремя.
+The privacy policy and help are open to everyone at `/privacy` and `/support`. `/support` says that reports are answered within a day:
+check them in time.
 
-Своим скриптам и табло хватит ключа API: [api.md](api.md).
+For your own scripts and dashboards an API key is enough: [api.md](api.md).
 
-## Рекомендации
+## Recommendations
 
-Работают сами: первые советы появляются, когда человек что-нибудь посмотрит, оценит или пройдёт знакомство. С ключом TMDB
-сервер советует и то, чего у вас нет, без ключа — своё и аниме.
+They work by themselves: the first suggestions appear once a person watches or rates something or goes through the introduction. With a TMDB key
+the server also suggests what you don't have; without one, your own titles and anime.
 
-**Поиск по описанию** («парень застрял на Марсе и выращивает картошку») и полка «Похоже по настроению» требуют модели смысла.
-«Управление → Рекомендации → Включить» скачает 129 МБ с Hugging Face, проверит их и посчитает описания: на тысячу тайтлов —
-несколько минут, просмотру это не мешает. Пока модель считает, она занимает около 700 МБ памяти, без дела — нисколько. Сервер
-без интернета: положите `model.onnx` и `tokenizer.json` в папку и укажите её в `DALYCINEMA_MODELS_DIR`.
+**Search by description** (“a guy is stranded on Mars and grows potatoes”) and the “Similar mood” shelf need a model that understands meaning.
+“Manage → Recommendations → Download … and turn on” downloads 129 MB from Hugging Face, checks it and processes the descriptions: a thousand titles take
+a few minutes, and it doesn't disturb playback. While the model is working it takes about 700 MB of memory, when idle nothing. For a server
+without internet, put `model.onnx` and `tokenizer.json` in a folder and point `DALYCINEMA_MODELS_DIR` to it.
 
-Всё считается на вашем сервере. TMDB и AniList узнают только, о каких тайтлах он спрашивает, но не кто их смотрел.
+Everything is computed on your server. TMDB and AniList only learn which titles it asks about, not who watched them.
 
-## Смотреть вместе
+## Watch together
 
-Комната открывается из «…» у тайтла или из плеера, остальные заходят по ссылке. Пауза, перемотка и серия общие. Каждый
-участник входит в свою учётную запись и должен иметь доступ к тайтлу. Комнаты живут в памяти: перезапуск сервера их закроет.
+A room is opened from “…” on a title or from the player; the others join by a link. Pause, seeking and the episode are shared. Every
+participant signs in to their own account and must have access to the title. Rooms live in memory: restarting the server closes them.
 
-## Уведомления
+## Notifications
 
-О новых сериях, заявках и неполадках сервер пишет в колокольчик на сайте. То же самое он может отправлять в Discord, Telegram
-или ваш сервис: «Управление → Настройки → Вебхуки». Адрес должен быть https и вести в интернет. Для домашней сети и http, например для
-Home Assistant, задайте `DALYCINEMA_WEBHOOKS_HOME=true`.
+The server writes about new episodes, requests and problems to the bell on the site. It can send the same to Discord, Telegram
+or your own service: “Manage → Settings → Webhooks”. The address must be https and lead to the internet. For a home network and http, for example for
+Home Assistant, set `DALYCINEMA_WEBHOOKS_HOME=true`.
 
-Каждый может получать их и на свои устройства, когда сайт закрыт: «Настройки → Уведомления». Настраивать на сервере ничего не нужно,
-но адрес сайта должен быть https, а сервер — видеть интернет: письма доставляют службы браузеров. Текст в них зашифрован. На iPhone
-и iPad сайт сначала добавляют на экран «Домой». Не меняйте `DALYCINEMA_SECRET_KEY`: с новым ключом все включат уведомления заново.
+Everyone can also get them on their own devices when the site is closed: “Settings → Notifications”. There is nothing to set up on the server,
+but the site address must be https and the server must see the internet: the messages are delivered by the browsers' services. Their text is encrypted. On iPhone
+and iPad, the site has to be added to the Home Screen first. Don't change `DALYCINEMA_SECRET_KEY`: with a new key everyone has to turn notifications on again.
 
-Приложениям для iPhone, iPad и Mac уведомления доставляет только Apple, для этого нужен платный аккаунт разработчика:
+Only Apple can deliver notifications to the iPhone, iPad and Mac apps, and that needs a paid developer account:
 
-1. На developer.apple.com в разделе Keys создайте ключ с Apple Push Notifications service и вставьте его в «Управление → Настройки →
-   Уведомления» вместе с Key ID и Team ID.
-2. У App ID `rest.daly.cinema` включите Push Notifications.
-3. Соберите приложения с правом на уведомления. В `apps/apple/project.yml` добавьте цели `DalyCinema-iOS`
-   `entitlements: { path: iOS/DalyCinema.entitlements, properties: { aps-environment: development } }`, а цели `DalyCinema-macOS` в её
-   `entitlements` — `com.apple.developer.aps-environment: development`. Для App Store и TestFlight значение — `production`.
+1. On developer.apple.com, under Keys, create a key with Apple Push Notifications service and paste it into “Manage → Settings →
+   Notifications” together with the Key ID and Team ID.
+2. Turn on Push Notifications for the App ID `rest.daly.cinema`.
+3. Build the apps with the notification entitlement. In `apps/apple/project.yml`, add
+   `entitlements: { path: iOS/DalyCinema.entitlements, properties: { aps-environment: development } }` to the `DalyCinema-iOS` target, and
+   `com.apple.developer.aps-environment: development` to the `entitlements` of the `DalyCinema-macOS` target. For the App Store and TestFlight the value is `production`.
 
-## Копии и обновление
+## Backups and updates
 
-Контейнер `backup` каждый день кладёт дамп базы в том `backups` и хранит две недели. Восстановление в пустую базу:
+Every day the `backup` container puts a database dump in the `backups` volume and keeps it for two weeks. To restore into an empty database:
 
 ```bash
 gunzip -c dalycinema-2026-12-22.sql.gz | docker compose exec -T db psql -U dalycinema dalycinema
 ```
 
-Том `data` — картинки, субтитры, незаконченные загрузки и то, что смотрят из раздач. Копировать его не нужно: всё это сервер
-соберёт или скачает заново.
+The `data` volume holds pictures, subtitles, unfinished downloads and what is being streamed from torrents. There is no need to back it up: the server
+will rebuild or download all of it again.
 
-**Копия с сайта** — «Управление → Сервер → Копия и перенос»: люди, просмотры, списки, каталог и настройки без видео и картинок. Сервер
-делает её сам раз в сутки и хранит семь последних в `backups` внутри тома `data`; скачанная копия переживёт и потерю диска.
-Файл зашифрован ключом `DALYCINEMA_SECRET_KEY`. Восстановление, в том числе на новом сервере с тем же ключом:
+**A backup from the site** is in “Manage → Server → Backup and transfer”: people, watch history, lists, the catalogue and settings, without videos and pictures. The server
+makes it by itself once a day and keeps the last seven in `backups` inside the `data` volume; a downloaded copy survives even the loss of the disk.
+The file is encrypted with `DALYCINEMA_SECRET_KEY`. To restore, including on a new server with the same key:
 
 ```bash
 docker compose stop app
@@ -390,23 +396,22 @@ docker compose run --rm -v "$PWD:/restore:ro" app dalycinema restore /restore/da
 docker compose up -d
 ```
 
-`--replace` стирает то, что есть в базе; без него команда откажется трогать непустую. Файл открывается той же версией сервера
-или новее. Люди войдут заново, картинки сервер скачает снова.
+`--replace` erases what is in the database; without it the command refuses to touch one that isn't empty. The file opens with the same server version
+or a newer one. People will have to sign in again, and the server will download the pictures again.
 
-**Перенос настроек** — там же, «Скачать файл»: настройки, профили, источники и наборы доступа без ключей и паролей. Загрузка
-сначала показывает, что изменится.
+**Moving settings** is in the same place, “Download file”: settings, profiles, sources and access presets, without keys and passwords. An upload
+first shows what will change.
 
-Вместе с копией базы храните `DALYCINEMA_SECRET_KEY`: им зашифрованы ключи и пароли источников, адреса вебхуков, ключ TMDB
-и секреты плагинов. Сменится он — их придётся ввести заново. Копии базы, сделанные до этой версии, хранят ключи источников и
-адреса вебхуков открыто: берегите их или удалите.
+Keep `DALYCINEMA_SECRET_KEY` together with the database backup: it encrypts the keys and passwords of sources, webhook addresses, the TMDB key
+and plugin secrets. If it changes, you will have to enter them again.
 
-### Обновить сервер
+### Update the server
 
-О новой версии скажет сайт: «Управление → Обзор». Повторите установку одной командой или, в папке с `docker-compose.yml`:
+The site tells you about a new version: “Manage → Overview”. Repeat the one-command install or, in the folder with `docker-compose.yml`:
 
 ```sh
 docker compose pull && docker compose up -d
 ```
 
-Миграции базы применяются при старте. Назад они не откатываются, поэтому перед обновлением сделайте копию базы; установщик
-делает её сам, `before-update.sql.gz`.
+Database migrations are applied at startup. They can't be rolled back, so make a copy of the database before updating; the installer
+makes one itself, `before-update.sql.gz`.

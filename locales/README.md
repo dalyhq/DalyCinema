@@ -1,4 +1,6 @@
-# Languages / Языки
+# Languages
+
+English · [Русский](README.ru.md) · [Українська](README.uk.md)
 
 Every language is a folder here. Add a folder, and the website, the server and the apps speak it: no code to change.
 
@@ -9,6 +11,8 @@ Every language is a folder here. Add a folder, and the website, the server and t
 | `apps.json` | all the apps: iPhone, iPad, Mac, Apple TV, Android, Windows |
 | `server.json` | shelf names, notifications, genres and countries that come from the server |
 | `phrases.json` | the server's error messages, reasons and task names |
+
+Russian is the source language: a new phrase in the code gets `ru`, `en` and `uk` right away.
 
 ## Add a language
 
@@ -33,8 +37,3 @@ A good order is `site.json`, `apps.json`, `server.json`, `phrases.json`, `admin.
 
 To see your language, run `make web` for the website and `make apple` for the apps, then pick the language in the website's
 settings or in the settings of your device.
-
-## По-русски
-
-Язык — это папка: скопируйте `en`, назовите кодом языка, переведите значения, проверьте `make languages` и пришлите запрос на
-слияние. Чего нет — покажется по-английски. Русский — основной: новая фраза в коде сразу получает `ru`, `en` и `uk`.

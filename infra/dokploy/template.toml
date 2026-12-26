@@ -1,13 +1,13 @@
 [variables]
 main_domain = "${domain}"
-# 64 знака 0-9a-f: этим ключом зашифрованы пароли источников и копии
+# 64 characters 0-9a-f: this key encrypts source passwords and backups
 secret_key = "${hash:64}"
-# Только буквы и цифры: пароль попадает в адрес базы
+# Letters and digits only: the password goes into the database address
 db_password = "${password:32}"
 
 [config]
-# DALYCINEMA_PUBLIC_URL — ровно тот адрес, который открывают люди: когда у домена появится HTTPS, замените http на https.
-# Остальные настройки: https://github.com/dalyhq/DalyCinema/blob/main/.env.example
+# DALYCINEMA_PUBLIC_URL is exactly the address people open: once the domain has HTTPS, change http to https.
+# Other settings: https://github.com/dalyhq/DalyCinema/blob/main/.env.example
 env = [
   "DALYCINEMA_PUBLIC_URL=http://${main_domain}",
   "DALYCINEMA_SECRET_KEY=${secret_key}",

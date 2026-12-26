@@ -1030,7 +1030,7 @@
     "other": "Set up on another computer",
     "app": "On a Mac",
     "appNote": "The agent is already inside the DalyCinema app, there’s nothing else to install.",
-    "appHow": "In the app, open Settings → Home agent and turn it on. It gets the token by itself.",
+    "appHow": "In the app, open Settings → Shared agent and turn it on. It gets the token by itself.",
     "cli": "Linux, or a Mac without the app",
     "cliNote": "One small program. It connects to the server by itself, so no ports need opening.",
     "system": "System",

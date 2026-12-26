@@ -1,51 +1,52 @@
-# Плагины
+# Plugins
 
-Плагин добавляет серверу то, чего в нём нет: источник раздач, описания и оценки фильмов, субтитры, полки в «Обзоре», пункты
-в меню «…», свою страницу, раздел у фильма, отметки о просмотре на другом сайте, отметки опенингов, дела по расписанию или
-реакцию на события. Это один файл `.wasm`. Сервер
-запускает его в песочнице: ни диска, ни переменных среды, ни прямой сети, только обращения, перечисленные ниже. Готовые
-примеры — в `examples/plugins`.
+English · [Русский](plugins.ru.md) · [Українська](plugins.uk.md)
 
-Для сайта, который отдаёт обычную страницу, RSS или JSON, плагин не нужен: хватит правил в «Свой источник».
+A plugin gives the server something it lacks: a source of releases, movie details and ratings, subtitles, shelves on the home
+page, items in the “…” menu, a page of its own, a section on a movie page, watch tracking on another site, intro markers,
+scheduled jobs, or a reaction to events. It is a single `.wasm` file. The server runs it in a sandbox: no disk, no environment
+variables, no direct network access, only the calls listed below. Ready-made examples are in `examples/plugins`.
 
-Плагин, написанный с этим набором, — ваш: лицензию для него выбираете вы ([LICENSE.md](../crates/plugin/LICENSE.md)).
+You don’t need a plugin for a site that serves an ordinary page, RSS or JSON: the rules in “Custom source” are enough.
 
-## Поставить
+A plugin you write with this kit is yours: you choose the license for it ([LICENSE.md](../crates/plugin/LICENSE.md)).
 
-«Управление → Плагины»: из встроенного каталога, файлом с компьютера, по ссылке `https://` или из чужого каталога. До
-установки видно, что плагин умеет, на какие адреса будет ходить и к чему ему нужен доступ. Ставится он выключенным: заполните
-настройки, нажмите «Проверить» и включите. Плагин-источник после этого сам появится в «Источниках», поставщик описаний — в
-порядке поставщиков.
+## Install
 
-Каталог DalyCinema встроен и отключить его нельзя: сервер читает его прямо из репозитория
-[DalyCinema-plugins](https://github.com/Dalynkaa/DalyCinema-plugins), там же рассказано, как предложить свой плагин. Рядом можно
-подключить любые другие каталоги; плагин с тем же ключом, что у нашего, из них не предложат. Несколько плагинов приехали вместе с
-сервером, им интернет не нужен: их файлы лежат в папке `DALYCINEMA_PLUGINS_DIR`, в готовом образе это `/srv/plugins`. Серверу
-без интернета поставьте `DALYCINEMA_PLUGINS_CATALOG=off`.
+“Manage → Plugins”: from the built-in catalog, as a file from your computer, from an `https://` link, or from someone else’s
+catalog. Before installing, you see what the plugin can do, which addresses it will visit and what it needs access to. It is
+installed turned off: fill in the settings, press “Test” and turn it on. A source plugin then appears in “Sources” by itself, and
+a details provider appears in the provider order.
 
-О новой версии скажет карточка плагина; если ей нужны новые адреса или доступы, их видно до согласия. Настройки при обновлении
-остаются. С «Обновлять самому» сервер раз в час ставит новую версию без вопросов, но только если ничего нового она не
-просит. Версия, которая не заработала, тут же снимается и второй раз сама не ставится. Три прежние версии хранятся:
-вернуться к любой можно с карточки.
+The DalyCinema catalog is built in and can’t be disconnected: the server reads it straight from the
+[DalyCinema-plugins](https://github.com/Dalynkaa/DalyCinema-plugins) repository, which also explains how to submit your own plugin.
+You can connect any other catalogs alongside it; a plugin with the same key as one of ours won’t be offered from them. A few plugins
+come with the server and need no internet: their files are in the `DALYCINEMA_PLUGINS_DIR` folder, which is `/srv/plugins` in the
+ready-made image. For a server without internet, set `DALYCINEMA_PLUGINS_CATALOG=off`.
 
-Ставьте плагины тех, кому доверяете. Песочница не даст плагину навредить серверу, но секреты своих настроек он видит и может
-отправить их на любой из своих адресов. Права на то, что плагин находит, — забота владельца сервера.
+The plugin’s card tells you about a new version; if it needs new addresses or access, you see them before you agree. Settings
+survive an update. With “Update automatically”, the server checks once an hour and installs a new version without asking, but only if
+it requests nothing new. A version that fails to start is rolled back at once and is never installed automatically again. Three
+previous versions are kept: you can return to any of them from the card.
 
-## Написать
+Install plugins from people you trust. The sandbox keeps a plugin from harming the server, but the plugin sees the secrets in its own
+settings and can send them to any of its addresses. The rights to whatever a plugin finds are the server owner’s responsibility.
 
-Нужен Rust 1.95 или новее, его цель для WebAssembly и папка с репозиторием сервера:
+## Write
+
+You need Rust 1.95 or newer, its WebAssembly target and a folder with the server repository:
 
 ```bash
 rustup target add wasm32-unknown-unknown
-node dalycinema/tools/plugin.mjs new films      # папка films с заготовкой, которая уже собирается
-node dalycinema/tools/plugin.mjs watch films    # собирает, ставит на сервер и проверяет при каждом сохранении
+node DalyCinema/tools/plugin.mjs new films      # a films folder with a template that already builds
+node DalyCinema/tools/plugin.mjs watch films    # builds, installs on the server and tests on every save
 ```
 
-`watch` работает с `http://localhost:8500`; другой адрес — третьим словом. В первый раз он покажет ссылку: откройте её и
-подтвердите вход администратором. Ключ останется в `~/.config/dalycinema`, отозвать его можно в «Настройки → Устройства».
+`watch` works with `http://localhost:8500`; give another address as the third word. The first time, it shows a link: open it and
+confirm the sign-in as an administrator. The key stays in `~/.config/dalycinema`; you can revoke it in “Settings → Devices”.
 
-Без помощника нужны `crate-type = ["cdylib"]`, набор из папки `crates/plugin` в зависимостях и профиль с `panic = "abort"` —
-посмотрите в `Cargo.toml` заготовки. Весь плагин:
+Without the helper you need `crate-type = ["cdylib"]`, the kit from the `crates/plugin` folder in your dependencies and a profile with
+`panic = "abort"` — see the template’s `Cargo.toml`. Here is a whole plugin:
 
 ```rust
 use dalycinema_plugin::*;
@@ -53,12 +54,12 @@ use dalycinema_plugin::*;
 struct Films;
 impl Plugin for Films {
     fn about() -> About {
-        About::new("films", "Свободные фильмы", env!("CARGO_PKG_VERSION"))
-            .description("Поиск по films.example")
-            .author("Анна")
+        About::new("films", "Free films", env!("CARGO_PKG_VERSION"))
+            .description("Searches films.example")
+            .author("Anna")
             .provides(&[Can::Indexer])
             .hosts(&["films.example"])
-            .setting(Setting::text("quality", "Качество").default("1080p"))
+            .setting(Setting::text("quality", "Quality").default("1080p"))
     }
 
     fn search(q: Query) -> Result<Vec<Release>> {
@@ -77,33 +78,33 @@ impl Plugin for Films {
 export_plugin!(Films);
 ```
 
-Обязательно только описание; из остальных функций пишите те, о которых сказано в `provides`.
+Only the description is required; of the other functions, write the ones you named in `provides`.
 
-| `provides` | Функции |
+| `provides` | Functions |
 | --- | --- |
-| `Can::Indexer` | `search` — раздачи по запросу; `latest` — свежее (если нет `search`, сервер выберет из него сам); `resolve` — ссылка или файл для раздачи, у которой в выдаче ссылки не было; `inspect` — что внутри, по её странице; `login` — вход на сайт |
-| `Can::Metadata` | `find` — чьё это описание; `details` — описание целиком; `images`, `ratings`, `person`, `recommend` — по желанию |
-| `Can::Subtitles` | `find_subtitles` — что есть к этому файлу; `get_subtitles` — сам файл srt, ass или vtt |
-| `Can::Shelves` | `shelves` — до десяти полок по 20 тайтлов; хватает номеров TMDB или AniList, карточки сделает сервер; `my_shelves` — полки одного человека |
-| `Can::Actions` | `actions` — что предложить для тайтла или серии; `run` — выполнить выбранное |
-| `Can::Pages` | `page` — своя страница из готовых блоков |
-| `Can::Section` | `section` — раздел на странице тайтла из тех же блоков |
-| `Can::Watching` | `watched` — человек начал, досмотрел, оценил или добавил в список; только с его согласия |
-| `Can::Markers` | `markers` — где в серии опенинг, титры, повтор и анонс |
-| `Can::Schedule` | `tick` — пришло время дела, объявленного через `.every(минуты, ключ, название)` |
-| `Can::Events` | `event` — новая серия, заявка, неполадка: то же, что приходит вебхукам |
+| `Can::Indexer` | `search` — releases for a query; `latest` — what’s new (without `search`, the server picks from it by itself); `resolve` — a link or file for a release that had no link in the results; `inspect` — what’s inside, according to its page; `login` — signing in to the site |
+| `Can::Metadata` | `find` — whose details these are; `details` — the full details; `images`, `ratings`, `person`, `recommend` — optional |
+| `Can::Subtitles` | `find_subtitles` — what is available for this file; `get_subtitles` — the srt, ass or vtt file itself |
+| `Can::Shelves` | `shelves` — up to ten shelves of 20 titles each; TMDB or AniList IDs are enough, the server makes the cards; `my_shelves` — one person’s shelves |
+| `Can::Actions` | `actions` — what to offer for a title or an episode; `run` — do what was chosen |
+| `Can::Pages` | `page` — your own page made of ready blocks |
+| `Can::Section` | `section` — a section on the title page, made of the same blocks |
+| `Can::Watching` | `watched` — a person started, finished, rated or added something to their list; only with their consent |
+| `Can::Markers` | `markers` — where an episode has its opening, credits, recap and preview |
+| `Can::Schedule` | `tick` — it’s time for a job declared with `.every(minutes, key, name)` |
+| `Can::Events` | `event` — a new episode, a request, a problem: the same things webhooks receive |
 
-И любому плагину — `check_settings`: сервер зовёт её, прежде чем сохранить настройки. `Error::at("ключ", "почему")` покажет ошибку
-прямо у поля.
+And for any plugin, `check_settings`: the server calls it before saving the settings. `Error::at("key", "why")` shows the error right
+next to the field.
 
-### Что внутри раздачи
+### What’s inside a release
 
-Название часто молчит об озвучке или обещает лишнее. Если сайт знает больше, расскажите — сервер выберет точнее:
+A name often says nothing about the dub or promises too much. If the site knows more, pass it on and the server will choose better:
 
-- **прямо в выдаче** — в `Release` есть `contents`: `height`, `langs`, `studios`, `subs`, `files`. Заполняйте то, что видно без
-  лишних запросов;
-- **на странице раздачи** — функция `inspect`. Сервер зовёт её после поиска и только для нескольких лучших, поэтому сходить на
-  страницу здесь можно. На ответ — 12 секунд, он запоминается надолго.
+- **right in the results** — `Release` has `contents`: `height`, `langs`, `studios`, `subs`, `files`. Fill in what you can see without
+  extra requests;
+- **on the release page** — the `inspect` function. The server calls it after the search and only for the few best releases, so
+  visiting the page is fine here. You have 12 seconds to answer, and the answer is remembered for a long time.
 
 ```rust
 fn inspect(r: Release) -> Result<Contents> {
@@ -113,23 +114,23 @@ fn inspect(r: Release) -> Result<Contents> {
 }
 ```
 
-Языки пишите как удобно: `ru`, `rus`, «Русский». По `files` — всем файлам раздачи с путями и размерами — сервер узнаёт, какие
-серии там есть. Чего не знаете, оставляйте пустым: пустое не спорит с названием. Настоящий файл всё равно важнее: сервер потом
-открывает раздачу и сам читает дорожки.
+Write languages any way you like: `ru`, `rus`, “Russian”. From `files` — all the files in the release with their paths and sizes —
+the server learns which episodes are there. Leave what you don’t know empty: an empty field doesn’t argue with the name. The real file
+still matters more: the server later opens the release and reads the tracks itself.
 
-Если озвучка так и не нашлась, сервер ищет ещё раз: в `words` к названию добавлены студии, которые любит человек, а в `studios` они
-лежат отдельно — для сайтов, где по студии ищут особым полем.
+If the dub still hasn’t turned up, the server searches again: in `words`, the studios the person likes are added to the name, and
+`studios` holds them separately, for sites that search by studio in a field of its own.
 
-### Форумы и трекеры
+### Forums and trackers
 
-Для сайта с формой входа, поиском и таблицей раздач код писать не нужно: вход, страницы, кодировка и ошибки готовы, остаётся
-указать, где что лежит. `plugin.mjs new films --forum` заведёт такой плагин, а весь он — одно описание:
+A site with a sign-in form, search and a table of releases needs no code: sign-in, pages, charset and errors are taken care of, and all
+that’s left is to say where things are. `plugin.mjs new films --forum` creates such a plugin, and all of it is one description:
 
 ```rust
 const SITE: Forum = Forum {
     site: "https://forum.example",
     charset: "windows-1251",
-    login: Some(ForumLogin { path: "login", user: "user", password: "pass", fields: &[("go", "Вход")], ..ForumLogin::EMPTY }),
+    login: Some(ForumLogin { path: "login", user: "user", password: "pass", fields: &[("go", "Sign in")], ..ForumLogin::EMPTY }),
     search: ForumSearch { path: "find", words: "nm", ..ForumSearch::EMPTY },
     rows: "tr.topic",
     row: ForumRow { title: "a.name", page: "a.name@href", size: "td.size", seeders: "td.up", ..ForumRow::EMPTY },
@@ -140,158 +141,167 @@ const SITE: Forum = Forum {
 };
 ```
 
-Функции плагина только передают вызов: `SITE.login()`, `SITE.check()`, `SITE.search(&q)`, `SITE.latest(page)`, `SITE.resolve(r)`,
+The plugin’s functions only pass the call on: `SITE.login()`, `SITE.check()`, `SITE.search(&q)`, `SITE.latest(page)`, `SITE.resolve(r)`,
 `SITE.inspect(r)`.
 
-| Что указать | Где посмотреть |
+| What to specify | Where to look |
 | --- | --- |
-| `site`, `charset` | адрес форума и кодировка его страниц; для UTF-8 `charset` не нужен |
-| `login` | `path` — страница с формой, `user` и `password` — имена полей, `fields` — кнопка и галочки. Скрытые поля и адрес отправки берутся со страницы. `code` — поле одноразового кода, `wrong` — где сайт пишет, почему не пустил. `direct: true` — формы нет, поля уходят сразу на `path` |
-| `signed_out` | что видит только гость; если не указать — поле пароля |
-| `search` | `path`, поле с названием `words`, остальное — в `fields`. `post: true`, если форма отправляется методом POST |
-| `latest` | страница со свежим; если не указать — поиск без слов |
-| `rows`, `row` | строка таблицы и поля внутри неё. Нужны `title` и `page` или `link`; у адресов в конце `@href` |
-| `empty` | что видно, когда ничего не нашлось. Без этого пустую выдачу не отличить от изменившейся вёрстки: плагин ответит пустым списком и оставит строку в журнале |
-| `pages`, `limit` | `Step` — сдвиг (`first: 0, step: 50`) или номер (`first: 1, step: 1`), `Next("a.next")` — ссылка «дальше». `limit` — сколько страниц читать, обычно 3 |
-| `topic` | страница раздачи: `link` — magnet или файл .torrent, а для `inspect` — `files`, `studios`, `langs`, `subs` |
+| `site`, `charset` | the forum’s address and the charset of its pages; UTF-8 needs no `charset` |
+| `login` | `path` — the page with the form, `user` and `password` — field names, `fields` — the button and checkboxes. Hidden fields and the submit address are taken from the page. `code` — the one-time code field, `wrong` — where the site says why it didn’t let you in. `direct: true` — there is no form, the fields go straight to `path` |
+| `signed_out` | something only a guest sees; if not set, the password field |
+| `search` | `path`, the field for the name in `words`, the rest in `fields`. `post: true` if the form is sent with POST |
+| `latest` | the page with what’s new; if not set, a search without words |
+| `rows`, `row` | a table row and the fields inside it. `title` and either `page` or `link` are required; addresses end with `@href` |
+| `empty` | what is shown when nothing was found. Without it, empty results can’t be told from changed markup: the plugin will answer with an empty list and leave a line in the log |
+| `pages`, `limit` | `Step` — an offset (`first: 0, step: 50`) or a number (`first: 1, step: 1`), `Next("a.next")` — a “next” link. `limit` — how many pages to read, usually 3 |
+| `topic` | the release page: `link` — a magnet link or a .torrent file, and for `inspect` — `files`, `studios`, `langs`, `subs` |
 
-- Названий у фильма бывает несколько: первые страницы запрашиваются сразу по всем, до восьми, следующие — пока на них есть новое,
-  всего до 40 запросов. Найденное видно после каждой порции, повторы складываются.
-- В адрес набор пишет слова в UTF-8 и windows-1251. Для другой кодировки нужен поиск формой, `post: true`.
-- Если вход описан, файл .torrent скачивает `resolve`: кончилась сессия — сервер войдёт заново.
-- Проверку «вы не робот» заготовка не проходит, а просит человека войти в браузере: добавьте к способам входа `Login::cookie()`.
-- Описание — обычное значение: `Forum { search: ForumSearch { fields: &[("f", "7")], ..SITE.search }, ..SITE }` ищет в другом разделе.
+- A movie may have several names: the first pages are requested for all of them at once, up to eight, and the following ones while they
+  still bring something new, up to 40 requests in total. Results show up after each batch, and duplicates are merged.
+- The kit writes words into the address in UTF-8 and windows-1251. Any other charset needs a form search, `post: true`.
+- If sign-in is described, `resolve` downloads the .torrent file: when the session ends, the server signs in again.
+- The template doesn’t get past an “are you a robot” check; it asks the person to sign in through a browser: add `Login::cookie()` to
+  the sign-in methods.
+- The description is an ordinary value: `Forum { search: ForumSearch { fields: &[("f", "7")], ..SITE.search }, ..SITE }` searches another
+  section.
 
-Рабочий пример с выдуманным форумом — `examples/plugins/forum`. Запустите `node examples/plugins/forum/site.mjs`, серверу поставьте
-`DALYCINEMA_PLUGINS_HOME=true`, а плагину — «Доступ к домашней сети». Имя любое, пароль — «маяк»; имя `saito` сайт спросит ещё и о
-коде — 1234. Найдите «маяк»: придут две страницы, двенадцать раздач. Скачать по ним нечего, но файлы .torrent настоящие.
+A working example with a made-up forum is in `examples/plugins/forum`. Run `node examples/plugins/forum/site.mjs`, set
+`DALYCINEMA_PLUGINS_HOME=true` for the server and “Home network access” for the plugin. Any name works, the password is `маяк`
+(“lighthouse”, typed in Cyrillic); for the name `saito` the site also asks for a code, 1234. Search for `маяк`: you’ll get two pages,
+twelve releases. There is nothing to download from them, but the .torrent files are real.
 
-### Описания и оценки
+### Details and ratings
 
-Поставщик описаний работает наравне с TMDB, AniList и TVmaze; кто за кем — решает администратор, у каждой медиатеки свой
-порядок, отдельно для описаний и для картинок. Если у медиатеки он не задан, плагин спрашивают сразу, как его включили. Каждое
-поле тайтла берётся у первого, кто его знает, остальное дополняют следующие, и у поля видно, откуда оно. Поэтому отдавайте
-то, что знаете точно, а незнакомое оставляйте пустым. Правку человека обновление не трогает.
+A details provider works on a par with TMDB, AniList and TVmaze; the administrator decides who follows whom, and each library has its
+own order, separate for details and for images. If a library has none set, the plugin is asked as soon as it is turned on. Each
+field of a title is taken from the first provider that knows it, the next ones fill in the rest, and each field shows where it came
+from. So return what you know for sure and leave the unknown empty. An update never touches a person’s edits.
 
-- `find` получает название, год и номера в чужих базах (`tmdb`, `imdb`, `anilist`, `tvmaze`). Если ваша база знает такой номер,
-  верните его в `ids`: совпавший номер решает дело сразу. Без него сервер сравнит название и год и сомнительное отбросит.
-- `details` — описание, люди, сезоны, серии. Картинки — адресами; скачает их сервер, и только с адресов из `hosts`. Трейлеры —
-  ссылки на YouTube или номера роликов, другие сервер пропустит.
-- `images` — постеры, фоны и логотипы на выбор: из них сервер возьмёт лучший по языку, а в правке тайтла их покажут все.
-- `ratings` — оценки с других мест: «7,9 из 10, 1200 голосов». Спрашивают и о тайтлах, которых вы не описывали, по номерам.
-- `.link("https://films.example/{id}")` в описании плагина даст на странице тайтла ссылку «открыть у поставщика», а `.license(…)`
-  скажет, на каких условиях даны данные.
+- `find` receives the name, the year and the IDs in other databases (`tmdb`, `imdb`, `anilist`, `tvmaze`). If your database knows such
+  an ID, return it in `ids`: a matching ID settles it at once. Without one, the server compares the name and year and drops anything
+  doubtful.
+- `details` — the description, people, seasons, episodes. Give images as addresses; the server downloads them, and only from addresses
+  in `hosts`. Trailers are YouTube links or video IDs; the server skips any others.
+- `images` — posters, backdrops and logos to choose from: the server takes the best one for the language, and the title editor shows them
+  all.
+- `ratings` — ratings from other places: “7.9 out of 10, 1200 votes”. You are also asked about titles you didn’t describe, by their IDs.
+- `.link("https://films.example/{id}")` in the plugin’s description adds an “open at the provider” link to the title page, and
+  `.license(…)` states the terms the data comes under.
 
-### Меню и своя страница
+### Menu and your own page
 
-`actions` спрашивается, когда открывают «…», и ждут его не дольше двух секунд: без сети и долгой работы. Значок пункта — одно из
-имён: `refresh`, `link`, `download`, `star`, `bell`, `trash`. `run` возвращает, что сказать человеку, и ссылку, если надо. Кому
-пункты видны, ограничивает `.roles(&["admin"])`.
+`actions` is asked when someone opens “…”, and gets no more than two seconds: no network and no long work. An item’s icon is one of these
+names: `refresh`, `link`, `download`, `star`, `bell`, `trash`. `run` returns what to tell the person, and a link if needed.
+`.roles(&["admin"])` limits who sees the items.
 
-Страница собирается из блоков: заголовок, текст, цифры, таблица, список, тайтлы, форма, кнопка, график, картинка, полоса
-выполнения, вкладки, поиск и листание. Рисуют их сайт и приложения, поэтому страница выглядит своей на любом экране, а HTML и
-скриптов в ней не бывает. `path` — место внутри страницы, `form` — поля отправленной формы, `q` — что искали в `Search`, `page` —
-номер из `Pager`. Дверь на неё — `.page("Дневник", Audience::Everyone)`.
+A page is put together from blocks: heading, text, numbers, table, list, titles, form, button, chart, image, progress bar, tabs, search
+and paging. The site and the apps draw them, so the page looks native on any screen, and there is never any HTML or scripts in it.
+`path` is the place inside the page, `form` the fields of a submitted form, `q` what was searched for in `Search`, `page` the number from
+`Pager`. The door to it is `.page("Diary", Audience::Everyone)`.
 
-- У строки списка бывает до трёх кнопок (`buttons`): каждая отправляет пустую форму на свой `path`, `confirm` сначала спросит.
-- `refresh: Some(10)` перечитает страницу само, пока на неё смотрят и ничего в ней не пишут; чаще пяти секунд нельзя.
-- Картинка — адресом из `hosts`: скачает её сервер, браузер на чужой сайт не ходит.
-- Уже открытая страница в следующий раз показывается сразу, свежая приезжает следом.
-- Приложения рисуют всё то же самое; на телевизоре вместо форм — совет заполнить их с телефона или на сайте.
+- A list row can have up to three buttons (`buttons`): each sends an empty form to its `path`, and `confirm` asks first.
+- `refresh: Some(10)` rereads the page by itself while someone is looking at it and typing nothing in it; no more often than every
+  five seconds.
+- An image is given as an address from `hosts`: the server downloads it, and the browser never visits the other site.
+- A page that was opened before is shown at once the next time, and the fresh one follows.
+- The apps draw all the same things; on a TV, instead of forms there is a hint to fill them in on a phone or on the site.
 
-`section` отвечает теми же блоками для одного тайтла, до двенадцати и не дольше пяти секунд. Страница раздела не ждёт;
-сказать нечего — верните пустые `blocks`, и раздела не будет.
+`section` answers with the same blocks for one title, up to twelve and within five seconds. The page doesn’t wait for the section;
+if there is nothing to say, return empty `blocks` and there will be no section.
 
-### Каждому своё
+### To each their own
 
-Настройку с `.personal()` человек заполняет сам в «Настройки → Плагины»: `setting("ключ")` вернёт её значение, а если его нет —
-то, что поставил администратор, или `default`. Секреты бывают и личными.
+A setting with `.personal()` is filled in by each person in “Settings → Plugins”: `setting("key")` returns their value, and if there is
+none, what the administrator set, or `default`. Secrets can be personal too.
 
-Источник по договору 1 или 2 личное назвать не мог, поэтому сервер решает за него: секреты, поля имени и User-Agent, их общее
-условие `when` и всё, что от него зависит, — личные. Остальные настройки остаются за администратором. Обновлять такой плагин незачем.
+A source built for contract 1 or 2 had no way to call anything personal, so the server decides for it: secrets, name and User-Agent
+fields, their shared `when` condition and everything that depends on it are personal. The other settings stay with the administrator.
+There is no need to update such a plugin.
 
-Человек может поставить плагин и себе одному — из каталога, в тех же «Настройки → Плагины». Предлагается то, что работает для
-одного: `indexer`, `subtitles`, `shelves`, `actions`, `pages`, `watching`, `section`. Личными тогда становятся все настройки и вход, а
-вызовы расписания идут от имени хозяина. Писать плагин для этого по-особому не нужно.
+A person can also install a plugin just for themselves — from the catalog, in the same “Settings → Plugins”. What is offered is what
+works for one person: `indexer`, `subtitles`, `shelves`, `actions`, `pages`, `watching`, `section`. All the settings and the sign-in then
+become personal, and scheduled calls run on behalf of the owner. The plugin needs nothing special for this.
 
-`my_get` и `my_set` — память о человеке, до 256 КБ. `common_get` и `common_set` — общая, что бы ни было подключено: личному в
-ней не место. Удалили человека или плагин — личное уходит с ними. Вызовы без человека — расписание, события — личного не видят.
+`my_get` and `my_set` are memory about a person, up to 256 KB. `common_get` and `common_set` are shared memory, whatever is connected:
+nothing personal belongs there. When a person or a plugin is deleted, the personal data goes with them. Calls without a person —
+schedule, events — don’t see personal data.
 
-### Просмотр
+### Watching
 
-`watched` приходит, когда человек что-то начал (`Started`), досмотрел (`Finished`), оценил (`Rated`, `Unrated`), добавил в список или
-убрал (`Listed`, `Unlisted`). Пока он сам не разрешил, плагин не узнаёт ничего; прежняя история не приходит никогда.
+`watched` arrives when a person started something (`Started`), finished it (`Finished`), rated it (`Rated`, `Unrated`), added it to their
+list or removed it (`Listed`, `Unlisted`). Until the person allows it, the plugin learns nothing; past history never arrives.
 
-Вернули ошибку — сервер повторит через минуту, пять, полчаса и дальше реже, всего шесть раз, и по порядку: следующее событие
-ждёт предыдущее. У повтора тот же `id`: запомните его или передайте сайту, чтобы не отметить дважды. Просьба войти и агент не на
-связи попыток не тратят. Полный пример — `examples/plugins/diary`.
+If you return an error, the server retries in a minute, five, half an hour and then less and less often, six times in all, and in order:
+the next event waits for the previous one. A retry has the same `id`: remember it or pass it to the site so nothing is marked twice. A
+request to sign in and an offline agent don’t use up attempts. A complete example is in `examples/plugins/diary`.
 
-### Субтитры сами
+### Automatic subtitles
 
-Если человек выбрал язык субтитров, а их нет, сервер спросит плагины, пока фильм уже идёт, и подключит найденное к плееру.
-Берётся только верное: `exact: true` — сделаны для этого файла, `confidence` от 0,8 или то же имя раздачи. Остальное ждёт
-в списке, где человек выбирает сам.
+If a person has chosen a subtitle language and there are none, the server asks the plugins while the movie is already playing and
+connects what it finds to the player. Only sure matches are taken: `exact: true` — made for this file, `confidence` of 0.8 or more, or the
+same release name. The rest waits in the list, where the person chooses for themselves.
 
-### Полки
+### Shelves
 
-`place` — где показать: `home`, `movies`, `series`, `anime`; пусто — везде, куда подходит содержимое. `order` — чем меньше, тем выше среди
-полок плагинов. `note` у тайтла — подпись под карточкой: «Похоже на „Маяк“». `my_shelves` вызывается от имени человека, с его
-входом и памятью; у остальных плагинов полки одни на всех.
+`place` — where to show it: `home`, `movies`, `series`, `anime`; empty means everywhere the content fits. `order` — the lower it is, the
+higher the shelf among plugin shelves. A title’s `note` is the caption under its card: “More like ‘Lighthouse’”. `my_shelves` is called on
+behalf of a person, with their sign-in and memory; other plugins have the same shelves for everyone.
 
-### Как плагин выглядит
+### How a plugin looks
 
 ```rust
-About::new("films", "Свободные фильмы", env!("CARGO_PKG_VERSION"))
+About::new("films", "Free films", env!("CARGO_PKG_VERSION"))
     .icon(include_bytes!("icon.svg"))
     .screenshot(include_bytes!("shot.png"))
     .homepage("https://films.example").source("https://git.example/films").support("https://git.example/films/issues")
-    .categories(&["Источники"]).changelog("- поиск по году").readme(include_str!("../README.md"))
+    .categories(&["Sources"]).changelog("- search by year").readme(include_str!("../README.md"))
 ```
 
-Значок — квадратный SVG, PNG или WebP до 64 КБ. Он виден везде, где плагин о себе напоминает: у источника, в расписании, у
-оценки, в меню, часто размером 24 точки и на тёмном фоне. Хватает плоской плитки с одним простым знаком. Из SVG сервер
-оставит только фигуры, градиенты и маски: скрипты, стили, шрифты и внешние ссылки пропадут. Снимков — до четырёх, PNG, JPEG или
-WebP до 300 КБ каждый.
+The icon is a square SVG, PNG or WebP up to 64 KB. It is visible wherever the plugin shows itself: next to a source, in the schedule, next
+to a rating, in a menu, often at 24 points and on a dark background. A flat tile with one simple sign is enough. From an SVG the
+server keeps only shapes, gradients and masks: scripts, styles, fonts and external links are dropped. Up to four screenshots, PNG, JPEG or
+WebP, up to 300 KB each.
 
-### Что даёт сервер
+### What the server provides
 
-- **Сеть.** `fetch(адрес)` и `post(адрес)`, дальше `.query`, `.header`, `.form`, `.send_json`, а в конце `.send`, `.text`, `.json` или
-  `.bytes`. Текст приходит в UTF-8, в какой бы кодировке ни был сайт; форму для старого сайта отправит `.charset("windows-1251")`.
-  Cookie сервер хранит сам, у каждого плагина и у каждого аккаунта свои; плагин их не видит.
-- **Сразу несколько.** `fetch_all(vec![…])` отправит запросы вместе. К разным сайтам они уйдут одновременно, к одному — с
-  вежливыми паузами; ошибка одного остальным не мешает.
-- **Запомнить ответ.** `.cache(Duration::from_secs(3600))` — и тот же запрос сервер ответит сам, до суток. Только GET и только удачные
-  ответы. Справочники и описания кешируйте, поиск раздач — нет: его сервер запоминает сам.
-- **Разбор страниц.** `page.select(строка, поля)`: `a.name` — текст, `a.name@href` — атрибут, `@data-id` — атрибут самой строки.
-  Ссылки становятся полными. Для RSS и XML — `select_xml` с именами тегов: `enclosure@url`, `attr[name=seeders]@value`.
-- **Настройки.** `setting("ключ")` — значение, которое ввёл администратор, или `default`. Пароли и ключи объявляйте через
-  `Setting::secret`: сервер шифрует их в базе и закрывает точками в журнале и ошибках.
-  Кроме строк, чисел и переключателей бывают выбор из готового, в том числе нескольких, список строк и длинный текст;
-  `.group("Ещё")` ставит подзаголовок, `.when("ключ", значение)` прячет поле, пока оно не нужно.
-- **Каталог.** `titles("маяк")` и `title(id)` — названия, годы и номера в базах, если в описании есть `.access(&[Access::Titles])`. Людей и
-  просмотров там нет.
-- **Память.** `store_get` и `store_set`, до 1 МБ на плагин, у каждого аккаунта своя. Каждый вызов начинается с чистого листа, поэтому статические
-  переменные между вызовами ничего не помнят.
-- **Журнал.** `log(Level::Info, …)`, виден на странице плагина, последние 200 строк. Паника попадает туда сама.
+- **Network.** `fetch(address)` and `post(address)`, then `.query`, `.header`, `.form`, `.send_json`, and finally `.send`, `.text`, `.json`
+  or `.bytes`. Text arrives in UTF-8, whatever the site’s charset; `.charset("windows-1251")` sends a form to an old site.
+  The server keeps the cookies itself, separately for each plugin and each account; the plugin doesn’t see them.
+- **Several at once.** `fetch_all(vec![…])` sends requests together. Those to different sites go out at the same time, those to one site
+  with polite pauses; one failing doesn’t affect the others.
+- **Remember an answer.** `.cache(Duration::from_secs(3600))`, and the server answers the same request itself, for up to a day. Only GET and
+  only successful answers. Cache reference data and details, but not release searches: the server remembers those itself.
+- **Reading pages.** `page.select(row, fields)`: `a.name` — text, `a.name@href` — an attribute, `@data-id` — an attribute of the row
+  itself. Links become absolute. For RSS and XML there is `select_xml` with tag names: `enclosure@url`, `attr[name=seeders]@value`.
+- **Settings.** `setting("key")` — the value the administrator entered, or `default`. Declare passwords and keys with
+  `Setting::secret`: the server encrypts them in the database and masks them with dots in the log and in errors.
+  Besides strings, numbers and switches, there is a choice from a list, including several at once, a list of strings and long text;
+  `.group("More")` adds a subheading, `.when("key", value)` hides a field until it is needed.
+- **Catalog.** `titles("lighthouse")` and `title(id)` — names, years and database IDs, if the description has `.access(&[Access::Titles])`.
+  There are no people or viewing history there.
+- **Memory.** `store_get` and `store_set`, up to 1 MB per plugin, separate for each account. Every call starts from a clean slate, so
+  static variables remember nothing between calls.
+- **Log.** `log(Level::Info, …)`, visible on the plugin’s page, the last 200 lines. A panic gets there by itself.
 
-### Вход на сайт
+### Signing in to a site
 
-Плагин перечисляет способы, которые сайт понимает, а поля, хранение, обновление и ошибки берёт на себя сервер. Человек
-выбирает удобный в «Настройки → Плагины», администратор — на карточке плагина.
+The plugin lists the methods the site understands; the fields, storage, renewal and errors are the server’s job. A person
+chooses the one they like in “Settings → Plugins”, the administrator does it on the plugin’s card.
 
 ```rust
-.login(Login::password())                                  // имя и пароль, вход — в функции `login`
-.login(Login::cookie())                                    // cookie из браузера и, если нужно, User-Agent
-.login(Login::token("Ключ из профиля").header("X-Api-Key")) // ключ; без `.header` — `Authorization: Bearer`
-.login(Login::oauth("https://films.example/authorize", "https://films.example/token").client("номер-приложения"))
-.login(Login::none())                                      // пускает и без входа
+.login(Login::password())                                  // name and password, the sign-in is in the `login` function
+.login(Login::cookie())                                    // cookies from a browser and, if needed, the User-Agent
+.login(Login::token("Key from your profile").header("X-Api-Key")) // a key; without `.header` — `Authorization: Bearer`
+.login(Login::oauth("https://films.example/authorize", "https://films.example/token").client("client-id"))
+.login(Login::none())                                      // lets you in without signing in too
 ```
 
-Cookie, ключ и токен сервер ставит в запросы сам, и плагин их не видит. Ключ уходит на первый адрес из `hosts`; нужны другие —
-`.hosts(&[…])`. `.query("apikey")` поставит его в адрес, `.prefix("Token")` заменит `Bearer`, `.note("…")` подскажет, где его взять.
+The server puts the cookies, key or token into requests itself, and the plugin doesn’t see them. The key goes to the first address in
+`hosts`; if you need others, use `.hosts(&[…])`. `.query("apikey")` puts it in the address, `.prefix("Token")` replaces `Bearer`,
+`.note("…")` tells people where to get it.
 
-**Имя и пароль.** `login` получает их через `account()`, остальным функциям они не видны. Cookie, полученные при входе, сервер
-запомнит. Сайт хочет одноразовый код — верните `Error::code`, и вызов повторится с тем, что введёт человек:
+**Name and password.** `login` gets them through `account()`; other functions can’t see them. The server remembers the cookies received at
+sign-in. If the site wants a one-time code, return `Error::code`, and the call is repeated with what the person enters:
 
 ```rust
 fn login() -> Result<()> {
@@ -302,61 +312,63 @@ fn login() -> Result<()> {
     }
     let page = post("https://films.example/login").form(&form).send()?.ok()?;
     if page.has("input[name=code]")? {
-        return Err(Error::code("Код из приложения сайта"));
+        return Err(Error::code("The code from the site’s app"));
     }
-    if page.has(".wrong")? { Err(Error::new("Имя или пароль не подошли")) } else { Ok(()) }
+    if page.has(".wrong")? { Err(Error::new("Wrong name or password")) } else { Ok(()) }
 }
 ```
 
-**OAuth 2.** Всё — PKCE, `state`, обмен кода, обновление и отзыв токена — делает сервер. Открытый номер приложения кладите в
-`.client(…)`: тогда администратору вводить нечего. Без него номер и секрет спросят у администратора, а обратный адрес для
-регистрации покажут рядом; секрет в плагин не кладут. По желанию: `.scopes(&[…])`, `.revoke(адрес)`, `.param(имя, значение)`,
-`.token_field("…")`, если токен в ответе назван иначе. `.device(адрес)` включает вход кодом с экрана: он нужен телевизору и
-сайтам, которые не пускают на обратный адрес. Готовый проект — `plugin.mjs new films --oauth`, рабочий пример вместе с
-маленьким сайтом — `examples/plugins/club`.
+**OAuth 2.** The server does it all: PKCE, `state`, exchanging the code, refreshing and revoking the token. Put a public client ID in
+`.client(…)`: then the administrator has nothing to enter. Without it, the administrator is asked for the ID and secret, and the callback
+address for registration is shown next to them; never put the secret in the plugin. Optional: `.scopes(&[…])`, `.revoke(address)`,
+`.param(name, value)`, `.token_field("…")` if the token has a different name in the answer. `.device(address)` turns on sign-in with a
+code from the screen: TVs need it, and so do sites that don’t allow the callback address. For a ready project run
+`plugin.mjs new films --oauth`; a working example together with a small site is in `examples/plugins/club`.
 
-**Чей вход.** Обычно есть общий аккаунт администратора, и каждый может подключить свой. `.own_accounts()` — только свои: так
-нужно для отметок и списков. `.shared_account()` — только общий. От чьего имени идёт вызов, решает сервер; `account()?.own` скажет,
-что вход личный. Память `store_get` у каждого аккаунта своя, поэтому выдача одного человека другому не достанется.
+**Whose sign-in.** Usually there is a shared administrator’s account, and anyone can connect their own. `.own_accounts()` — only their own:
+this is what marks and lists need. `.shared_account()` — only the shared one. The server decides on whose behalf a call runs;
+`account()?.own` tells you the sign-in is personal. Each account has its own `store_get` memory, so one person’s results never reach
+another.
 
-Проверка входа — `check_settings`: её зовут сразу после подключения. Сайт не пускает — верните `Error::login()`; ответы 401 и 403
-при `.ok()` становятся такой ошибкой сами. С паролем сервер вызовет `login` и повторит вызов один раз, токен обновит, а в
-остальных случаях попросит человека войти заново. После двух неудач подряд следующая попытка — через полчаса, чтобы сайт не
-заблокировал запись. Файл, который отдают только вошедшим, лучше отдавать через `resolve`: ссылку из `link` сервер скачает
-с cookie плагина, но входить ради неё заново не станет.
+The sign-in is tested by `check_settings`: it is called right after connecting. If the site doesn’t let you in, return `Error::login()`;
+with `.ok()`, 401 and 403 answers turn into this error by themselves. With a password, the server calls `login` and repeats the call once;
+it refreshes a token; in other cases it asks the person to sign in again. After two failures in a row, the next attempt is in half an
+hour, so that the site doesn’t block the account. A file given only to signed-in users is better returned through `resolve`: the
+server downloads a link from `link` with the plugin’s cookies, but won’t sign in again for it.
 
-Проверку «вы не робот» сервер не обходит: человек проходит её в браузере и приносит cookie, поэтому такому сайту нужен
-`Login::cookie()`. Они часто привязаны к браузеру и домашнему адресу: для первого есть поле User-Agent, для второго — агент.
+The server doesn’t bypass “are you a robot” checks: a person passes one in a browser and brings the cookies, so such a site needs
+`Login::cookie()`. These cookies are often tied to the browser and the home address: for the first there is the User-Agent field, for the
+second, the agent.
 
-#### Перейти на новый вход
+#### Moving to the new sign-in
 
-Прежние плагины работают как есть. Чтобы у людей появились свои аккаунты:
+Existing plugins work as they are. To give people their own accounts:
 
-1. Вместо `Setting::text("login", …)` и `Setting::secret("password", …)` напишите `.login(Login::password())`, а в `login`
-   берите `account()?` вместо `setting(…)`.
-2. Вместо настройки-секрета с cookie — `.login(Login::cookie())`, с ключом — `.login(Login::token("…"))`. Заголовок, который
-   вы ставили сами, уберите.
-3. Общее вынесите в `common_get` и `common_set`: `store_get` теперь у каждого аккаунта свой.
-4. Соберите заново. Введённое по-старому сервер не переносит: администратор подключит общий аккаунт один раз.
+1. Instead of `Setting::text("login", …)` and `Setting::secret("password", …)`, write `.login(Login::password())`, and in `login`
+   use `account()?` instead of `setting(…)`.
+2. Instead of a secret setting with cookies — `.login(Login::cookie())`, with a key — `.login(Login::token("…"))`. Remove the header
+   you used to set yourself.
+3. Move shared data to `common_get` and `common_set`: `store_get` is now separate for each account.
+4. Build again. The server doesn’t carry over what was entered the old way: the administrator connects the shared account once.
 
-## Быстро ли это
+## Is it fast
 
-Сервер держит плагин собранным, поэтому сам вызов стоит пару миллисекунд, всё остальное — сеть плагина. Раздачи
-показываются по мере прихода: медленный источник никого не держит, но и его строки увидят последними.
+The server keeps the plugin compiled, so the call itself costs a couple of milliseconds; the rest is the plugin’s network. Releases are
+shown as they arrive: a slow source holds nobody up, but its rows are seen last.
 
-- Не ходите за страницей каждой находки в `search`: для этого есть `inspect`, и спросят её о немногих. Отдайте в `Release` то, что есть в выдаче, а `link` оставьте пустым: когда раздачу
-  выберут, сервер спросит `resolve`.
-- Страниц несколько — после каждой зовите `found(&раздачи)`: человек увидит их сразу, не дожидаясь конца поиска. Из
-  `search` по-прежнему верните всё целиком; показанное второй раз не появится.
-- Когда без нескольких страниц не обойтись — `fetch_all`, а не цикл.
-- Паузу между запросами сервер подбирает сам: начинает с 0,3 секунды, спокойному сайту сокращает до 0,15, а на ответ 429 или
-  503 удваивает. Своих пауз не делайте.
-- Лучшую из найденных раздач сервер получает заранее, поэтому `resolve` позовут и до того, как человек что-то выбрал.
-- Не ищите одно и то же дважды: повторный поиск в ближайшие минуты сервер ответит сам, не вызывая плагин.
+- Don’t fetch a page for every result in `search`: that’s what `inspect` is for, and it is asked about only a few. Put what the results
+  have into `Release` and leave `link` empty: when a release is chosen, the server asks `resolve`.
+- If there are several pages, call `found(&releases)` after each one: the person sees them at once, without waiting for the search to end.
+  Still return everything from `search`; what was already shown won’t appear twice.
+- When you can’t do without several pages, use `fetch_all`, not a loop.
+- The server adjusts the pause between requests itself: it starts at 0.3 seconds, cuts it to 0.15 for a calm site, and doubles it after a
+  429 or 503 answer. Don’t add pauses of your own.
+- The server gets the best of the releases found in advance, so `resolve` is called even before the person chooses anything.
+- Don’t search for the same thing twice: for the next few minutes the server answers a repeated search itself, without calling the plugin.
 
-## Проверить
+## Test
 
-Логика проверяется обычным `cargo test`: ни сервера, ни WebAssembly для этого не нужно.
+The logic is tested with plain `cargo test`: you need neither a server nor WebAssembly for it.
 
 ```rust
 #[test]
@@ -364,115 +376,119 @@ fn finds_films() {
     let host = testing::Host::new()
         .page("https://films.example/search", "<tr class=film>…</tr>")
         .setting("quality", "720p");
-    let found = host.run(|| Films::search(Query { words: vec!["маяк".into()], ..Query::default() })).unwrap();
+    let found = host.run(|| Films::search(Query { words: vec!["lighthouse".into()], ..Query::default() })).unwrap();
     assert!(found.is_empty() && host.asked()[0].url.contains("720p"));
 }
 ```
 
-Вход проверяется так же: `.password("мира", "тайна")` и `host.login::<Films>(Some("123456"))` пройдут его вместе с одноразовым
-кодом, а `.signed::<Films>(LoginKind::Token, "ключ")` поставит ключ в запросы — его видно в `host.asked()`.
+Sign-in is tested the same way: `.password("mira", "secret")` and `host.login::<Films>(Some("123456"))` go through it, one-time code
+included, and `.signed::<Films>(LoginKind::Token, "key")` puts the key into requests — you can see it in `host.asked()`.
 
-Собрать файл — `node dalycinema/tools/plugin.mjs build films`, или, что то же самое:
+To build the file, run `node DalyCinema/tools/plugin.mjs build films` or, which is the same:
 
 ```bash
 cargo build --release --target wasm32-unknown-unknown
 # target/wasm32-unknown-unknown/release/films.wasm
 ```
 
-Дальше — «Проверить» на странице плагина: сервер вызовет всё, что плагин умеет, и покажет ответ или ошибку. Вкладка «Возможности»
-показывает каждую из них отдельно: когда звали, сколько это заняло, чем кончилось, — и «Попробовать». У источника там же поиск по
-названию: видно каждое обращение к сайту, сколько оно ждало, что нашлось и что сервер отбросил и почему. Включать для этого не нужно. Подробности ищите в журнале там же. Ставить по ссылке с http и из домашней сети сервер согласен только с
-`DALYCINEMA_PLUGINS_HOME=true`.
+Then press “Test” on the plugin’s page: the server calls everything the plugin can do and shows the answer or the error. The “Abilities”
+tab shows each of them separately: when it was called, how long it took, how it ended, and a “Try” button. For a source, there is also a
+search by name: you see every request to the site, how long it waited, what was found, and what the server dropped and why. You don’t
+need to turn the plugin on for this. Look for details in the log, in the same place. The server agrees to install from an http link or
+from the home network only with `DALYCINEMA_PLUGINS_HOME=true`.
 
-## Когда сайт изменился
+## When the site has changed
 
-Бывает, что источник отвечает без ошибок, но перестал находить: сайт сменил вёрстку. Сервер помнит последние запросы, на которые
-источник отвечал раздачами. Три пустых ответа подряд — и он повторит их; пусто и там — администратор получит уведомление, а о
-личном плагине — его хозяин. Как только источник снова что-то найдёт, отметка снимется сама.
+Sometimes a source answers without errors but no longer finds anything: the site has changed its markup. The server remembers the last
+queries the source answered with releases. After three empty answers in a row it repeats them; if those are empty too, the administrator
+gets a notification, or the owner if the plugin is personal. As soon as the source finds something again, the mark goes away by itself.
 
-Чтобы причина была видна сразу, отличайте «ничего нет» от «не узнал страницу»: нет ни строк, ни надписи «не найдено» — верните
-`fail("…")`.
+To make the cause clear at once, tell “there is nothing” from “I didn’t recognize the page”: if there are neither rows nor a “not found”
+message, return `fail("…")`.
 
-## Каталог
+## Catalog
 
-Файл JSON на любом сайте с https. Адреса файлов можно писать относительно него самого:
+A JSON file on any https site. File addresses can be relative to the catalog itself:
 
 ```json
 {
-  "name": "Плагины Анны",
+  "name": "Anna’s plugins",
   "plugins": [
     {
       "key": "films",
-      "name": "Свободные фильмы",
-      "description": "Поиск по films.example",
-      "author": "Анна",
+      "name": "Free films",
+      "description": "Searches films.example",
+      "author": "Anna",
       "icon": "films.svg",
-      "categories": ["Источники"],
-      "changelog": "- поиск по году",
+      "categories": ["Sources"],
+      "changelog": "- search by year",
       "versions": [
-        { "version": "1.1.0", "url": "films-1.1.0.wasm", "sha256": "…64 знака…", "size": 312000, "date": "2026-12-22" },
-        { "version": "1.0.0", "url": "films-1.0.0.wasm", "sha256": "…64 знака…" }
+        { "version": "1.1.0", "url": "films-1.1.0.wasm", "sha256": "…64 characters…", "size": 312000, "date": "2026-12-22" },
+        { "version": "1.0.0", "url": "films-1.0.0.wasm", "sha256": "…64 characters…" }
       ]
     }
   ]
 }
 ```
 
-Сумма — `shasum -a 256 films.wasm`; не сошлась — сервер файл не поставит. Обязательны `key` и `versions`, остальное украшает
-карточку: ещё понимаются `screenshots`, `links`, `readme`, `license`, `provides`, `hosts` и `access`. Картинки каталога сервер
-забирает к себе, браузеры посетителей на чужой сайт не ходят. Предлагается самая новая версия. Каталог перечитывается не чаще
-раза в час. Если один и тот же `key` есть в двух каталогах, предложат ту версию, что новее, поэтому не подключайте каталоги,
-которым не доверяете: рядом с версией написано, откуда она.
+The checksum is `shasum -a 256 films.wasm`; if it doesn’t match, the server won’t install the file. `key` and `versions` are required, the
+rest makes the card nicer: `screenshots`, `links`, `readme`, `license`, `provides`, `hosts` and `access` are understood too. The server
+takes in the catalog’s images, so visitors’ browsers never go to the other site. The newest version is offered. A catalog is reread no
+more than once an hour. If the same `key` is in two catalogs, the newer version is offered, so don’t connect catalogs you don’t trust:
+next to the version it says where it comes from.
 
-## Через домашнего агента
+## Through the home agent
 
-Если сайт отвечает только домашнему адресу, администратор включает на карточке плагина «Через домашнего агента». Тогда с
-домашнего компьютера уходят все запросы плагина — `fetch`, `post`, вход — и файл .torrent по его ссылке. Картинки и видео сервер
-берёт сам.
+If a site answers only to a home address, the administrator turns on “Through the home agent” on the plugin’s card. Then all of the
+plugin’s requests go out from the home computer — `fetch`, `post`, sign-in — and so does the .torrent file behind its link. The server
+gets images and video itself.
 
-Плагину знать об этом не нужно: договор тот же, пересобирать ничего не надо. Cookie по-прежнему хранит сервер, список
-`hosts` и пределы ниже те же, но проверяет их ещё и агент. Меняется одно — появляется ещё одна причина отказа:
+The plugin doesn’t need to know about this: the contract is the same and nothing has to be rebuilt. The server still keeps the cookies,
+the `hosts` list and the limits below are the same, but the agent checks them too. One thing changes — there is one more reason for a
+failure:
 
-- Агент не на связи — вызов сразу кончается ошибкой, даже если плагин её проглотил и вернул пустой список. Отказом плагина это
-  не считается: он не отдыхает, и последняя ошибка не меняется.
-- Прямым запросом сервер агента не заменяет.
+- If the agent is offline, the call ends with an error at once, even if the plugin swallowed it and returned an empty list. This doesn’t
+  count as the plugin’s failure: it isn’t paused, and its last error doesn’t change.
+- The server doesn’t replace the agent with a direct request.
 
-У человека может быть и свой компьютер («Настройки → Мои компьютеры»). Запросы плагина от его имени идут через него, а домашней сети
-там нет, даже если плагину она открыта. Подробнее — в [architecture.md](architecture.md#домашний-агент).
+A person can have their own computer too (“Settings → Devices → My computers”). The plugin’s requests on their behalf go through it, and there is no
+home network there, even if it is open to the plugin. More in [architecture.md](architecture.md#домашний-агент) (in Russian).
 
-«Доступ к домашней сети» у такого плагина открывает сеть, где стоит агент, а не сервер. Нужны два разрешения: этот
-переключатель и `--home-network` у самого агента (`--this-computer` — для служб на том же компьютере).
+For such a plugin, “Home network access” opens the network where the agent is, not the server. Two permissions are needed: this
+switch and `--home-network` on the agent itself (`--this-computer` for services on the same computer).
 
-## Пределы и безопасность
+## Limits and security
 
-| Что | Сколько |
+| What | How much |
 | --- | --- |
-| Файл плагина | 20 МБ |
-| Память | 64 МБ |
-| Время вызова | 30 секунд вместе с сетью |
-| Запросы в сеть | 100 за вызов, до 8 сразу, к одному сайту — раз в 0,15–5 секунд, как он терпит |
-| Ответ сайта | 16 МБ |
-| JSON в одну сторону | 4 МБ; файлы идут отдельно и сюда не входят |
-| Одновременно | 6 вызовов одного плагина, 24 всех вместе |
-| Память о себе | 1 МБ в базе, 256 КБ о каждом человеке, 16 МБ запомненных ответов сайтов |
-| Страница | 100 блоков, 500 строк в таблице или списке, 8 вкладок; раздел у тайтла — 12 блоков |
-| Расписание | не чаще раза в пять минут, до 10 дел |
-| Журнал | 50 строк за вызов |
+| Plugin file | 20 MB |
+| Memory | 64 MB |
+| Call time | 30 seconds including the network |
+| Network requests | 100 per call, up to 8 at once, to one site every 0.15–5 seconds, depending on what it tolerates |
+| Site’s answer | 16 MB |
+| JSON one way | 4 MB; files travel separately and don’t count |
+| At the same time | 6 calls of one plugin, 24 of all together |
+| Stored memory | 1 MB in the database, 256 KB about each person, 16 MB of remembered site answers |
+| Page | 100 blocks, 500 rows in a table or list, 8 tabs; a section on a title page — 12 blocks |
+| Schedule | no more often than every five minutes, up to 10 jobs |
+| Log | 50 lines per call |
 
-- Плагин ходит только на адреса из `hosts`: `example.org`, `*.example.org` (сам `example.org` сюда не входит). Без порта — это
-  80 и 443, другой порт пишется явно: `example.org:8080`. Переадресации проверяются так же.
-- Домашняя сеть закрыта, даже если имя ведёт в неё через DNS. Открывает её администратор, отдельно каждому плагину.
-- Сбой, зацикливание, паника и лишняя память — ошибка этого вызова. После пяти сбоев подряд плагин отдыхает: минуту, потом
-  пять, потом по полчаса. Проверка и новые настройки отдых снимают; действий, которые нажал человек, и событий он не касается.
-- Ушёл тот, кто ждал ответа, — вызов прерывается вместе с сетью. То же при остановке сервера.
-- Полки не обходят доступ: человек увидит на них только то, что ему и так открыто.
-- Файл плагина, его настройки и память лежат в базе и попадают в её копию. Секреты и cookie зашифрованы ключом
-  `DALYCINEMA_SECRET_KEY`: сменится он — их придётся ввести заново.
+- A plugin visits only addresses in `hosts`: `example.org`, `*.example.org` (this one doesn’t include `example.org` itself). Without a
+  port, that means 80 and 443; any other port is written explicitly: `example.org:8080`. Redirects are checked the same way.
+- The home network is closed, even if a name leads there through DNS. The administrator opens it, for each plugin separately.
+- A crash, an endless loop, a panic or too much memory is an error of that one call. After five failures in a row the plugin is paused:
+  for a minute, then five, then half an hour at a time. A test and new settings end the pause; it doesn’t affect events or actions a
+  person pressed.
+- When whoever was waiting for the answer leaves, the call is cut off together with its network requests. The same happens when the server
+  stops.
+- Shelves don’t get around access: a person sees on them only what is already open to them.
+- The plugin’s file, settings and memory are in the database and go into its backup. Secrets and cookies are encrypted with the
+  `DALYCINEMA_SECRET_KEY` key: if it changes, they have to be entered again.
 
-## Договор
+## Contract
 
-Плагин и сервер говорят через память модуля. Версия договора зашита в набор (`dalycinema_plugin::ABI`), сейчас — 4: в нём появился
-`found`. Плагины, собранные по договорам 1–3, работают без пересборки. Если при новой сборке не хватает полей в `Shelf {…}` или `Page {…}`,
-допишите `..Shelf::default()`; незнакомую версию сервер не запустит и скажет, что обновить. Точное
-устройство обмена — в `crates/plugin/src/wire.rs`: по нему можно написать плагин и на другом языке, который собирается в
-WebAssembly без WASI.
+The plugin and the server talk through the module’s memory. The contract version is built into the kit (`dalycinema_plugin::ABI`) and is
+now 4, the one that added `found`. Plugins built for contracts 1–3 work without rebuilding. If a new build complains about missing
+fields in `Shelf {…}` or `Page {…}`, add `..Shelf::default()` or `..Page::default()`; the server won’t run a version it doesn’t know and will tell you what to
+update. The exact exchange format is in `crates/plugin/src/wire.rs`: with it you can write a plugin in another language, as long as it
+compiles to WebAssembly without WASI.

@@ -15,6 +15,8 @@ xcuserdata/
 .env
 .env.*
 !.env.example
+!.env.example.ru
+!.env.example.uk
 *.pem
 # Открытый ключ выпусков: им приложение для Windows сверяет обновление
 !apps/windows/Core/release-key.pem

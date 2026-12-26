@@ -1,41 +1,43 @@
 #!/bin/sh
-# DalyCinema на своём сервере одной командой:
+# DalyCinema on your own server in one command:
 #   curl -fsSL https://github.com/dalyhq/DalyCinema/releases/latest/download/install.sh | sh
-# Повторный запуск обновляет. Что делает: проверяет Docker, спрашивает папку с фильмами и адрес, придумывает пароли, кладёт
-# docker-compose.yml и .env в ~/dalycinema и запускает. Больше на компьютере ничего не меняет.
+# Run it again to update. What it does: checks Docker, asks for your movie folder and address, makes up the passwords, puts
+# docker-compose.yml and .env into ~/dalycinema and starts everything. Nothing else on the computer is changed.
 #
-# Без вопросов — переменными: DALYCINEMA_DIR (куда ставить), MEDIA_DIR, ADDRESS (http://192.168.1.10:8500 или https://cinema.example.com),
-# YES=1 — на всё «да».
+# To skip the questions, set variables: DALYCINEMA_DIR (where to install), MEDIA_DIR, ADDRESS (http://192.168.1.10:8500 or
+# https://cinema.example.com), YES=1 answers yes to everything. DALYCINEMA_LANG=en, ru or uk picks the language.
 set -eu
 
 REPO=dalyhq/DalyCinema
 FROM="${DALYCINEMA_FROM:-https://github.com/$REPO/releases/latest/download}"
 DIR="${DALYCINEMA_DIR:-$HOME/dalycinema}"
 
-case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in ru* | uk* | be* | kk*) RU=1 ;; *) RU= ;; esac
-say() { if [ -n "$RU" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
-fail() { say "$1" "$2" >&2; exit 1; }
+case "${DALYCINEMA_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in uk*) L=uk ;; ru* | be* | kk*) L=ru ;; *) L=en ;; esac
+# Везде одна очередь: по-русски, по-английски, по-украински
+pick() { case $L in ru) printf '%s' "$1" ;; uk) printf '%s' "$3" ;; *) printf '%s' "$2" ;; esac; }
+say() { printf '%s\n' "$(pick "$@")"; }
+fail() { say "$@" >&2; exit 1; }
 # Скрипт приходит по конвейеру, поэтому отвечают с терминала, а не со стандартного ввода
 if [ -z "${YES:-}" ] && ( : < /dev/tty ) 2> /dev/null; then ASK=1; else ASK=; fi
-ask() { # вопрос по-русски, по-английски, ответ по умолчанию → REPLY
-  REPLY=$3
+ask() { # вопрос на трёх языках, ответ по умолчанию → REPLY
+  REPLY=$4
   [ -n "$ASK" ] || return 0
-  if [ -n "$RU" ]; then printf '%s [%s]: ' "$1" "$3" > /dev/tty; else printf '%s [%s]: ' "$2" "$3" > /dev/tty; fi
+  printf '%s [%s]: ' "$(pick "$@")" "$4" > /dev/tty
   IFS= read -r answer < /dev/tty || answer=
   [ -z "$answer" ] || REPLY=$answer
 }
-agree() { ask "$1 (y/n)" "$2 (y/n)" y; case "$REPLY" in [YyДд]*) return 0 ;; *) return 1 ;; esac; }
+agree() { ask "$1 (y/n)" "$2 (y/n)" "$3 (y/n)" y; case "$REPLY" in [YyДдТт]*) return 0 ;; *) return 1 ;; esac; }
 secret() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 get() { curl -fsSL --retry 3 "$FROM/$1" -o "$2"; }
 
-command -v curl > /dev/null || fail 'Нужен curl.' 'curl is required.'
+command -v curl > /dev/null || fail 'Нужен curl.' 'curl is required.' 'Потрібен curl.'
 
 # ─── Docker ───
 if ! command -v docker > /dev/null; then
-  if [ "$(uname -s)" = Linux ] && [ -n "$ASK" ] && agree 'Docker не найден. Поставить его официальным скриптом get.docker.com?' 'Docker is not installed. Install it with the official get.docker.com script?'; then
+  if [ "$(uname -s)" = Linux ] && [ -n "$ASK" ] && agree 'Docker не найден. Поставить его официальным скриптом get.docker.com?' 'Docker is not installed. Install it with the official get.docker.com script?' 'Docker не знайдено. Встановити його офіційним скриптом get.docker.com?'; then
     curl -fsSL https://get.docker.com | sh
   else
-    fail 'Сначала поставьте Docker: https://docs.docker.com/get-started/get-docker/' 'Please install Docker first: https://docs.docker.com/get-started/get-docker/'
+    fail 'Сначала поставьте Docker: https://docs.docker.com/get-started/get-docker/' 'Please install Docker first: https://docs.docker.com/get-started/get-docker/' 'Спершу встановіть Docker: https://docs.docker.com/get-started/get-docker/'
   fi
 fi
 SUDO=
@@ -45,10 +47,10 @@ if ! dock info > /dev/null 2>&1; then
   if [ "$(id -u)" != 0 ] && command -v sudo > /dev/null && sudo docker info > /dev/null 2>&1; then
     SUDO=sudo
   else
-    fail 'Docker стоит, но не отвечает. Запустите его и повторите.' 'Docker is installed but not running. Start it and try again.'
+    fail 'Docker стоит, но не отвечает. Запустите его и повторите.' 'Docker is installed but not running. Start it and try again.' 'Docker встановлено, але він не відповідає. Запустіть його й повторіть.'
   fi
 fi
-dock compose version > /dev/null 2>&1 || fail 'Нужен Docker Compose версии 2: https://docs.docker.com/compose/install/' 'Docker Compose v2 is required: https://docs.docker.com/compose/install/'
+dock compose version > /dev/null 2>&1 || fail 'Нужен Docker Compose версии 2: https://docs.docker.com/compose/install/' 'Docker Compose v2 is required: https://docs.docker.com/compose/install/' 'Потрібен Docker Compose версії 2: https://docs.docker.com/compose/install/'
 
 mkdir -p "$DIR"
 cd "$DIR"
@@ -56,48 +58,49 @@ umask 077
 
 # ─── Уже стоит: обновление ───
 if [ -f .env ]; then
-  say "Обновляю $DIR" "Updating $DIR"
+  say "Обновляю $DIR" "Updating $DIR" "Оновлюю $DIR"
   # Свой docker-compose.yml мог быть исправлен руками: прежний остаётся рядом
   get docker-compose.yml .compose.new
   if ! cmp -s .compose.new docker-compose.yml; then
     [ ! -f docker-compose.yml ] || cp docker-compose.yml docker-compose.old.yml
-    [ ! -f docker-compose.yml ] || say 'docker-compose.yml обновлён, прежний — docker-compose.old.yml. Свои правки держите в docker-compose.override.yml' 'docker-compose.yml is updated, the previous one is docker-compose.old.yml. Keep your changes in docker-compose.override.yml'
+    [ ! -f docker-compose.yml ] || say 'docker-compose.yml обновлён, прежний — docker-compose.old.yml. Свои правки держите в docker-compose.override.yml' 'docker-compose.yml is updated, the previous one is docker-compose.old.yml. Keep your changes in docker-compose.override.yml' 'docker-compose.yml оновлено, попередній — docker-compose.old.yml. Свої правки тримайте в docker-compose.override.yml'
   fi
   mv .compose.new docker-compose.yml
   dock compose pull
   if [ -n "$(dock compose ps -q db 2> /dev/null)" ]; then
-    say 'Сохраняю копию базы…' 'Backing up the database…'
+    say 'Сохраняю копию базы…' 'Backing up the database…' 'Зберігаю копію бази…'
     dock compose exec -T db pg_dump -U dalycinema -Z 6 dalycinema > .dump.new
     mv .dump.new before-update.sql.gz
   fi
   dock compose up -d --wait --remove-orphans
-  say 'Готово.' 'Done.'
+  say 'Готово.' 'Done.' 'Готово.'
   exit 0
 fi
 
 # ─── Первый запуск ───
-say 'DalyCinema — домашний кинотеатр на своём сервере.' 'DalyCinema — a home cinema on your own server.'
-if [ -n "${MEDIA_DIR:-}" ]; then REPLY=$MEDIA_DIR; else ask 'Папка с фильмами и сериалами' 'Folder with your movies and series' "$DIR/media"; fi
+say 'DalyCinema — домашний кинотеатр на своём сервере.' 'DalyCinema — a home cinema on your own server.' 'DalyCinema — домашній кінотеатр на своєму сервері.'
+if [ -n "${MEDIA_DIR:-}" ]; then REPLY=$MEDIA_DIR; else ask 'Папка с фильмами и сериалами' 'Folder with your movies and series' 'Тека з фільмами та серіалами' "$DIR/media"; fi
 case "$REPLY" in "~") media=$HOME ;; "~/"*) media=$HOME/${REPLY#"~/"} ;; /*) media=$REPLY ;; *) media=$DIR/$REPLY ;; esac
 # Кавычки и переводы строк испортили бы .env
 case "$media" in *\'* | *'
-'*) fail 'В пути к папке не должно быть кавычек.' 'The folder path must not contain quotes.' ;; esac
-[ -d "$media" ] || { mkdir -p "$media" 2> /dev/null || fail "Не получилось создать папку $media" "Could not create $media"; chmod 755 "$media"; }
+'*) fail 'В пути к папке не должно быть кавычек.' 'The folder path must not contain quotes.' 'У шляху до теки не має бути лапок.' ;; esac
+[ -d "$media" ] || { mkdir -p "$media" 2> /dev/null || fail "Не получилось создать папку $media" "Could not create $media" "Не вдалося створити теку $media"; chmod 755 "$media"; }
 # Файлы пишутся от имени владельца папки: так их не придётся потом отбирать у root
 owner=$(ls -ldn "$media" | awk '{print $3 ":" $4}')
 if [ "${owner%%:*}" = 0 ] && [ "$(id -u)" != 0 ]; then owner="$(id -u):$(id -g)"; fi
 
 port=8500
-while curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/" || [ $? -ne 7 ]; do port=$((port + 1)); [ $port -lt 8520 ] || fail 'Не нашёл свободного порта.' 'No free port found.'; done
+while curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/" || [ $? -ne 7 ]; do port=$((port + 1)); [ $port -lt 8520 ] || fail 'Не нашёл свободного порта.' 'No free port found.' 'Не знайшов вільного порту.'; done
 if [ "$(uname -s)" = Darwin ]; then ip=$(ipconfig getifaddr en0 2> /dev/null || ipconfig getifaddr en1 2> /dev/null || true); else ip=$(ip route get 1.1.1.1 2> /dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'); [ -n "$ip" ] || ip=$(hostname -I 2> /dev/null | awk '{print $1}'); fi
 if [ -n "${ADDRESS:-}" ]; then REPLY=$ADDRESS; else
   say 'Адрес, по которому будете открывать сайт. Есть домен — впишите https://cinema.example.com: сертификат сервер получит сам.' \
-    'The address you will open. If you have a domain, enter https://cinema.example.com: the server gets a certificate by itself.'
-  ask 'Адрес' 'Address' "http://${ip:-localhost}:$port"
+    'The address you will open. If you have a domain, enter https://cinema.example.com: the server gets a certificate by itself.' \
+    'Адреса, за якою відкриватимете сайт. Є домен — впишіть https://cinema.example.com: сертифікат сервер отримає сам.'
+  ask 'Адрес' 'Address' 'Адреса' "http://${ip:-localhost}:$port"
 fi
 url=${REPLY%/}
 case "$url" in http://* | https://*) ;; *.*[a-z]) url="https://$url" ;; *) url="http://$url" ;; esac
-printf '%s' "$url" | LC_ALL=C grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?$' || fail "Не похоже на адрес: $url" "This is not an address: $url"
+printf '%s' "$url" | LC_ALL=C grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?$' || fail "Не похоже на адрес: $url" "This is not an address: $url" "Не схоже на адресу: $url"
 
 listen=$port profiles='' host=''
 case "$url" in
@@ -108,7 +111,7 @@ case "$url" in
     for p in 80 443; do curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$p/" && busy=1 || [ $? -eq 7 ] || busy=1; done
     listen=127.0.0.1:$port
     if [ -n "$busy" ]; then
-      say "Порты 80 и 443 заняты: HTTPS оставляю вашему веб-серверу. Направьте $host на 127.0.0.1:$port" "Ports 80 and 443 are in use, so HTTPS is up to your web server. Point $host to 127.0.0.1:$port"
+      say "Порты 80 и 443 заняты: HTTPS оставляю вашему веб-серверу. Направьте $host на 127.0.0.1:$port" "Ports 80 and 443 are in use, so HTTPS is up to your web server. Point $host to 127.0.0.1:$port" "Порти 80 і 443 зайняті: HTTPS лишаю вашому вебсерверу. Спрямуйте $host на 127.0.0.1:$port"
     else
       profiles=https
     fi
@@ -119,8 +122,8 @@ esac
 
 get docker-compose.yml docker-compose.yml
 cat > .env.new << END
-# Настройки DalyCinema. Все строки, которые можно добавить:
-# https://github.com/$REPO/blob/main/.env.example
+# $(pick 'Настройки DalyCinema. Все строки, которые можно добавить:' 'DalyCinema settings. Every line you can add:' 'Налаштування DalyCinema. Усі рядки, які можна додати:')
+# https://github.com/$REPO/blob/main/$(pick .env.example.ru .env.example .env.example.uk)
 DALYCINEMA_PUBLIC_URL=$url
 MEDIA_DIR='$media'
 HTTP_PORT=$listen
@@ -129,19 +132,21 @@ PGID=${owner##*:}
 COMPOSE_PROFILES=$profiles
 DALYCINEMA_HOST=$host
 
-# Не теряйте: этим ключом зашифрованы пароли источников и копии с сайта
+# $(pick 'Не теряйте: этим ключом зашифрованы пароли источников и копии с сайта' 'Keep it safe: this key encrypts source passwords and backups made on the site' 'Не загубіть: цим ключем зашифровано паролі джерел і копії із сайту')
 DALYCINEMA_SECRET_KEY=$(secret)
 POSTGRES_PASSWORD=$(secret)
 END
 # Имя файл получает последним: прерванная установка начнётся сначала, а не прикинется обновлением
 mv .env.new .env
 
-say 'Скачиваю и запускаю, это несколько минут…' 'Downloading and starting, this takes a few minutes…'
+say 'Скачиваю и запускаю, это несколько минут…' 'Downloading and starting, this takes a few minutes…' 'Завантажую й запускаю, це кілька хвилин…'
 dock compose pull
-dock compose up -d --wait || { dock compose logs --tail 30 app; fail "Не запустилось. Журнал — выше, настройки — в $DIR/.env" "It did not start. See the log above; the settings are in $DIR/.env"; }
+dock compose up -d --wait || { dock compose logs --tail 30 app; fail "Не запустилось. Журнал — выше, настройки — в $DIR/.env" "It did not start. See the log above; the settings are in $DIR/.env" "Не запустилося. Журнал — вище, налаштування — у $DIR/.env"; }
 
 say "
 Готово. Откройте $url — первый, кто войдёт, станет администратором.
 Обновить потом: та же команда ещё раз. Настройки и файлы — в $DIR" "
 Done. Open $url — the first person to sign up becomes the administrator.
-To update later, run the same command again. Settings and files are in $DIR"
+To update later, run the same command again. Settings and files are in $DIR" "
+Готово. Відкрийте $url — перший, хто створить обліковий запис, стане адміністратором.
+Оновити потім: та сама команда ще раз. Налаштування й файли — у $DIR"

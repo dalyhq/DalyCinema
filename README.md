@@ -35,7 +35,7 @@ Open the address it prints. The first person to sign up becomes the administrato
 same command again to update.
 
 Prefer to do it yourself? [Docker Compose](docs/self-hosting.md#docker-compose) and [Dokploy](docs/self-hosting.md#dokploy) are
-described in the [installation guide](docs/self-hosting.md) (in Russian).
+described in the [installation guide](docs/self-hosting.md).
 
 ## Apps
 
@@ -56,12 +56,16 @@ iPhone, iPad, Apple TV and Vision Pro apps come from the App Store; the link app
 - **Torrents.** The engine is built in: play right away or download to the library. You add the sources; the only one that comes ready
   is the Internet Archive. It can be switched off.
 - **Plugins.** Sources, descriptions, subtitles, shelves and pages in one sandboxed `.wasm` file, with a catalogue in the admin panel.
+- **Home agent.** If a site needs a home address, sources and plugins go through your computer. On Mac and Windows it is part of the app.
 - **Sign-in** by name and password or through any OpenID Connect provider. A TV signs in with a short code.
+
+How to name files: [docs/library.md](docs/library.md). Writing plugins: [docs/plugins.md](docs/plugins.md). Your own programs and API keys:
+[docs/api.md](docs/api.md).
 
 ## Development
 
 You need Rust, Bun, Docker, ffmpeg and fpcalc (Chromaprint). `make .env up server` starts the server, `make web` the site, `make` lists the
-rest. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architecture.md).
+rest. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architecture.md) (in Russian).
 
 To translate DalyCinema into your language, add a folder with dictionaries: [locales/README.md](locales/README.md).
 

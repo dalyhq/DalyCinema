@@ -1,13 +1,13 @@
-name: Идея · Idea
-description: Чего не хватает
+name: Idea · Идея
+description: Something is missing · Чего не хватает
 labels: [idea]
 body:
   - type: textarea
     id: why
     attributes:
-      label: Какую задачу решаем · The problem
+      label: The problem · Какую задачу решаем
     validations: { required: true }
   - type: textarea
     id: how
     attributes:
-      label: Как это могло бы выглядеть · What it could look like
+      label: What it could look like · Как это могло бы выглядеть

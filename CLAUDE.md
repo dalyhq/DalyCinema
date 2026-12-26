@@ -2,7 +2,7 @@
 
 Self-hosted кинотеатр. Интерфейс, комментарии и документация — по-русски, с буквой «ё».
 
-- Решения — `docs/decisions.md`, соглашения — `docs/conventions.md`, устройство — `docs/architecture.md`.
+- Решения — `docs/decisions.md`, соглашения — `docs/conventions.ru.md`, устройство — `docs/architecture.md`.
 - Контракт API — `apps/web/app/api/types.ts`: меняется вместе с сервером и моделями Swift в одном коммите.
 - Дизайн — направление А «Темнота»: `design/directions/a`. Удобство важнее эксперимента, образцы — Netflix, Apple TV,
   Crunchyroll, Jellyfin. Без градиентных украшений.

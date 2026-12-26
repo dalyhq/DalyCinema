@@ -1,31 +1,34 @@
-# Соглашения
+# Conventions
 
-- Имена в коде — по-английски, комментарии — по-русски и коротко: «почему», а не «что».
-- Секреты только в `.env` (права 600). Ни в коде, ни в логах, ни в ответах API.
-- Порты разработки: веб 3500, API 8500, Postgres 5500, макеты 4610; отдельный торрент-движок, если нужен, — 8600.
-- Переменные окружения — с префиксом `DALYCINEMA_`.
+English · [Русский](conventions.ru.md) · [Українська](conventions.uk.md)
+
+- Names in code are in English; comments are in Russian and short: they say why, not what.
+- Secrets live only in `.env` (mode 600). Never in code, logs or API responses.
+- Development ports: web 3500, API 8500, Postgres 5500, design mockups 4610; the separate torrent engine, if you need it, 8600.
+- Environment variables start with `DALYCINEMA_`.
 
 ## Rust
 
-- Edition 2024, `cargo fmt`, `cargo clippy --all-targets -- -D warnings` без замечаний.
-- Ошибки обработчиков — `AppError`/`AppResult`. В обработчиках нет `unwrap`, `expect`, `panic!`.
-- Миграции — `crates/server/migrations`, только вперёд, применяются при старте.
-- Ключи — `uuid DEFAULT uuidv7()`, время — `timestamptz`, у внешних ключей явный `ON DELETE`.
+- Edition 2024, `cargo fmt`, `cargo clippy --all-targets -- -D warnings` without warnings.
+- Handler errors are `AppError`/`AppResult`. No `unwrap`, `expect` or `panic!` in handlers.
+- Migrations are in `crates/server/migrations`, forward only, applied at startup.
+- Keys are `uuid DEFAULT uuidv7()`, times are `timestamptz`, foreign keys have an explicit `ON DELETE`.
 
 ## API
 
-- Всё под `/api`, JSON в camelCase, время RFC 3339 UTC, длительности в миллисекундах (`…Ms`).
-- Ошибка: `{ "error": { "code": "snake_case", "message": "текст по-русски" } }`.
-- Контракт — `apps/web/app/api/types.ts`; структуры сервера и модели Swift, Kotlin и C# повторяют его.
+- Everything is under `/api`: JSON in camelCase, time in RFC 3339 UTC, durations in milliseconds (`…Ms`).
+- An error: `{ "error": { "code": "snake_case", "message": "text in Russian" } }`.
+- The contract is `apps/web/app/api/types.ts`; the server structs and the Swift, Kotlin and C# models mirror it.
 
-## Интерфейс
+## Interface
 
-- Тексты — в `locales/<язык>/`: `site.json` и `admin.json` сайту, `apps.json` приложениям, `server.json` и `phrases.json` серверу. Новая фраза сразу
-  получает ru, en и uk; остальным языкам недостающее даёт английский. В приложениях русская фраза пишется прямо в коде — `L("…")`,
-  число со словом — `Format.count`. Проверка — `make languages`. Русская типографика: «ёлочки», тире, буква ё, неразрывный пробел после коротких предлогов.
-- Тексты управления — отдельно, в `admin.json`; порядок и состав меню — `app/utils/adminMap.ts`: новая страница
-  добавляется туда и сразу находится по ⌘K.
-- Значок плагина или его возможности — только `components/ui/PluginIcon.vue`; знаки разделов и источников — `utils/sign.ts`.
-- Отказ сервера — отдельная фраза: показывать через `useFmt().error(e)`; ошибку поля — у самого поля по `ApiFailure.field`.
-- Иконки и шрифты локальные. Зоны нажатия на телефоне ≥ 44 pt. Янтарь — только главное действие, прогресс, активный выбор.
-- Экран готов, когда снимки телефона и компьютера просмотрены глазами и в консоли нет ошибок.
+- Texts are in `locales/<language>/`: `site.json` and `admin.json` for the website, `apps.json` for the apps, `server.json` and
+  `phrases.json` for the server. A new phrase gets ru, en and uk right away; other languages fall back to English for what they lack.
+  In the apps the Russian phrase is written directly in code as `L("…")`, and a number with a word as `Format.count`. Check with
+  `make languages`. Russian typography: «ёлочки» quotes, dashes, the letter ё, a non-breaking space after short prepositions.
+- Admin texts are kept separately, in `admin.json`. The order and contents of the menu are in `app/utils/adminMap.ts`: add a new page
+  there and ⌘K finds it right away.
+- The icon of a plugin or of what it provides comes only from `components/ui/PluginIcon.vue`; the signs of sections and sources come from `utils/sign.ts`.
+- A server refusal is a separate phrase: show it with `useFmt().error(e)`. Show a field error at the field itself, by `ApiFailure.field`.
+- Icons and fonts are local. Touch targets on a phone are ≥ 44 pt. Amber is only for the main action, progress and the active choice.
+- A screen is done when you have looked at its phone and desktop screenshots with your own eyes and the console has no errors.

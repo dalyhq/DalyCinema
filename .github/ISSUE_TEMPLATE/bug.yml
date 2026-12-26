@@ -1,21 +1,25 @@
-name: Ошибка · Bug
-description: Что-то работает не так
+name: Bug · Ошибка
+description: Something doesn't work as it should · Что-то работает не так
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
-      label: Что случилось · What happened
-      description: Что вы сделали, чего ждали и что вышло. Названия фильмов и адреса писать не нужно.
+      label: What happened · Что случилось
+      description: |
+        What you did, what you expected and what you got. No need to name movies or addresses.
+        Что вы сделали, чего ждали и что вышло. Названия фильмов и адреса писать не нужно.
     validations: { required: true }
   - type: textarea
     id: about
     attributes:
-      label: Сведения о сервере · Server details
-      description: «Управление → Сервер → Состояние → Скопировать сведения». У просмотра — ещё и отчёт из «Журнала просмотра».
+      label: Server details · Сведения о сервере
+      description: |
+        Manage → Server → Status → Copy details. For playback problems, add the report from the Streaming log.
+        «Управление → Сервер → Состояние → Скопировать сведения». У просмотра — ещё и отчёт из «Журнала передачи».
       render: text
   - type: input
     id: where
     attributes:
-      label: Где · Where
-      placeholder: Сайт в Safari, iPhone, Android TV, Meta Quest…
+      label: Where · Где
+      placeholder: Website in Safari, iPhone, Android TV, Meta Quest…

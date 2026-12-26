@@ -1,11 +1,13 @@
-# Что нового
+# What's new
+
+English · [Русский](CHANGELOG.ru.md) · [Українська](CHANGELOG.uk.md)
 
 ## 1.2.0
 
-Первая открытая версия.
+The first public version.
 
-- Сервер ставится одной командой, на Docker, Compose или Dokploy, и сам говорит, когда вышла новая версия.
-- Мастер первого запуска: аккаунт администратора, папки с фильмами, ключ TMDB. Люди входят по имени и паролю или через своего
-  провайдера OpenID Connect.
-- Приложения для Android, Android TV, Meta Quest, Windows и Mac сервер раздаёт сам и сам обновляет.
-- Dolby Vision профиля 5 — с верными цветами, когда сервер меняет качество.
+- The server installs with one command, on Docker, Compose or Dokploy, and tells you itself when a new version is out.
+- A first-run setup: administrator account, movie folders, TMDB key. People sign in by name and password or through your own
+  OpenID Connect provider.
+- The server hands out the apps for Android, Android TV, Meta Quest, Windows and Mac and keeps them up to date itself.
+- Dolby Vision profile 5 keeps its true colors when the server changes the quality.

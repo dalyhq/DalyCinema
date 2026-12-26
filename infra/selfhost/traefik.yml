@@ -1,6 +1,6 @@
-# Дополнение для сервера, где 80 и 443 уже держит общий Traefik: порт наружу не открывается, HTTPS делает он.
-# Положите рядом с docker-compose.yml и впишите в .env строку COMPOSE_FILE=docker-compose.yml:traefik.yml
-# Там же: DALYCINEMA_HOST — домен без https, DALYCINEMA_PUBLIC_URL — он же с https://
+# An add-on for a server where a shared Traefik already holds 80 and 443: no port is opened to the outside, Traefik does the HTTPS.
+# Put it next to docker-compose.yml and add this line to .env: COMPOSE_FILE=docker-compose.yml:traefik.yml
+# Also there: DALYCINEMA_HOST is the domain without https, DALYCINEMA_PUBLIC_URL is the same domain with https://
 services:
   app:
     ports: !reset []
@@ -8,7 +8,7 @@ services:
     labels:
       traefik.enable: "true"
       traefik.docker.network: traefik-public
-      traefik.http.routers.dalycinema.rule: Host(`${DALYCINEMA_HOST:?домен сайта}`)
+      traefik.http.routers.dalycinema.rule: Host(`${DALYCINEMA_HOST:?set DALYCINEMA_HOST to the website domain in .env}`)
       traefik.http.routers.dalycinema.entrypoints: websecure
       traefik.http.routers.dalycinema.tls.certresolver: myresolver
       traefik.http.services.dalycinema.loadbalancer.server.port: "8500"

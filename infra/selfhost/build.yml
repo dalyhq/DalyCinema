@@ -1,4 +1,4 @@
-# Собрать образ из этих исходников, а не брать готовый:
+# Build the image from this source instead of using the ready-made one:
 #   cd infra/selfhost && docker compose -f docker-compose.yml -f build.yml up -d --build
 services:
   app:

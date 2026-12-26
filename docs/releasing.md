@@ -2,7 +2,8 @@
 
 Приложения собираются на Mac разработчика: ключи подписи его не покидают. Образ сервера собирает GitHub по тегу.
 
-1. `python3 tools/version.py 1.3.0` — одна версия у сервера и всех приложений. Раздел `## 1.3.0` в `CHANGELOG.md` станет текстом выпуска.
+1. `python3 tools/version.py 1.3.0` — одна версия у сервера и всех приложений. Раздел `## 1.3.0` в `CHANGELOG.md` станет текстом выпуска,
+   тот же раздел нужен в `CHANGELOG.ru.md` и `CHANGELOG.uk.md`.
 2. `make check`, живые проверки, коммит, `main` на GitHub.
 3. `ops/release.sh build пользователь@компьютер-с-Windows` — apk для Android и Meta Quest, dmg, exe, их суммы и подписи в
    `build/release/1.3.0`. Нужны `~/.android/dalycinema-keystore.properties`, сертификат Developer ID и ключ App Store Connect.

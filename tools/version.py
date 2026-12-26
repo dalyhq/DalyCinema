@@ -23,7 +23,7 @@ PLACES = [
     ("infra/dokploy/meta.json", rf'("version": "){V}'),
 ]
 # Где назван репозиторий. Каталог плагинов — другой: DalyCinema-plugins сюда не относится
-LINKED = ["Cargo.toml", "README.md", "README.ru.md", "README.uk.md", "install.sh", "docs/self-hosting.md", "infra/selfhost/docker-compose.yml",
+LINKED = ["Cargo.toml", "README.md", "README.ru.md", "README.uk.md", "install.sh", "docs/self-hosting.md", "docs/self-hosting.ru.md", "docs/self-hosting.uk.md", "infra/selfhost/docker-compose.yml",
           "infra/dokploy/docker-compose.yml", "infra/dokploy/meta.json", "infra/dokploy/template.toml", ".github/ISSUE_TEMPLATE/config.yml", "CHANGELOG.md"]
 
 

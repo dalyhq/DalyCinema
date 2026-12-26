@@ -32,12 +32,16 @@ demo: ## собрать демо-медиатеку в media/ (вымышлен�
 	node tools/demo-media.mjs
 
 check: ## формат кода, линтеры, типы и тесты
+	cargo fmt --all --check
+	python3 tools/version.py --check
+	infra/dokploy/build.sh --check
 	cargo clippy --workspace --all-targets -- -D warnings
 	cargo test --workspace
 	cd apps/web && bun run lint && bun run typecheck && bun test
 	$(MAKE) languages
 
 languages: ## проверить словари всех языков
+	python3 tools/check-docs.py
 	cd apps/web && bun run i18n-check
 	python3 apps/apple/scripts/words.py
 	python3 tools/phrases.py

@@ -1,8 +1,8 @@
-# Шаблон DalyCinema для Dokploy: то же, что infra/selfhost/docker-compose.yml, по правилам Dokploy — без ports, networks и
-# имён контейнеров (домен он сам ведёт на сервис dalycinema). После правки здесь или в template.toml: infra/dokploy/build.sh
+# DalyCinema template for Dokploy: the same as infra/selfhost/docker-compose.yml, by Dokploy's rules: no ports, networks or
+# container names (Dokploy points the domain to the dalycinema service itself). After editing this file or template.toml: infra/dokploy/build.sh
 #
-# Фильмы лежат в томе dalycinema-media. Чтобы взять свою папку, замените его в volumes: /путь/к/фильмам:/media
-# и впишите её владельца в user (id -u и id -g).
+# Movies are in the dalycinema-media volume. To use your own folder, replace it in volumes: /path/to/movies:/media
+# and put the folder's owner in user (id -u and id -g).
 services:
   dalycinema:
     image: ghcr.io/dalyhq/dalycinema:1.2.0
@@ -38,12 +38,12 @@ services:
       - dalycinema-db:/var/lib/postgresql
     shm_size: 256mb
     healthcheck:
-      # По сети: пока база создаётся, временный сервер отвечает только через сокет
+      # Over the network: while the database is being created, a temporary server answers only through the socket
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dalycinema"]
       interval: 5s
       retries: 20
 
-  # Ежедневный дамп базы, хранится 14 дней. Имя файл получает, только когда дамп дописан до конца
+  # Daily database dump, kept for 14 days. The file gets its name only once the dump is written to the end
   dalycinema-backup:
     image: postgres:18-alpine
     restart: unless-stopped

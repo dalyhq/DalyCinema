@@ -217,7 +217,8 @@ impl Config {
                 issuer: issuer.trim_end_matches('/').to_string(),
                 client_id,
                 client_secret: var("OIDC_CLIENT_SECRET"),
-                title: var("OIDC_TITLE").unwrap_or_else(|| "daly.rest".into()),
+                title: var("OIDC_TITLE")
+                    .unwrap_or_else(|| issuer.split("://").last().unwrap_or(&issuer).split('/').next().unwrap_or("OpenID").into()),
                 scopes: var("OIDC_SCOPES").unwrap_or_else(|| "openid email profile".into()),
                 admin_claim: Some(var("OIDC_ADMIN_CLAIM").unwrap_or_else(|| "roles".into())),
                 admin_values: list(&var("OIDC_ADMIN_VALUES").unwrap_or_else(|| "admin".into())),

@@ -1,7 +1,7 @@
 # Устройство
 
 Один бинарник Rust (`dalycinema`) отдаёт API и веб-интерфейс и выполняет фоновые задачи. Рядом — только Postgres.
-Почему так — в [decisions.md](decisions.md), правила кода — в [conventions.md](conventions.md).
+Почему так — в [decisions.md](decisions.md), правила кода — в [conventions.md](conventions.ru.md).
 
 | Папка | Что там |
 | --- | --- |
@@ -370,7 +370,7 @@ MKV лежит в хвосте. Не успели за 40 секунд — от�
 **Проверка источника** (`routes/releases/report.rs`). `POST /api/admin/indexers/{id}/try` ищет на глазах: `Trace` записывает каждое
 обращение к сайту, `review` говорит, что отброшено и почему. Секреты из адресов и ошибок убирает `hide`.
 
-Как писать плагины и какие у них пределы — в [plugins.md](plugins.md).
+Как писать плагины и какие у них пределы — в [plugins.md](plugins.ru.md).
 
 ## Домашний агент
 

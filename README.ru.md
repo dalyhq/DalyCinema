@@ -33,8 +33,8 @@ curl -fsSL https://github.com/dalyhq/DalyCinema/releases/latest/download/install
 Откройте адрес, который она напечатает. Первый, кто заведёт аккаунт, станет администратором, короткий мастер спросит папки.
 Обновить потом — та же команда ещё раз.
 
-Хотите поставить руками — [Docker Compose](docs/self-hosting.md#docker-compose) и [Dokploy](docs/self-hosting.md#dokploy) описаны в
-[инструкции](docs/self-hosting.md).
+Хотите поставить руками — [Docker Compose](docs/self-hosting.ru.md#docker-compose) и [Dokploy](docs/self-hosting.ru.md#dokploy) описаны в
+[инструкции](docs/self-hosting.ru.md).
 
 ## Приложения
 
@@ -59,8 +59,8 @@ App Store: ссылка появится на `/apps`, когда оно там 
   приложения.
 - **Вход** по имени и паролю или через любого провайдера OpenID Connect. Телевизор входит по короткому коду.
 
-Как называть файлы — [docs/library.md](docs/library.md), как писать плагины — [docs/plugins.md](docs/plugins.md), свои программы и ключи —
-[docs/api.md](docs/api.md).
+Как называть файлы — [docs/library.ru.md](docs/library.ru.md), как писать плагины — [docs/plugins.ru.md](docs/plugins.ru.md), свои программы и ключи —
+[docs/api.ru.md](docs/api.ru.md).
 
 ## Разработка
 
@@ -79,11 +79,11 @@ make web
 ```
 
 `make demo` соберёт демо-медиатеку из вымышленных тайтлов: в ней есть HDR, 10-битное видео, внешние озвучки, субтитры
-в старой кодировке. Остальные команды покажет `make`. Как прислать правку — [CONTRIBUTING.md](CONTRIBUTING.md), устройство проекта —
+в старой кодировке. Остальные команды покажет `make`. Как прислать правку — [CONTRIBUTING.ru.md](CONTRIBUTING.ru.md), устройство проекта —
 [docs/architecture.md](docs/architecture.md).
 
 Языков сейчас три: русский, украинский и английский. Свой добавляется запросом на слияние: это папка со словарями, код менять не
-нужно. Как — в [locales/README.md](locales/README.md).
+нужно. Как — в [locales/README.ru.md](locales/README.ru.md).
 
 ## Лицензия
 

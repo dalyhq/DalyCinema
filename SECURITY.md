@@ -1,16 +1,10 @@
-# Безопасность
-
-Нашли дыру — не открывайте issue. Напишите через закрытую форму GitHub: вкладка **Security → Report a vulnerability** этого репозитория.
-
-Расскажите, какая версия, что нужно сделать и что получается. Исправление выходит новой версией, а рассказ о
-дыре — после неё. Исправляются последняя версия сервера и приложений.
-
-Проверяйте на своём сервере. Чужие серверы и демо-сервер ломать не нужно.
-
----
-
 # Security
 
-Please do not open a public issue. Use **Security → Report a vulnerability** in this repository. Tell us the version, the steps and the
-result. Only the latest server and app versions receive fixes. Test on your own server, not on
-other people's or the demo one.
+English · [Русский](SECURITY.ru.md) · [Українська](SECURITY.uk.md)
+
+Found a security hole? Please do not open a public issue. Use GitHub's private form: **Security → Report a vulnerability** in this repository.
+
+Tell us the version, the steps and the result. The fix comes out as a new version, and the details of the hole are published only after it.
+Only the latest server and app versions receive fixes.
+
+Test on your own server. Please don't try to break other people's servers or the demo one.

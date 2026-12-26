@@ -33,8 +33,8 @@ curl -fsSL https://github.com/dalyhq/DalyCinema/releases/latest/download/install
 Відкрийте адресу, яку вона надрукує. Перший, хто створить обліковий запис, стане адміністратором, короткий майстер спитає теки.
 Оновити потім — та сама команда ще раз.
 
-Хочете встановити вручну — [Docker Compose](docs/self-hosting.md#docker-compose) і [Dokploy](docs/self-hosting.md#dokploy) описано в
-[інструкції](docs/self-hosting.md) (російською).
+Хочете встановити вручну — [Docker Compose](docs/self-hosting.uk.md#docker-compose) і [Dokploy](docs/self-hosting.uk.md#dokploy) описано в
+[інструкції](docs/self-hosting.uk.md).
 
 ## Застосунки
 
@@ -55,13 +55,18 @@ App Store: посилання з’явиться на `/apps`, коли він 
 - **Роздачі — одразу в плеєр.** Рушій свій: можна дивитися, поки завантажується, або завантажити в медіатеку. Джерела додаєте ви, готове
   одне — Internet Archive. Не потрібні — вимикаються.
 - **Плагіни.** Джерела, описи, субтитри, полиці та свої сторінки — одним файлом `.wasm` у пісочниці, з каталогом просто в адмінці.
+- **Домашній агент.** Якщо сайту потрібна домашня адреса, джерела й плагіни ходять через ваш комп’ютер. На Mac і Windows він усередині
+  застосунку.
 - **Вхід** за іменем і паролем або через будь-якого провайдера OpenID Connect. Телевізор входить за коротким кодом.
+
+Як називати файли — [docs/library.uk.md](docs/library.uk.md), як писати плагіни — [docs/plugins.uk.md](docs/plugins.uk.md), свої програми та
+ключі — [docs/api.uk.md](docs/api.uk.md).
 
 ## Розробка
 
 Потрібні Rust, Bun, Docker, ffmpeg і fpcalc (Chromaprint). `make .env up server` запускає сервер, `make web` — сайт, решту команд покаже
-`make`. Як надіслати правку — [CONTRIBUTING.md](CONTRIBUTING.md). Своя мова додається текою зі словниками:
-[locales/README.md](locales/README.md).
+`make`. Як надіслати правку — [CONTRIBUTING.uk.md](CONTRIBUTING.uk.md). Своя мова додається текою зі словниками:
+[locales/README.uk.md](locales/README.uk.md).
 
 ## Ліцензія
 
