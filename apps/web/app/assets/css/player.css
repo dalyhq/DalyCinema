@@ -299,7 +299,8 @@ html.is-turned-player .toasts { display: none; }
 html.is-turned-player .is-turned .toasts { display: grid; top: 64px; bottom: auto; }
 html.is-turned-player .menu-layer { display: none; }
 html.is-turned-player .is-turned .menu-layer { display: block; }
-.is-turned .menu { max-height: calc(100% - 16px); overflow-y: auto; }
+.menu { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.is-turned .menu { max-height: calc(100% - 16px); }
 /* Safari лёжа с панелью вкладок: на описание не хватает высоты, название и так сверху */
 @media (max-height: 340px) { .pause-info { display: none; } }
 
@@ -393,6 +394,11 @@ html.is-turned-player .is-turned .menu-layer { display: block; }
 .stick { display: block; width: 100%; user-select: none; -webkit-user-drag: none; }
 .stick--emoji { aspect-ratio: 1; display: grid; place-items: center; container-type: inline-size; }
 .stick--emoji i { font-style: normal; font-size: 82cqw; line-height: 1; }
+/* Значок звука */
+.snd { flex: none; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; container-type: inline-size; background: var(--snd); }
+.snd i { font-style: normal; font-size: 58cqw; line-height: 1; }
+.snd[data-color="red"] { --snd: #c93b32; } .snd[data-color="orange"] { --snd: #d8701f; } .snd[data-color="yellow"] { --snd: #c99a16; } .snd[data-color="green"] { --snd: #3f8f48; }
+.snd[data-color="teal"] { --snd: #1f8b85; } .snd[data-color="blue"] { --snd: #346fce; } .snd[data-color="purple"] { --snd: #7a4fc4; } .snd[data-color="pink"] { --snd: #c64a87; }
 /* Прилетел, шлёпнулся, подержался, отвалился */
 @keyframes slap {
   0% { opacity: 0; scale: 2.6; animation-timing-function: cubic-bezier(.5, 0, 1, .6); }
@@ -408,6 +414,7 @@ html.is-turned-player .is-turned .menu-layer { display: block; }
 .player.is-aiming :is(.pl-bottom, .pause-info, .skip-wrap, .nextup-wrap) { display: none; }
 .player.is-aiming:not(.is-playing) .frame__video { filter: none; }
 .player.is-aiming:not(.is-stacked) .sub-line { bottom: max(var(--sub-y, 9%), calc(180px + var(--safe-bottom))); }
+.player.is-aiming:not(.is-stacked):has(.cut) .sub-line { bottom: calc(210px + var(--safe-bottom)); }
 .tray__top { display: flex; align-items: center; min-height: 44px; margin-right: -10px; }
 .tray__hint { flex: 1; min-width: 0; margin: 0; font-size: 14px; color: var(--text-2); }
 .tray__tabs { display: flex; gap: 20px; margin-right: 24px; }
@@ -416,8 +423,7 @@ html.is-turned-player .is-turned .menu-layer { display: block; }
 .tray__find { flex: 0 1 240px; min-width: 0; margin: 0 auto 0 0; }
 .tray__tools { display: flex; align-items: center; }
 .tray__top > :is(.tray__tabs, .tray__hint, .tray__find) + :is(.tray__tools, .tray__close) { margin-left: auto; }
-.tray__line { position: relative; margin-top: 6px; }
-.tray__row { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.tray__line { margin-top: 6px; }
 .tray__one { position: relative; flex: none; width: 64px; height: 64px; padding: 7px; display: grid; place-items: center; border-radius: var(--r-md); touch-action: pan-x; transition: background var(--t-fast); }
 .is-turned .tray__one { touch-action: pan-x pan-y; }
 .tray__one:hover { background: var(--fill-1); }
@@ -428,19 +434,26 @@ html.is-turned-player .is-turned .menu-layer { display: block; }
 .tray__add { align-content: center; gap: 3px; background: var(--fill-1); font-size: 11px; color: var(--text-2); }
 .tray__add span { white-space: nowrap; }
 .tray__add i { font-size: 22px; }
+/* Звуки различают по значку и подписи */
+.tray__one--sound { width: 80px; padding: 4px; align-content: center; gap: 4px; font-size: 11px; color: var(--text-2); }
+.tray__one--sound .snd { width: 36px; pointer-events: none; }
+.tray__one--sound span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tray__note.snd { right: 2px; bottom: 2px; width: 24px; box-shadow: 0 0 0 2px #000; }
 /* Пальцем линию просто тянут, стрелки нужны только мыши */
-.tray__leaf { position: absolute; top: 0; bottom: 0; left: -20px; width: 44px; display: none; place-items: center; font-size: 20px; color: var(--text-1); background: #000; }
-.tray__leaf--on { left: auto; right: -20px; }
-@media (hover: hover) and (pointer: fine) { .tray__leaf { display: grid; } }
+.strip { position: relative; min-width: 0; }
+.strip__row { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.strip__leaf { position: absolute; top: 0; bottom: 0; left: -20px; width: 44px; display: none; place-items: center; font-size: 20px; color: var(--text-1); background: #000; }
+.strip__leaf--on { left: auto; right: -20px; }
+@media (hover: hover) and (pointer: fine) { .strip__leaf { display: grid; } }
 /* Гифки крупнее: иначе не разобрать, что в них. Высота ряда одна и та же, пока они грузятся */
-.tray__row--gifs { min-height: 96px; align-items: center; }
-.tray__row--gifs .tray__one { width: auto; height: 96px; padding: 4px; }
-.tray__row--gifs .stick { width: auto; height: 88px; max-height: none; border-radius: 6px; background: var(--fill-1); }
-.tray__row--gifs .stick.is-cut { background: none; }
+.tray__line--gifs .strip__row { min-height: 96px; align-items: center; }
+.tray__line--gifs .tray__one { width: auto; height: 96px; padding: 4px; }
+.tray__line--gifs .stick { width: auto; height: 88px; max-height: none; border-radius: 6px; background: var(--fill-1); }
+.tray__line--gifs .stick.is-cut { background: none; }
 .tray__say { margin: 0; font-size: 14px; color: var(--text-2); }
 /* Стоячий телефон: вкладки, линия, а под ней — подсказка и то, что делают со стикером в руке */
 .is-stacked .tray { display: flex; flex-wrap: wrap; align-items: center; }
-.is-stacked .tray__top { display: contents; }
+.is-stacked .tray__top:not(:has(~ .cut)) { display: contents; }
 .is-stacked .tray__tabs { flex: 1; margin-right: 0; }
 .is-stacked .tray__close { margin: 0 -10px 0 auto; }
 .is-stacked .tray__find { order: 1; flex: 0 0 100%; margin: 4px 0; }
@@ -453,25 +466,48 @@ html.is-turned-player .is-turned .menu-layer { display: block; }
 .is-stacked .tray { position: static; margin: 0 -16px; padding: 0 16px 14px; border: 0; }
 .is-stacked.is-aiming .pl-bottom { display: none; }
 
-/* Какие шесть секунд взять из длинного звука */
-.cut { padding-top: 10px; }
+/* Звук: какие шесть секунд взять и какой у него значок */
+.cut { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 10px; }
 .cut__say { display: flex; justify-content: space-between; margin: 0 0 8px; font-size: 13px; color: var(--text-2); }
 .cut__say b { font-weight: 500; color: var(--text-1); font-feature-settings: "tnum"; }
 .cut__wave { position: relative; display: flex; align-items: center; gap: 1px; height: 56px; cursor: ew-resize; touch-action: none; }
 .cut__wave i { flex: 1; min-width: 0; border-radius: 1px; background: var(--text-4); pointer-events: none; }
 .cut__wave i.is-in { background: var(--amber); }
 .cut__in { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: var(--r-xs); background: var(--fill-2); pointer-events: none; }
-.cut__acts { display: flex; align-items: center; margin: 4px 0 0 -12px; }
+.cut__look { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.cut__face { width: 40px; }
+.cut__name { flex: 1 1 0; min-width: 0; }
+.cut__colors { display: flex; flex: 0 0 100%; justify-content: space-between; }
+.cut__color { width: 36px; height: 40px; display: grid; place-items: center; }
+.cut__color .snd { width: 24px; }
+.cut__color[aria-checked="true"] .snd { box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--text-1); }
+.cut__icons { flex: 0 0 100%; }
+.cut__icons .strip__row { gap: 0; }
+.cut__icon { flex: none; width: 44px; height: 44px; border-radius: var(--r-sm); font-size: 24px; line-height: 1; }
+.cut__icon:hover { background: var(--fill-1); }
+.cut__icon[aria-checked="true"] { background: var(--fill-3); }
+.cut__acts { flex: 1 0 100%; display: flex; align-items: center; margin-left: -12px; }
 .cut__acts .btn--play { margin-left: auto; }
-/* Широкий лоток: всё в одну линию, чтобы он не рос. В узком звук занимает место вкладок */
+/* Пока настраивают звук, вкладки не нужны: их место занимает он */
+.tray__top:has(~ .cut) { display: none; }
+/* Широкий лоток: название, цвета и кнопки в одну линию, смайлики под ними */
 @container (min-width: 701px) {
-  .cut { display: flex; align-items: center; gap: 20px; }
+  .cut__line:not(.cut__look) { display: flex; align-items: center; gap: 20px; }
   .cut__say { display: grid; gap: 2px; margin: 0; }
   .cut__wave { flex: 1; min-width: 0; }
-  .cut__acts { margin: 0; }
+  .cut__name { flex: 1 1 130px; max-width: 240px; }
+  .cut__colors { flex: none; }
+  .cut__color { width: 32px; }
+  .cut__icons { order: 1; }
+  .cut__acts { flex: 1 0 auto; justify-content: flex-end; margin-left: 0; }
+  .cut__acts .btn--play { margin-left: 0; }
 }
-@container (max-width: 700px) { .player:not(.is-stacked) .tray__tabs ~ .tray__hint:has(+ .tray__tools .btn) { display: none; } .tray__top:has(~ .cut) > * { display: none; } .tray__top:has(~ .cut) { min-height: 0; } }
-@container (max-width: 560px) { .player:not(.is-stacked) :is(.tray__tabs ~ .tray__hint, .tray__tools .btn span) { display: none; } }
+@container (max-width: 700px) { .player:not(.is-stacked) .tray__tabs ~ .tray__hint:has(+ .tray__tools .btn) { display: none; } }
+@container (max-width: 560px) {
+  .player:not(.is-stacked) :is(.tray__tabs ~ .tray__hint, .tray__tools .btn span) { display: none; }
+  .tray__tabs { gap: 14px; margin-right: 0; }
+  .player:not(.is-stacked) .tray__top .icon-btn { width: 36px; }
+}
 
 /* ---------- Шестерёнка: карточка поверх кадра, кадр не сжимается ---------- */
 .pl-pop { position: absolute; z-index: 4; right: calc(28px + var(--safe-right, 0px)); bottom: calc(76px + var(--safe-bottom, 0px)); max-height: calc(100% - 100px); overflow-y: auto; padding: 6px; border-radius: 14px; background: #1c1c1e; box-shadow: 0 16px 48px rgba(0, 0, 0, .5); animation: fade .16s; }

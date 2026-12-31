@@ -70,6 +70,27 @@ try {
   need((await author('POST', `/api/stickers/${meme.id}/sound`, Buffer.alloc((20 << 20) + 1))).json.error.message.includes('20 МБ'), 'больше 20 МБ — отказ с объяснением')
   await author('POST', `/api/stickers/${meme.id}/sound`, wav)
 
+  // ─── Значок звука и звук сам по себе ───
+  const q = o => new URLSearchParams(o).toString()
+  const marked = (await author('POST', `/api/stickers/${meme.id}/sound?${q({ icon: '💀', color: 'red' })}`, wav)).json
+  need(marked.soundIcon === '💀' && marked.soundColor === 'red' && !marked.bare, 'у звука на меме свой значок')
+  need((await author('POST', `/api/stickers/${meme.id}/sound?${q({ icon: '<b>', color: 'red' })}`, wav)).status === 400 && (await author('POST', `/api/sounds?${q({ color: 'url(x)' })}`, wav)).status === 400, 'чужой значок и цвет — отказ')
+  const made = await author('POST', `/api/sounds?${q({ name: 'Бам', icon: '💥', color: 'orange', from: 2000 })}`, wav)
+  const bam = made.json
+  need(made.status === 200 && bam.bare && bam.mine && bam.name === 'Бам' && bam.soundIcon === '💥' && (await raw(friend, bam.soundUrl)).status === 200, 'звук живёт и без картинки')
+  need((await fetch(base + bam.imageUrl)).headers.get('content-type') === 'image/png' && (await raw(author, `/api/stickers/${bam.id}/image`)).status === 404, 'прежним приложениям вместо значка — общий рисунок')
+  const other = (await author('PATCH', `/api/stickers/${bam.id}`, { name: 'Бум', icon: '🔥', color: 'pink' })).json
+  need(other.name === 'Бум' && other.soundIcon === '🔥' && other.soundColor === 'pink' && other.soundUrl === bam.soundUrl, 'значок и название меняются, звук тот же')
+  need((await friend('PATCH', `/api/stickers/${bam.id}`, { icon: '💀' })).status === 404 && (await author('PATCH', `/api/stickers/${bam.id}`, { icon: 'x' })).status === 400, 'чужой значок не сменить, выдуманный не поставить')
+  need((await author('DELETE', `/api/stickers/${bam.id}/sound`)).status === 400, 'у звука без картинки звук не отнять')
+  const his2 = (await friend('POST', '/api/stickers?name=x', png)).json
+  const lent = (await friend('POST', `/api/stickers/${his2.id}/sound?like=${bam.id}`)).json
+  need(lent.soundIcon === '🔥' && (await raw(friend, lent.soundUrl)).data.equals((await raw(friend, bam.soundUrl)).data), 'готовый звук друга ложится на свой мем')
+  const far = (await stranger('POST', '/api/stickers?name=x', png)).json
+  need((await stranger('POST', `/api/stickers/${far.id}/sound?like=${bam.id}`)).status === 404, 'звук чужого не взять')
+  await friend('DELETE', `/api/stickers/${his2.id}`)
+  await stranger('DELETE', `/api/stickers/${far.id}`)
+
   // ─── Кому видно ───
   const seen = (await list(friend)).find(s => s.id === meme.id)
   need(seen && !seen.mine && seen.by === 'Автор' && (await list(stranger)).length === 0, 'друг видит мем и чей он, чужой — нет')
@@ -95,14 +116,17 @@ try {
   const [glasses, skull] = a.stuck().slice(1)
   need(glasses.x === 0 && glasses.y === 1 && glasses.size === 0.7 && skull.sticker.id === '💀' && !skull.sticker.imageUrl, 'встроенный и эмодзи: место и размер в пределах')
   need((await fetch(base + glasses.sticker.imageUrl)).headers.get('content-type') === 'image/png', 'рисунок встроенного на месте')
+  a.say({ type: 'sticker', sticker: bam.id, x: 0.5, y: 0.5, size: 0.12 })
+  await until(() => x.stuck().length === 4, 3000, 'звук у всех')
+  need(x.stuck()[3].sticker.bare && x.stuck()[3].sticker.soundIcon === '🔥' && x.stuck()[3].sticker.soundUrl, 'звук прилетел всем со значком')
   // Чужой мем, выдуманный, путь и длинный текст
   for (const s of [meme.id, 'nope', '../../etc/passwd', '😀', 'я'.repeat(500)]) x.say({ type: 'sticker', sticker: s, x: 0.5, y: 0.5, size: 0.2 })
   await sleep(500)
-  need(a.stuck().length === 3 && x.ws.readyState === 1, 'чужим и неизвестным не кинуть, связь цела')
+  need(a.stuck().length === 4 && x.ws.readyState === 1, 'чужим и неизвестным не кинуть, связь цела')
   await sleep(6000)
   for (let n = 0; n < 20; n++) a.say({ type: 'sticker', sticker: 'crown', x: 0.5, y: 0.5, size: 0.2 })
   await sleep(700)
-  const flew = f.stuck().length - 3
+  const flew = f.stuck().length - 4
   need(flew >= 5 && flew <= 7, `из двадцати подряд долетели ${flew}`)
 
   // ─── Гифки: ключ службы держит сервер, картинки участники берут у неё сами ───

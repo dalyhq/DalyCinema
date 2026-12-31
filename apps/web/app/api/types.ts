@@ -752,8 +752,10 @@ export type RoomHear =
 /** Стикер: встроенный рисунок (id — имя, картинка /stickers/{id}.png), эмодзи (id — он сам, картинки нет) свой мем (id — uuid)
  *  или гифка (id и imageUrl — адрес у KLIPY, грузится прямо оттуда, без входа).
  *  GET /api/stickers — свои и друзей; POST /api/stickers?name= с картинкой в теле (png, jpg, webp, gif до 4 МБ) → Sticker;
- *  POST и DELETE /api/stickers/{id}/sound — звук в теле (до 20 МБ), остаются шесть секунд, начиная с ?from= миллисекунд; DELETE /api/stickers/{id} — свой */
-export interface Sticker { id: string, name: string, imageUrl?: string | null, soundUrl?: string | null, width: number, height: number, mine: boolean, by?: string | null }
+ *  POST и DELETE /api/stickers/{id}/sound — звук в теле (до 20 МБ), остаются шесть секунд, начиная с ?from= миллисекунд, &icon=&color= — значок;
+ *  ?like={id} — взять готовый звук вместо тела. POST /api/sounds?name=&from=&icon=&color= — звук сам по себе (bare): вместо картинки рисуют значок.
+ *  PATCH /api/stickers/{id} {name?, icon?, color?}; DELETE /api/stickers/{id} — свой */
+export interface Sticker { id: string, name: string, imageUrl?: string | null, soundUrl?: string | null, soundIcon?: string | null, soundColor?: string | null, bare?: boolean, width: number, height: number, mine: boolean, by?: string | null }
 /** Брошенный стикер. x, y — его середина, size — ширина; всё в долях картинки фильма. Не чаще шести за шесть секунд */
 export interface StickerThrow { id: string, by: string, name: string, sticker: Sticker, x: number, y: number, size: number }
 

@@ -20,6 +20,13 @@ pub const BUILT_IN: [&str; 12] =
     ["glasses", "moustache", "nose", "crown", "tears", "lasers", "wig", "horns", "party", "hearts", "steam", "boom"];
 /// Эмодзи крупно: их рисует сам клиент
 pub const EMOJI: [&str; 12] = ["💀", "🤡", "🗿", "🍅", "💩", "🍿", "😱", "🤯", "👀", "💅", "🐸", "🥶"];
+/// Значки звуков: смайлик и цвет под ним. Список общий с сайтом и приложениями
+#[rustfmt::skip]
+pub const ICONS: [&str; 40] = [
+    "🔊", "🎵", "😂", "🤣", "😭", "😱", "💀", "🤡", "🗿", "😡", "🤯", "🥶", "😏", "😎", "🤨", "🤔", "😴", "🤮", "🙈", "👀",
+    "👏", "👍", "👎", "💪", "🙏", "💩", "🔥", "💥", "💣", "🚨", "📢", "🥁", "🎺", "🎸", "🎉", "❤️", "💔", "🐸", "🐱", "🐶",
+];
+pub const COLORS: [&str; 8] = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"];
 
 pub struct Picture {
     pub data: Vec<u8>,

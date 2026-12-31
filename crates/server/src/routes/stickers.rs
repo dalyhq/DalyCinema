@@ -1,4 +1,4 @@
-//! Свои стикеры: завести, озвучить, убрать. Видны автору и его друзьям, в комнате — всем, кто в ней.
+//! Свои стикеры и звуки: завести, озвучить, убрать. Видны автору и его друзьям, в комнате — всем, кто в ней.
 //! И гифки из KLIPY: по условиям службы ищут и показывают их сами сайт и приложения, сервер лишь даёт ключ и пускает бросок.
 
 use axum::{
@@ -30,14 +30,14 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/gifs", get(gifs))
         .route("/api/stickers", get(list).post(add).layer(DefaultBodyLimit::max(MAX_IMAGE)))
-        .route("/api/stickers/{id}", delete(remove))
+        .route("/api/stickers/{id}", delete(remove).patch(edit))
         .route("/api/stickers/{id}/image", get(image))
         .route("/api/stickers/{id}/sound/{sound}", get(sound))
 }
 
 /// Отдельно: песня больше общего предела на запрос, а свой предел стоит в самом приёме.
 pub fn sounds() -> Router<AppState> {
-    Router::new().route("/api/stickers/{id}/sound", post(set_sound).delete(drop_sound))
+    Router::new().route("/api/sounds", post(add_sound)).route("/api/stickers/{id}/sound", post(set_sound).delete(drop_sound))
 }
 
 #[derive(sqlx::FromRow)]
@@ -47,6 +47,9 @@ struct Row {
     width: i32,
     height: i32,
     sound_id: Option<Uuid>,
+    sound_icon: Option<String>,
+    sound_color: Option<String>,
+    bare: bool,
     user_id: Uuid,
     by: String,
 }
@@ -57,6 +60,11 @@ pub struct Sticker {
     pub name: String,
     pub image_url: Option<String>,
     pub sound_url: Option<String>,
+    /// Значок звука: смайлик и цвет. У звуков, добавленных раньше, его нет
+    pub sound_icon: Option<String>,
+    pub sound_color: Option<String>,
+    /// Только звук: вместо картинки рисуют значок
+    pub bare: bool,
     pub width: i32,
     pub height: i32,
     pub mine: bool,
@@ -66,8 +74,12 @@ pub struct Sticker {
 impl Row {
     fn seen_by(self, u: Uuid) -> Sticker {
         Sticker {
-            image_url: Some(format!("/api/stickers/{}/image", self.id)),
+            // Приложения до 1.3 значков не знают: им — общий рисунок
+            image_url: Some(if self.bare { "/stickers/sound.png".into() } else { format!("/api/stickers/{}/image", self.id) }),
             sound_url: self.sound_id.map(|s| format!("/api/stickers/{}/sound/{s}", self.id)),
+            sound_icon: self.sound_icon,
+            sound_color: self.sound_color,
+            bare: self.bare,
             id: self.id.to_string(),
             name: self.name,
             width: self.width,
@@ -80,10 +92,10 @@ impl Row {
 /// Свои и друзей. `$1` — чьи глаза, `$2` — только этот.
 async fn rows(st: &AppState, u: Uuid, only: Option<Uuid>) -> sqlx::Result<Vec<Sticker>> {
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT s.id, s.name, s.width, s.height, s.sound_id, s.user_id, o.name AS by FROM stickers s JOIN users o ON o.id = s.user_id
+        "SELECT s.id, s.name, s.width, s.height, s.sound_id, s.sound_icon, s.sound_color, s.image IS NULL AS bare, s.user_id, o.name AS by FROM stickers s JOIN users o ON o.id = s.user_id
          WHERE (s.user_id = $1 OR EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = $1 AND f.friend_id = s.user_id AND o.blocked_at IS NULL))
            AND ($2::uuid IS NULL OR s.id = $2)
-         ORDER BY s.user_id <> $1, s.added_at DESC LIMIT 300",
+         ORDER BY s.user_id <> $1, s.added_at DESC LIMIT 600",
     )
     .bind(u)
     .bind(only)
@@ -102,6 +114,9 @@ pub async fn known(st: &AppState, u: &User, id: &str) -> AppResult<Option<Sticke
         name: String::new(),
         image_url: built_in.then(|| format!("/stickers/{id}.png")),
         sound_url: None,
+        sound_icon: None,
+        sound_color: None,
+        bare: false,
         width: 512,
         height: 512,
         mine: false,
@@ -137,8 +152,21 @@ pub async fn gif(st: &AppState, g: Gif) -> AppResult<Option<Sticker>> {
     if st.settings().await?.gif_key.is_none() {
         return Ok(None);
     }
-    let name = g.name.trim().chars().filter(|c| !c.is_control()).take(NAME).collect();
-    Ok(Some(Sticker { id: g.url.clone(), name, image_url: Some(g.url), sound_url: None, width, height, mine: false, by: None }))
+    let name = named(&g.name);
+    let sticker = Sticker {
+        id: g.url.clone(),
+        name,
+        image_url: Some(g.url),
+        sound_url: None,
+        sound_icon: None,
+        sound_color: None,
+        bare: false,
+        width,
+        height,
+        mine: false,
+        by: None,
+    };
+    Ok(Some(sticker))
 }
 fn from_klipy(raw: &str, api: &str) -> bool {
     let (Ok(u), true) = (url::Url::parse(raw), raw.len() <= 500) else { return false };
@@ -173,15 +201,14 @@ async fn add(
     }
     st.limiter.person(u.id, "sticker", 20)?;
     let raw = raw.map_err(|_| bad("картинка — не больше 4 МБ"))?;
-    let have: i64 = sqlx::query_scalar("SELECT count(*) FROM stickers WHERE user_id = $1").bind(u.id).fetch_one(&st.db).await?;
-    if have >= MAX_OWN {
+    if have(&st, &u, false).await? >= MAX_OWN {
         return Err(bad("стикеров уже 60: уберите лишние"));
     }
     let p = tokio::task::spawn_blocking(move || stickers::picture(&raw)).await.map_err(anyhow::Error::from)?.map_err(|e| {
         tracing::info!(error = format!("{e:#}"), "cannot read a sticker");
         bad("подойдёт картинка png, jpg, webp или gif до 2000 точек")
     })?;
-    let name: String = q.name.trim().chars().filter(|c| !c.is_control()).take(NAME).collect();
+    let name = named(&q.name);
     let id: Uuid =
         sqlx::query_scalar("INSERT INTO stickers (user_id, name, mime, image, width, height) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id")
             .bind(u.id)
@@ -203,11 +230,102 @@ async fn own(st: &AppState, u: &User, id: Uuid) -> AppResult<()> {
         sqlx::query_scalar("SELECT id FROM stickers WHERE id = $1 AND user_id = $2").bind(id).bind(u.id).fetch_optional(&st.db).await?;
     mine.map(|_| ()).ok_or(AppError::NotFound)
 }
+fn named(raw: &str) -> String {
+    raw.trim().chars().filter(|c| !c.is_control()).take(NAME).collect()
+}
+/// Стикеры и звуки считаются порознь.
+async fn have(st: &AppState, u: &User, bare: bool) -> sqlx::Result<i64> {
+    sqlx::query_scalar("SELECT count(*) FROM stickers WHERE user_id = $1 AND (image IS NULL) = $2")
+        .bind(u.id)
+        .bind(bare)
+        .fetch_one(&st.db)
+        .await
+}
+
+/// Значок видят и другие, поэтому он только из нашего набора.
+#[derive(Deserialize)]
+struct Icon {
+    icon: Option<String>,
+    color: Option<String>,
+}
+impl Icon {
+    fn check(&self) -> AppResult<()> {
+        let ok = self.icon.as_deref().is_none_or(|i| stickers::ICONS.contains(&i))
+            && self.color.as_deref().is_none_or(|c| stickers::COLORS.contains(&c));
+        if ok { Ok(()) } else { Err(bad("такого значка нет")) }
+    }
+}
 #[derive(Deserialize)]
 struct Cut {
     /// С какой миллисекунды брать звук
     #[serde(default)]
     from: u32,
+    /// Не из тела, а как у этого звука
+    like: Option<Uuid>,
+    #[serde(default)]
+    name: String,
+    icon: Option<String>,
+    color: Option<String>,
+}
+impl Cut {
+    fn icon(&self) -> AppResult<Icon> {
+        let icon = Icon { icon: self.icon.clone(), color: self.color.clone() };
+        icon.check()?;
+        Ok(icon)
+    }
+}
+async fn heard(st: &AppState, body: Body, from: u32) -> AppResult<Vec<u8>> {
+    let raw = whole(body, MAX_SOUND).await.ok_or_else(|| bad("звук — не больше 20 МБ"))?;
+    stickers::sound(st, &raw, from).await.map_err(|e| {
+        tracing::info!(error = format!("{e:#}"), "cannot read a sticker sound");
+        bad("не получилось прочитать звук: подойдёт mp3, m4a, ogg, wav или видео со звуком")
+    })
+}
+/// Звук сам по себе: вместо картинки у него значок.
+async fn add_sound(State(st): State<AppState>, Viewer(u): Viewer, Query(cut): Query<Cut>, body: Body) -> AppResult<Json<Sticker>> {
+    if u.guest {
+        return Err(AppError::Forbidden("гостю свои звуки не открыты"));
+    }
+    st.limiter.person(u.id, "sticker-sound", 20)?;
+    let Icon { icon, color } = cut.icon()?;
+    if have(&st, &u, true).await? >= MAX_OWN {
+        return Err(bad("звуков уже 60: уберите лишние"));
+    }
+    let data = heard(&st, body, cut.from).await?;
+    let name = named(&cut.name);
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO stickers (user_id, name, width, height, sound, sound_id, sound_icon, sound_color)
+         VALUES ($1, $2, 1, 1, $3, gen_random_uuid(), $4, $5) RETURNING id",
+    )
+    .bind(u.id)
+    .bind(if name.is_empty() { "Звук" } else { &name })
+    .bind(data)
+    .bind(icon.as_deref().unwrap_or(stickers::ICONS[0]))
+    .bind(color.as_deref().unwrap_or("blue"))
+    .fetch_one(&st.db)
+    .await?;
+    one(&st, &u, id).await
+}
+#[derive(Deserialize)]
+struct Edit {
+    name: Option<String>,
+    #[serde(flatten)]
+    icon: Icon,
+}
+async fn edit(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<Uuid>, Json(e): Json<Edit>) -> AppResult<Json<Sticker>> {
+    own(&st, &u, id).await?;
+    e.icon.check()?;
+    let name = e.name.as_deref().map(named).filter(|n| !n.is_empty());
+    sqlx::query(
+        "UPDATE stickers SET name = coalesce($2, name), sound_icon = coalesce($3, sound_icon), sound_color = coalesce($4, sound_color) WHERE id = $1",
+    )
+    .bind(id)
+    .bind(name)
+    .bind(e.icon.icon)
+    .bind(e.icon.color)
+    .execute(&st.db)
+    .await?;
+    one(&st, &u, id).await
 }
 /// Лишнее дочитываем и выбрасываем: оборви мы приём, человек увидел бы не отказ, а «нет связи».
 async fn whole(body: Body, max: usize) -> Option<Vec<u8>> {
@@ -235,17 +353,44 @@ async fn set_sound(
 ) -> AppResult<Json<Sticker>> {
     st.limiter.person(u.id, "sticker-sound", 20)?;
     own(&st, &u, id).await?;
-    let raw = whole(body, MAX_SOUND).await.ok_or_else(|| bad("звук — не больше 20 МБ"))?;
-    let data = stickers::sound(&st, &raw, cut.from).await.map_err(|e| {
-        tracing::info!(error = format!("{e:#}"), "cannot read a sticker sound");
-        bad("не получилось прочитать звук: подойдёт mp3, m4a, ogg, wav или видео со звуком")
-    })?;
-    sqlx::query("UPDATE stickers SET sound = $2, sound_id = gen_random_uuid() WHERE id = $1").bind(id).bind(data).execute(&st.db).await?;
+    let Icon { icon, color } = cut.icon()?;
+    if let Some(like) = cut.like {
+        // Чужой звук берут, только если он и так виден
+        if rows(&st, u.id, Some(like)).await?.pop().is_none_or(|s| s.sound_url.is_none()) {
+            return Err(AppError::NotFound);
+        }
+        sqlx::query(
+            "UPDATE stickers s SET sound = o.sound, sound_id = gen_random_uuid(), sound_icon = o.sound_icon, sound_color = o.sound_color
+             FROM stickers o WHERE s.id = $1 AND o.id = $2",
+        )
+        .bind(id)
+        .bind(like)
+        .execute(&st.db)
+        .await?;
+        return one(&st, &u, id).await;
+    }
+    let data = heard(&st, body, cut.from).await?;
+    // Новый звук со старым значком сбивал бы с толку
+    sqlx::query("UPDATE stickers SET sound = $2, sound_id = gen_random_uuid(), sound_icon = $3, sound_color = $4 WHERE id = $1")
+        .bind(id)
+        .bind(data)
+        .bind(icon)
+        .bind(color)
+        .execute(&st.db)
+        .await?;
     one(&st, &u, id).await
 }
 async fn drop_sound(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<Uuid>) -> AppResult<Json<Sticker>> {
     own(&st, &u, id).await?;
-    sqlx::query("UPDATE stickers SET sound = NULL, sound_id = NULL WHERE id = $1").bind(id).execute(&st.db).await?;
+    let left = sqlx::query(
+        "UPDATE stickers SET sound = NULL, sound_id = NULL, sound_icon = NULL, sound_color = NULL WHERE id = $1 AND image IS NOT NULL",
+    )
+    .bind(id)
+    .execute(&st.db)
+    .await?;
+    if left.rows_affected() == 0 {
+        return Err(bad("без звука здесь ничего не останется: удалите его целиком"));
+    }
     one(&st, &u, id).await
 }
 /// Убирает автор, а чужое неуместное — администратор.
@@ -261,7 +406,7 @@ async fn remove(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<Uu
 
 /// Адрес случайный, а узнать его можно только от автора, друга или в комнате.
 async fn image(State(st): State<AppState>, Viewer(_): Viewer, Path(id): Path<Uuid>) -> AppResult<Response> {
-    let (mime, data): (String, Vec<u8>) = sqlx::query_as("SELECT mime, image FROM stickers WHERE id = $1")
+    let (mime, data): (String, Vec<u8>) = sqlx::query_as("SELECT mime, image FROM stickers WHERE id = $1 AND image IS NOT NULL")
         .bind(id)
         .fetch_optional(&st.db)
         .await?

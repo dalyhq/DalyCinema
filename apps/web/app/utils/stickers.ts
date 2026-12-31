@@ -2,6 +2,11 @@
 /** Встроенные рисунки: apps/web/public/stickers, список общий с сервером */
 export const PROPS = ['glasses', 'moustache', 'nose', 'crown', 'tears', 'lasers', 'wig', 'horns', 'party', 'hearts', 'steam', 'boom'] as const
 export const EMOJI = ['💀', '🤡', '🗿', '🍅', '💩', '🍿', '😱', '🤯', '👀', '💅', '🐸', '🥶'] as const
+/** Значки звуков: смайлик и цвет под ним. Список общий с сервером и приложениями */
+export const SOUND_ICONS = ['🔊', '🎵', '😂', '🤣', '😭', '😱', '💀', '🤡', '🗿', '😡', '🤯', '🥶', '😏', '😎', '🤨', '🤔', '😴', '🤮', '🙈', '👀', '👏', '👍', '👎', '💪', '🙏', '💩', '🔥', '💥', '💣', '🚨', '📢', '🥁', '🎺', '🎸', '🎉', '❤️', '💔', '🐸', '🐱', '🐶'] as const
+export const SOUND_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as const
+/** Звук на кадре мельче картинки: его слушают */
+export const SOUND_SIZE = 0.12
 export const STICKER_SIZES = { min: 0.08, max: 0.7, start: 0.24 }
 
 /** Столько стикер держится на кадре */

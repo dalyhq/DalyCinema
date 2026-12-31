@@ -883,5 +883,10 @@
   "администратор уже есть: войдите": "there is an administrator already: sign in",
   "нынешний пароль не подошёл": "the current password is wrong",
   "ссылка больше не действует: попросите новую": "this link no longer works: ask for a new one",
-  "устройство не умеет Dolby Vision": "the device doesn’t support Dolby Vision"
+  "устройство не умеет Dolby Vision": "the device doesn’t support Dolby Vision",
+  "гостю свои звуки не открыты": "guests cannot add sounds",
+  "звуков уже 60: уберите лишние": "you already have 60 sounds: remove some",
+  "такого значка нет": "there is no such icon",
+  "Звук": "Sound",
+  "без звука здесь ничего не останется: удалите его целиком": "nothing would be left without the sound: delete it instead"
 }
