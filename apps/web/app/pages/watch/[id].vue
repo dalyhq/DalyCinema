@@ -41,7 +41,7 @@ const together = useTogether(p, video, { gone: dropRoom })
 const { create } = useRooms()
 const room = together.room
 const stickers = useStickers(together)
-const aiming = computed(() => !!room.value && !!stickers.armed.value)
+const aiming = computed(() => !!room.value && stickers.open.value)
 /** Пришли по ссылке и ещё ничего не нажали: звук браузер не включит, поэтому сначала спрашиваем */
 const gate = shallowRef<Room | null>(null)
 /** Приложение есть только для Apple; адреса сервера ссылка не несёт, комнату оно ищет на своём */
@@ -104,10 +104,10 @@ async function startRoom() {
   invite()
   await together.join(r.id)
 }
-/** Стикеры лежат в панели комнаты на месте чата */
+/** Лоток лежит внизу кадра, а на стоячем телефоне — под ним, над чатом комнаты */
 function throwing() {
   const on = !stickers.open.value
-  if (on) invite()
+  if (on && stacked.value) invite()
   stickers.open.value = on
 }
 // Серию сменил кто-то в комнате, возможно и мы сами
@@ -134,6 +134,8 @@ const sheet = ref<Sheet | null>(null)
 const tab = ref<Sheet>('tracks')
 const openSheet = (x: Sheet) => { sheet.value = sheet.value === x ? null : x }
 watch(stacked, () => { sheet.value = null })
+// Ушли с вкладки комнаты — лотка больше не видно, и стикер в руке не держим. Сразу: следом лоток могут открыть снова
+watch(tab, () => { stickers.open.value = false }, { flush: 'sync' })
 
 // ─── Управление прячется через 3 секунды ───
 const idle = ref(false)
@@ -323,7 +325,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
     KeyM: () => p.toggleMute(), KeyF: () => fullscreen(), KeyI: () => pip(), KeyS: () => skips.skipNow(),
     KeyN: () => next(), KeyP: () => previous.value?.go(), KeyZ: () => nextFit(), KeyD: () => { stats.value = !stats.value }, KeyQ: () => { if (inQueue.value) openSheet('queue') }, KeyC: () => toggleSubs(), KeyA: () => openSheet('tracks'), KeyT: () => { if (room.value) openSheet('together') }, KeyX: () => { if (room.value && together.stickersOn.value) throwing() },
     KeyE: () => { if (ep.value) openSheet('episodes') },
-    Escape: () => { if (aiming.value) stickers.armed.value = null; else if (stickers.open.value) stickers.open.value = false; else if (help.value) help.value = false; else if (sheet.value) sheet.value = null; else if (!isFullscreen.value) back() },
+    Escape: () => { if (aiming.value) { if (stickers.armed.value) stickers.armed.value = null; else stickers.open.value = false } else if (help.value) help.value = false; else if (sheet.value) sheet.value = null; else if (!isFullscreen.value) back() },
   }
   if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) { e.preventDefault(); help.value = !help.value; return }
   if (e.shiftKey && (e.code === 'Period' || e.code === 'Comma')) { stepRate(e.code === 'Period' ? 1 : -1); return }
@@ -379,6 +381,7 @@ const sheetTitle = computed(() => (sheet.value === 'episodes' ? t('title.episode
       <p v-if="roomNote && !busy && !together.blocked.value" class="frame__room" role="status">{{ roomNote }}</p>
       <ChatOver v-if="room" :together="together" :lines="chatOver" />
       <StickerLayer v-if="room" :together="together" :stickers="stickers" :video="video" :volume="p.muted.value ? 0 : p.volume.value" />
+      <StickerTray v-if="aiming && !stacked" :stickers="stickers" />
 
       <div v-if="s && !p.error.value" class="pause-info" :aria-hidden="!p.paused.value">
         <p class="pause-info__eyebrow">{{ $t('player.youWatch') }}</p><p class="pause-info__show">{{ heading }}</p>
@@ -458,7 +461,7 @@ const sheetTitle = computed(() => (sheet.value === 'episodes' ? t('title.episode
         <ChaptersPanel v-else-if="tab === 'chapters' && chapters.length" class="pt-4" :chapters="chapters" :current="chapter" @pick="p.seek($event)" />
         <div v-else-if="tab === 'remote'" class="pt-6"><RemotePanel :what="{ titleId, episodeId: ep?.id, positionMs: p.time.value, title: heading }" @sent="sent" /></div>
         <div v-else-if="tab === 'more'" class="pt-2"><MoreMenu v-model:markers="skips.markers.value" v-model:fit="fit" v-model:stats="stats" :p="p" :up="up" :sleep="sleep" :queued="inQueue" stacked @together="startRoom" @remote="tab = 'remote'" /></div>
-        <div v-else-if="tab === 'together' && room" class="pt-6"><TogetherPanel :room="room" :together="together" :stickers="stickers" @leave="leaveRoom" /></div>
+        <div v-else-if="tab === 'together' && room" class="pt-6"><StickerTray v-if="aiming" class="mb-4" :stickers="stickers" /><TogetherPanel :room="room" :together="together" :stickers="stickers" @leave="leaveRoom" /></div>
         <TracksPanel v-else v-model:sub-live="subLive" :p="p" />
       </div>
     </div>
