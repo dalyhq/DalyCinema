@@ -60,6 +60,7 @@ struct RootView: View {
             Tab(value: Item.list) { Section_ { MyListScreen() } } label: { Text(L("Мой список")) }
             Tab(value: Item.settings) { Section_ { SettingsScreen() } } label: { Image(systemName: "gearshape").accessibilityLabel(L("Настройки")) }
         }
+        .onChange(of: item, initial: true) { Trail.screen("\(item)") }
         .onChange(of: app.jump) { if app.jump != nil { item = .home } }
         .onAppear {
             #if DEBUG

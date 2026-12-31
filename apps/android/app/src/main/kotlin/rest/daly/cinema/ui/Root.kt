@@ -66,6 +66,7 @@ import rest.daly.cinema.app.Route
 import rest.daly.cinema.core.Features
 import rest.daly.cinema.core.L
 import rest.daly.cinema.core.Scope
+import rest.daly.cinema.core.Steps
 import rest.daly.cinema.player.PlayerScreen
 
 enum class Tab(val word: String, val icon: Int, val iconOn: Int) {
@@ -130,6 +131,7 @@ private fun Tabs(first: Tab?, start: Route?) {
     val rail = !space.compact || Metrics.tv
     val stacks = remember { Tab.entries.associateWith { Stack() } }
     var now by remember { mutableStateOf(first ?: Tab.Home) }
+    LaunchedEffect(now) { Steps.screen(Steps.word(now.name)) }
     val states = rememberSaveableStateHolder()
     val me = app.me ?: return
     val all = buildList {

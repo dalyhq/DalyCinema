@@ -21,6 +21,8 @@ droid() {
   JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 21)}" ./gradlew -q :core:test ":app:assemble${task}Release" -Pdc.build="$build" -Pdc.demo="${DEMO:-https://demo-cinema.daly.rest}" 2>&1 | { grep -v '^w:' || true; }
   local file="$out/$prefix-$version-$build.apk"
   cp "app/build/outputs/apk/$flavor/release/app-$flavor-release.apk" "$file"
+  # По таблице имён Sentry читает сбои этой сборки
+  mkdir -p "$out/symbols/$version"; cp "app/build/outputs/mapping/${flavor}Release/mapping.txt" "$out/symbols/$version/$flavor.txt"
   # Обновление поверх прежнего ставится, только если ключ тот же
   JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 21)}" "$(ls -d "$HOME"/Library/Android/sdk/build-tools/* | tail -1)/apksigner" verify --print-certs "$file" | sed -n 's/.*certificate SHA-256 digest: /ключ /p'
   echo "готово: $file"
@@ -47,6 +49,7 @@ mac() {
   [ -d "$app/Contents/XPCServices/DalyCinemaUpdater.xpc" ] || { echo "приложение собралось без службы обновления"; exit 1; }
   for arch in $(lipo -archs "$app/Contents/MacOS/DalyCinema"); do lipo "$helper" -verify_arch "$arch" || { echo "агент собран без $arch"; exit 1; }; done
   codesign --verify --strict --deep "$app"
+  mkdir -p "$out/symbols/$version"; rm -rf "$out/symbols/$version/mac.dSYM"; ditto "$app.dSYM" "$out/symbols/$version/mac.dSYM"
   mkdir "$work/dmg"; ditto "$app" "$work/dmg/DalyCinema.app"; ln -s /Applications "$work/dmg/Applications"
   file="DalyCinema-$version-$build.dmg"; dmg="$work/$file"
   hdiutil create -quiet -volname DalyCinema -srcfolder "$work/dmg" -fs APFS -format ULFO "$dmg"

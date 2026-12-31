@@ -9,7 +9,7 @@
    `build/release/1.3.0`. Нужны `~/.android/dalycinema-keystore.properties`, сертификат Developer ID и ключ App Store Connect.
 4. `ops/release.sh draft` — тег `v1.3.0` и черновик выпуска. По тегу запустится сборка образов.
 5. Дождитесь зелёных «Образов» в Actions и опубликуйте черновик. Серверы увидят версию в течение шести часов.
-6. `ops/release.sh sentry` — выпуск и карты кода сайта в Sentry: ошибки покажут строку исходника. Нужен вход `sentry auth login`.
+6. `ops/release.sh sentry` — выпуск, карты кода сайта и имена функций приложений в Sentry: ошибки и сбои покажут место в исходнике. Запускать на том же Mac, где собирали: таблицы Android и символы Mac лежат в `build/apps/symbols`, архивы App Store — в `apps/apple/build/appstore`. Нужен вход `sentry auth login`.
 
 В первый раз образ на GitHub закрытый: Packages → `dalycinema` → Package settings → Change visibility → Public. Иначе установщик его не
 скачает.

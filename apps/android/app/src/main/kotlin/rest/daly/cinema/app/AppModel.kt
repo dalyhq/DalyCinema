@@ -43,7 +43,7 @@ import rest.daly.cinema.ui.GlanceItem
 val LocalApp = staticCompositionLocalOf<AppModel> { error("нет AppModel") }
 
 /** Состояние приложения: сервер, вход, человек, что сейчас играет. Одно на процесс */
-class AppModel(val context: Application) {
+class AppModel(val context: Application, private val crashes: Crashes) {
     sealed interface Phase {
         data object Launching : Phase
         data class Server(val error: String?) : Phase
@@ -251,6 +251,7 @@ class AppModel(val context: Application) {
             phase = if (me.watches) Phase.Ready(fresh) else Phase.Waiting(fresh)
             downloads.connected(fresh)
             listen(front.on)
+            scope.launch { crashes.send(this@AppModel) }
         } catch (_: ApiError.Unauthorized) { forgetToken(); showLogin() } catch (e: ApiError) { phase = Phase.Offline(e.words) } finally { hurry.cancel() }
     }
 
@@ -472,6 +473,7 @@ class AppModel(val context: Application) {
         val old = player
         val p = PlayerModel(this, api, request)
         player = p
+        Steps.screen("player")
         playerVisible = true
         go { old?.close(); p.start(room, at) }
     }

@@ -12,6 +12,7 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okio.Path.Companion.toOkioPath
 import rest.daly.cinema.app.AppModel
+import rest.daly.cinema.app.Crashes
 import rest.daly.cinema.core.Api
 import rest.daly.cinema.ui.Metrics
 
@@ -20,8 +21,9 @@ class App : Application(), SingletonImageLoader.Factory {
         private set
     override fun onCreate() {
         super.onCreate()
+        val crashes = Crashes(this).also { it.watch() }
         Metrics.detect(this)
-        model = AppModel(this)
+        model = AppModel(this, crashes)
     }
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { Api.client })); add(if (Build.VERSION.SDK_INT >= 28) AnimatedImageDecoder.Factory() else GifDecoder.Factory()) }

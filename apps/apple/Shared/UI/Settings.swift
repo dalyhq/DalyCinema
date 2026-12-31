@@ -326,7 +326,7 @@ struct SettingsPartScreen: View {
                 Toggle(isOn: bind(me.settings.shareProblems ?? true) { ["shareProblems": .bool($0)] }) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L("Отправлять сообщения разработчикам"))
-                        Text(L("Выключите, и\u{00A0}сообщения о\u{00A0}проблемах увидит только администратор сервера.")).font(.onest(13, relativeTo: .footnote)).foregroundStyle(Color.text3)
+                        Text(me.errors == true ? L("Без имён, адресов и\u{00A0}названий. Сюда входят и\u{00A0}ошибки приложения. Выключите, и\u{00A0}разработчики ничего не\u{00A0}получат.") : L("Выключите, и\u{00A0}сообщения о\u{00A0}проблемах увидит только администратор сервера.")).font(.onest(13, relativeTo: .footnote)).foregroundStyle(Color.text3)
                     }
                 }
                 .tint(.amber)

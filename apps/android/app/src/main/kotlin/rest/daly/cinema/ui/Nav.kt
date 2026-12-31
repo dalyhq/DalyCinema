@@ -33,6 +33,7 @@ import kotlinx.coroutines.delay
 import rest.daly.cinema.app.Route
 import rest.daly.cinema.core.DiscoverItem
 import rest.daly.cinema.core.TitleCard
+import rest.daly.cinema.core.Steps
 
 /** Место в стеке экранов. То, что экран загрузил, живёт здесь: вернулись назад — всё на месте */
 class Place(val route: Route?) {
@@ -120,6 +121,7 @@ fun StackView(stack: Stack, root: @Composable () -> Unit) {
         predictivePopTransitionSpec = { fadeIn(tween(200)) togetherWith (slideOutHorizontally(tween(220)) { it / 6 } + fadeOut(tween(180))) },
     ) { place ->
         NavEntry(place, contentKey = place.id) {
+            LaunchedEffect(place) { place.route?.let { Steps.screen(it.kind) } }
             CompositionLocalProvider(LocalPlace provides place, LocalOpen provides open, LocalBack provides if (place.route == null) null else stack::back) {
                 Entrance(place, place === stack.places.last()) { if (place.route == null) root() else ScreenOf(place.route) }
             }

@@ -4,6 +4,8 @@ enum SettingsPart { Watching, Sound, Devices, Account }
 
 /// <summary>Маршрут внутри раздела: `Here&lt;Stack&gt;().Open(new Route.Title(id))`</summary>
 abstract record Route {
+    /// <summary>Вид экрана без номеров и названий: для сообщения о проблеме</summary>
+    public string Kind => this is Part p ? "settings-" + Steps.Word($"{p.Which}") : Steps.Word(GetType().Name);
     public sealed record Title(string Id, TitleCard? Card = null) : Route;
     /// <summary>Тайтл, которого на сервере нет; Releases — сразу открыть раздачи</summary>
     public sealed record Missing(DiscoverItem Item, bool Releases = false) : Route;

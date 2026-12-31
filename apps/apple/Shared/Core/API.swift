@@ -274,8 +274,13 @@ struct APIClient: Sendable {
             r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
             r.httpBody = file
         }
-        let (data, status) = try await transport.send(r)
+        let (data, status): (Data, Int)
+        do { (data, status) = try await transport.send(r) } catch let e as APIError {
+            await Trail.api(method, path, 0)
+            throw e
+        }
         guard !(200..<300).contains(status) else { return data }
+        await Trail.api(method, path, status)
         // Неверный пароль — не отозванный вход: сервер сам скажет, что не так
         if status == 401, !path.hasPrefix("/api/auth/") { throw APIError.unauthorized }
         struct Body: Decodable { struct E: Decodable { var code: String; var message: String }; var error: E }

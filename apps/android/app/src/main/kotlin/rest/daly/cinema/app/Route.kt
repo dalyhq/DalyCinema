@@ -3,12 +3,16 @@ package rest.daly.cinema.app
 import rest.daly.cinema.core.DiscoverItem
 import rest.daly.cinema.core.OwnShelf
 import rest.daly.cinema.core.Scope
+import rest.daly.cinema.core.Steps
 import rest.daly.cinema.core.TitleCard
 
 enum class SettingsPart(val key: String) { Watching("Просмотр"), Sound("Озвучка и субтитры"), /** Только в шлеме */ Hall("Кинозал"), Devices("Устройства"), Account("Аккаунт") }
 
 /** Маршрут внутри раздела */
 sealed interface Route {
+    /** Вид экрана без номеров и названий: для сообщения о проблеме. Имена классов в выпуске сжаты, а слова в toString — нет */
+    val kind: String get() = if (this is Part) "settings-" + Steps.word(part.name) else Steps.word(toString().substringBefore('('))
+
     data class Title(val id: String, val card: TitleCard? = null) : Route
     /** Тайтл, которого на сервере нет; releases — сразу открыть раздачи */
     data class Missing(val item: DiscoverItem, val releases: Boolean = false) : Route

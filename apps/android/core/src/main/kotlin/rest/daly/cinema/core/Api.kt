@@ -156,9 +156,11 @@ class Api(val base: HttpUrl, val token: String? = null, val features: Features? 
         val r = request(method, path, query, body?.toString()?.toRequestBody(JSON) ?: file?.toRequestBody(BYTES))
         val c = if (timeout == null) http else http.newBuilder().readTimeout(timeout, TimeUnit.MILLISECONDS).callTimeout(timeout, TimeUnit.MILLISECONDS).build()
         return withContext(Dispatchers.IO) {
-            c.newCall(r).await().use { a ->
+            val answer = try { c.newCall(r).await() } catch (e: ApiError) { Steps.api(method, path, 0); throw e }
+            answer.use { a ->
                 val data = try { a.body.bytes() } catch (e: IOException) { throw offline(e) }
                 if (a.isSuccessful) return@use data
+                Steps.api(method, path, a.code)
                 throw refusal(a.code, path, data)
             }
         }

@@ -802,7 +802,7 @@ export interface TitleFriend { id: string, name: string, avatarUrl?: string | nu
 export interface Settings { friendsSee?: boolean }
 /** «Сообщить о проблеме» уходит и разработчикам, а не только администратору. Старый сервер этого не отдаёт */
 export interface Settings { shareProblems?: boolean }
-export interface ServerSettings { /** То же для всех на сервере */ problemsToDevelopers?: boolean, /** Ошибки программы уходят разработчикам сами */ errorsToDevelopers?: boolean }
+export interface ServerSettings { /** То же для всех на сервере */ problemsToDevelopers?: boolean, /** Ошибки программы уходят разработчикам сами */ errorsToDevelopers?: boolean, /** Вместе с адресом сервера */ addressToDevelopers?: boolean }
 
 // ─── Уведомления ───
 
@@ -1912,9 +1912,9 @@ export interface ProblemPlace { screen?: string, app?: string, system?: string, 
 /** POST /api/problems → 204. shot — снимок экрана в base64, если человек его приложил */
 export interface ProblemBody extends ProblemPlace { text: string, shot?: string }
 /** Строка стека: первой — где упало. file — `_nuxt/x.js` или `Player.kt`, module — класс */
-export interface FailureFrame { file?: string, module?: string, function?: string, line?: number, column?: number }
+export interface FailureFrame { /** Apple: адрес и чей это код — имена Sentry найдёт по dSYM */ address?: number, image?: { name: string, uuid: string, base: number }, file?: string, module?: string, function?: string, line?: number, column?: number }
 /** POST /api/errors → 204: ошибка приложения. Выключено — сервер её забудет */
-export interface FailureBody extends ProblemPlace { kind: string, message?: string, frames?: FailureFrame[] }
+export interface FailureBody extends ProblemPlace { kind: string, message?: string, frames?: FailureFrame[], /** Приложение закрылось само */ crash?: boolean }
 /** outgoing — текст без людей, адресов и названий: только он покидает сервер */
 export interface Problem {
   id: string
