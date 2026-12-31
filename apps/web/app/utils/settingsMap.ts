@@ -15,7 +15,7 @@ export const SETTINGS_ROWS: SettingRow[] = [
   row('look', 'lang', 'settings.lang'), row('look', 'view', 'settings.view'), row('look', 'size', 'settings.posterSize'), row('look', 'dates', 'settings.dates'), row('look', 'calm', 'settings.calm'),
   row('devices', 'devices', 'settings.devicesIn'), row('devices', 'remote', 'remote.devices'), row('devices', 'apps', 'apps.title'), row('devices', 'computers', 'ownAgent.mine'),
   row('notices', 'here', 'push.here'), row('notices', 'about', 'push.about'), row('notices', 'quiet', 'push.quiet'),
-  row('me', 'account', 'settings.account'), row('me', 'password', 'entry.password'), row('me', 'lists', 'lists.title'), row('me', 'privacy', 'settings.privacy'), row('me', 'delete', 'acct.remove'),
+  row('me', 'account', 'settings.account'), row('me', 'password', 'entry.password'), row('me', 'lists', 'lists.title'), row('me', 'privacy', 'settings.privacy'), row('me', 'problem', 'problem.act'), row('me', 'delete', 'acct.remove'),
 ]
 /** Все слова запроса есть в названии; не нашлось — ищем ещё и по разделу */
 export function findSettings<T extends { label: string, where: string }>(rows: T[], q: string): T[] {

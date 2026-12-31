@@ -13,6 +13,7 @@ abstract record Route {
     public sealed record Settings : Route;
     public sealed record Part(SettingsPart Which) : Route;
     public sealed record Blocked : Route;
+    public sealed record Problem : Route;
     public sealed record Studios : Route;
     /// <summary>Своя полка целиком и все свои полки</summary>
     public sealed record Own(OwnShelf Shelf) : Route;

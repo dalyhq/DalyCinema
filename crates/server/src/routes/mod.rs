@@ -36,6 +36,7 @@ pub mod playback;
 mod playlists;
 mod plugin_accounts;
 mod plugins;
+mod problems;
 mod push;
 mod recall;
 mod recap;
@@ -128,6 +129,7 @@ pub fn app(st: AppState) -> Router {
         .merge(friends::routes())
         .merge(account::routes())
         .merge(safety::routes())
+        .merge(problems::routes())
         .merge(crate::guests::routes())
         .merge(crate::accounts::routes())
         .merge(rooms::routes())

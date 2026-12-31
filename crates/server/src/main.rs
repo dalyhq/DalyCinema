@@ -2,8 +2,8 @@ use std::{net::SocketAddr, time::Duration};
 
 use anyhow::Context;
 use dalycinema_server::{
-    AppState, Config, MIGRATOR, backup, boot, flow, guests, jobs, library, logs, plugins, push, releases, routes, schedule, secrets, tell,
-    upscale,
+    AppState, Config, MIGRATOR, backup, boot, flow, guests, jobs, library, logs, plugins, problems, push, releases, routes, schedule,
+    secrets, tell, upscale,
 };
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
@@ -49,6 +49,7 @@ async fn serve(args: Vec<String>) -> anyhow::Result<()> {
         flow::spawn(state.clone()),
         push::spawn(state.clone()),
         releases::spawn(state.clone()),
+        problems::spawn(state.clone()),
     ]);
     if state.config.downloads {
         state.downloads.start(state.clone());

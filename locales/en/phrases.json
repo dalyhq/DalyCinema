@@ -888,5 +888,8 @@
   "звуков уже 60: уберите лишние": "you already have 60 sounds: remove some",
   "такого значка нет": "there is no such icon",
   "Звук": "Sound",
-  "без звука здесь ничего не останется: удалите его целиком": "nothing would be left without the sound: delete it instead"
+  "без звука здесь ничего не останется: удалите его целиком": "nothing would be left without the sound: delete it instead",
+  "гостю это недоступно": "guests cannot do this",
+  "напишите, что случилось": "describe what happened",
+  "слишком длинно": "the text is too long"
 }

@@ -11,7 +11,7 @@ const o = computed(() => board.overview)
 /** Сервер старше сайта: обзора у него ещё нет, остальное управление работает */
 const old = computed(() => board.error instanceof ApiFailure && board.error.status === 404)
 
-const ICONS = { people: 'ph:user-plus', requests: 'ph:hand-waving', jobs: 'ph:warning-circle', sources: 'ph:plugs-connected', changed: 'ph:warning-circle', plugins: 'ph:puzzle-piece', agent: 'ph:house-line', files: 'ph:file-magnifying-glass', space: 'ph:hard-drives', follow: 'ph:binoculars', backup: 'ph:floppy-disk', tmdb: 'ph:key', model: 'ph:thumbs-up', reports: 'ph:flag' }
+const ICONS = { people: 'ph:user-plus', requests: 'ph:hand-waving', jobs: 'ph:warning-circle', sources: 'ph:plugs-connected', changed: 'ph:warning-circle', plugins: 'ph:puzzle-piece', agent: 'ph:house-line', files: 'ph:file-magnifying-glass', space: 'ph:hard-drives', follow: 'ph:binoculars', backup: 'ph:floppy-disk', tmdb: 'ph:key', model: 'ph:thumbs-up', reports: 'ph:flag', problems: 'ph:bug' }
 const days = computed(() => (o.value?.activity ?? []).map((d, i, all) => ({
   key: d.date, value: d.ms, name: fmt.date(d.date, { weekday: 'short', day: 'numeric', month: 'long' }),
   tick: i % 3 === (all.length - 1) % 3 ? fmt.date(d.date, { day: 'numeric', month: 'short' }) : '',

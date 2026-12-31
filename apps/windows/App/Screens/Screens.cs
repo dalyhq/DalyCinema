@@ -12,6 +12,7 @@ static class Screens {
         Route.Settings => SettingsScreen.Make(),
         Route.Part p => SettingsScreen.Part(p.Which),
         Route.Blocked => BlockedScreen.Make(),
+        Route.Problem => ProblemScreen.Make(),
         Route.Studios => StudiosScreen.Make(),
         Route.Own o => OwnShelfScreen.Make(o.Shelf),
         Route.Shelves => OwnShelfScreen.All(),

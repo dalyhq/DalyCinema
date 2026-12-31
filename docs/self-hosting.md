@@ -293,6 +293,12 @@ The site will offer the app for iPhone, iPad, Apple TV and Vision Pro itself onc
 If you don't want the server to contact GitHub, set `DALYCINEMA_RELEASES=off`. If you keep a fork with its own releases, put
 `owner/repository` there.
 
+### Problem reports
+
+People can use “Report a problem” in the settings and in the player. You see the messages in Manage → Server → Problems and can open a GitHub
+issue from there. If the server has a Sentry project address (`DALYCINEMA_PROBLEMS_DSN`), messages also go there straight from your
+server, with names, addresses and titles from your library removed. Put your own project there, or `off` to keep everything on the server.
+
 ### Your own builds
 
 If you built an app yourself, put it in the `apps` folder inside `DALYCINEMA_DATA_DIR` (for another folder, set `DALYCINEMA_APPS_DIR`). Out of this folder and

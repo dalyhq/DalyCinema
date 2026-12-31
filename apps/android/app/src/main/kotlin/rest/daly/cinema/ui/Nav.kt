@@ -137,6 +137,7 @@ private fun ScreenOf(r: Route) = when (r) {
     Route.Settings -> SettingsScreen()
     is Route.Part -> SettingsPartScreen(r.part)
     Route.Blocked -> BlockedScreen()
+    Route.Problem -> ProblemScreen()
     Route.Studios -> StudiosScreen()
     is Route.Own -> OwnShelfScreen(r.shelf)
     Route.Shelves -> ShelvesScreen()

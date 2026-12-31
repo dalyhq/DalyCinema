@@ -27,6 +27,7 @@ pub mod offline;
 pub mod oidc;
 pub mod playing;
 pub mod plugins;
+pub mod problems;
 pub mod push;
 pub mod releases;
 pub mod rooms;

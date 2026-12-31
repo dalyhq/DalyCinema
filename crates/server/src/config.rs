@@ -104,6 +104,8 @@ pub struct Config {
     pub own_store: Option<String>,
     /// Откуда брать новые версии: «владелец/репозиторий» на GitHub. `None` — ниоткуда
     pub releases: Option<String>,
+    /// Sentry для сообщений о проблемах. Нет — их видит только администратор
+    pub problems: Option<crate::problems::Dsn>,
     /// Папка с готовой моделью смысла. Нет — сервер скачает её сам, когда попросит администратор
     pub models_dir: Option<PathBuf>,
     pub hosts: Hosts,
@@ -179,6 +181,16 @@ fn app_store(v: String) -> anyhow::Result<String> {
         .ok()
         .filter(|u| u.origin().ascii_serialization() == "https://apps.apple.com" && u.username().is_empty() && u.path() != "/");
     Ok(u.context("DALYCINEMA_APP_STORE_URL must look like https://apps.apple.com/app/id0000000000")?.into())
+}
+
+/// Проект Sentry для «Сообщить о проблеме». Пусто — проекта ещё нет, сообщения остаются администратору
+const PROBLEMS_DSN: &str = "";
+
+fn problems(v: Option<String>) -> anyhow::Result<Option<crate::problems::Dsn>> {
+    match v.as_deref().unwrap_or(PROBLEMS_DSN) {
+        "" | "off" => Ok(None),
+        dsn => crate::problems::Dsn::parse(dsn).context("DALYCINEMA_PROBLEMS_DSN").map(Some),
+    }
 }
 
 /// `DALYCINEMA_RELEASES`: репозиторий форка или `off`.
@@ -264,6 +276,7 @@ impl Config {
             app_store: var("APP_STORE_URL").filter(|v| v != "off").map(app_store).transpose()?,
             own_store: var("APP_STORE_URL").is_none().then(|| APP_STORE.into()),
             releases: releases(var("RELEASES"))?,
+            problems: problems(var("PROBLEMS_DSN"))?,
             data_dir,
             media_roots: list(&var("MEDIA_ROOTS").unwrap_or_else(|| "/media".into())).into_iter().map(PathBuf::from).collect(),
             oidc,

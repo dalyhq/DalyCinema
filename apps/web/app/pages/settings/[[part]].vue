@@ -12,7 +12,7 @@ const q = ref('')
 const auth = useAuth()
 const apps = useApps()
 /** Чего на этом сервере нет, то и не ищется */
-const here = (r: SettingRow) => (r.id === 'apps' ? apps.any : r.id === 'password' ? !!auth.me?.login : r.id === 'computers' ? auth.downloadsOn : r.id === 'delete' ? auth.me?.canDelete !== undefined : true)
+const here = (r: SettingRow) => (r.id === 'apps' ? apps.any : r.id === 'password' ? !!auth.me?.login : r.id === 'computers' ? auth.downloadsOn : r.id === 'problem' ? !!auth.me?.problems : r.id === 'delete' ? auth.me?.canDelete !== undefined : true)
 const rows = computed(() => SETTINGS_ROWS.filter(here).map(r => ({ ...r, label: t(r.name), where: t(`settings.part.${r.part}`) })))
 const found = computed(() => findSettings(rows.value, q.value))
 async function open(r: SettingRow) {
