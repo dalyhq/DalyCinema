@@ -2,6 +2,10 @@
 
 English · [Русский](CHANGELOG.ru.md) · [Українська](CHANGELOG.uk.md)
 
+## 1.3.1
+
+- **Windows:** in the tray the app takes about 15 MB of memory instead of 200.
+
 ## 1.3.0
 
 - **Report a problem** from the site and every app, with a screenshot if you like. The administrator sees the message under

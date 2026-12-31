@@ -54,7 +54,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = buildMinutes
-        versionName = "1.3.0"
+        versionName = "1.3.1"
         buildConfigField("long", "BUILD", "${build}L")
         // Демо-сервер для экрана подключения; пустой — кнопки «Попробовать демо» нет: ./gradlew … -Pdc.demo=https://…
         buildConfigField("String", "DEMO_SERVER", "\"${findProperty("dc.demo") ?: ""}\"")

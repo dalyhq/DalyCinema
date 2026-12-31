@@ -1087,7 +1087,7 @@ dependencies = [
 
 [[package]]
 name = "dalycinema-agent"
-version = "1.3.0"
+version = "1.3.1"
 dependencies = [
  "anyhow",
  "bytes",
@@ -1107,7 +1107,7 @@ dependencies = [
 
 [[package]]
 name = "dalycinema-indexers"
-version = "1.3.0"
+version = "1.3.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -1153,7 +1153,7 @@ dependencies = [
 
 [[package]]
 name = "dalycinema-plugin"
-version = "1.3.0"
+version = "1.3.1"
 dependencies = [
  "roxmltree",
  "scraper",
@@ -1165,7 +1165,7 @@ dependencies = [
 
 [[package]]
 name = "dalycinema-server"
-version = "1.3.0"
+version = "1.3.1"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -1232,7 +1232,7 @@ dependencies = [
 
 [[package]]
 name = "dalycinema-torrents"
-version = "1.3.0"
+version = "1.3.1"
 dependencies = [
  "anyhow",
  "axum",

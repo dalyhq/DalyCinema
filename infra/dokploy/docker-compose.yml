@@ -5,7 +5,7 @@
 # and put the folder's owner in user (id -u and id -g).
 services:
   dalycinema:
-    image: ghcr.io/dalyhq/dalycinema:1.3.0
+    image: ghcr.io/dalyhq/dalycinema:1.3.1
     restart: unless-stopped
     user: "1000:1000"
     env_file:
