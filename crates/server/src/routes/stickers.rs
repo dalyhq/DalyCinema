@@ -97,7 +97,7 @@ impl Row {
 async fn rows(st: &AppState, u: Uuid, only: Option<Uuid>) -> sqlx::Result<Vec<Sticker>> {
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT s.id, s.name, s.width, s.height, s.sound_id, s.sound_icon, s.sound_color, s.drawing, s.clip_id, s.user_id, o.name AS by FROM stickers s JOIN users o ON o.id = s.user_id
-         WHERE (s.user_id = $1 OR EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = $1 AND f.friend_id = s.user_id AND o.blocked_at IS NULL))
+         WHERE (s.user_id = $1 OR EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = $1 AND f.friend_id = s.user_id AND o.blocked_at IS NULL AND NOT o.hub_closed))
            AND ($2::uuid IS NULL OR s.id = $2)
          ORDER BY s.sound_id IS NULL AND s.clip_id IS NULL, s.user_id <> $1, s.added_at DESC LIMIT 600",
     )

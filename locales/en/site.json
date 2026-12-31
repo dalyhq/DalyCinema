@@ -122,6 +122,7 @@
   },
   "title": {
     "sections": "Page sections",
+    "score": "Soundtrack in DalyWave",
     "episodes": "Episodes",
     "season": "Season",
     "order": "Watch order",
@@ -1713,6 +1714,9 @@
     "removeText": "They will not be notified.",
     "visible": "Friends see what I watch",
     "visibleNote": "That I am online, what I am watching, what I have watched and liked.",
+    "private": "Private session",
+    "privateNote": "Friends won’t see what you’re watching now, and it won’t show up in the history they see.",
+    "privateOn": "Friends can’t see you while it’s on. Your own history and Continue Watching work as usual.",
     "nothing": "What your friend watches will appear here",
     "closed": "Viewing activity is hidden",
     "loved": "Liked",

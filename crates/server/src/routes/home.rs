@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{
-    catalog::{Card, cards, episodes_by_ids, target, visible},
+    catalog::{Card, Target, cards, episodes_by_ids, target, visible},
     filters,
 };
 use crate::{
@@ -85,27 +85,7 @@ async fn home(State(st): State<AppState>, Viewer(u): Viewer, Query(q): Query<Hom
     let mut shelves: Vec<Value> = Vec::new();
 
     // Продолжить
-    let recent: Vec<(Uuid, DateTime<Utc>)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT w.title_id, max(w.updated_at) FROM watch_state w JOIN titles t ON t.id = w.title_id LEFT JOIN user_titles x ON x.user_id = w.user_id AND x.title_id = w.title_id
-         WHERE w.user_id = $1 AND NOT coalesce(x.hidden, false) AND {cond} AND {any}
-            -- Отложенное возвращается, как только его снова включили
-            AND NOT coalesce(x.status IN ('completed', 'paused', 'dropped') AND w.updated_at <= x.status_at, false)
-         GROUP BY w.title_id, t.id
-         -- Досмотренное отсеиваем до предела: иначе сорок отметок подряд опустошили бы полку
-         HAVING bool_or(w.position_ms > 0) OR (t.kind = 'series' AND EXISTS (
-            SELECT 1 FROM episodes e WHERE e.title_id = t.id AND NOT EXISTS (SELECT 1 FROM watch_state s WHERE s.user_id = $1 AND s.title_id = t.id AND s.episode_id = e.id AND s.watched)
-              AND EXISTS (SELECT 1 FROM file_episodes fe JOIN files f ON f.id = fe.file_id AND f.kind = 'video' AND NOT f.missing WHERE fe.episode_id = e.id)))
-         ORDER BY 2 DESC LIMIT 40"
-    ))).bind(u.id).fetch_all(&st.db).await?;
-    let mut going = Vec::new();
-    for (id, at) in &recent {
-        if going.len() == ON_SHELF {
-            break;
-        }
-        if let Some(t) = target(&st.db, u.id, *id).await?.filter(|t| matches!(t.state, "resume" | "next")) {
-            going.push((*id, *at, t));
-        }
-    }
+    let (recent, going) = going(&st, &u, cond, ON_SHELF).await?;
     let mut by_id: std::collections::HashMap<Uuid, Card> =
         cards(&st.db, &u, &going.iter().map(|g| g.0).collect::<Vec<_>>()).await?.into_iter().map(|c| (c.id, c)).collect();
     let stills = episodes_by_ids(&st.db, u.id, going.iter().filter_map(|g| g.2.episode_id).collect()).await?;
@@ -259,6 +239,39 @@ async fn home(State(st): State<AppState>, Viewer(u): Viewer, Query(q): Query<Hom
         json!({"spotlight": spotlight, "shelves": arranged(shelves, &own.sections, q.all), "recap": super::recap::invite(&st, &u, lang).await?}),
     ))
 }
+
+/// Начатое и отложенное этим человеком: всё недавнее и то из него, что есть чем продолжить. `cond` — условие на `t`.
+pub(super) async fn going(st: &AppState, u: &User, cond: &str, most: usize) -> AppResult<(Vec<Recent>, Vec<Going>)> {
+    let any = visible(u);
+    let recent: Vec<Recent> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT w.title_id, max(w.updated_at) FROM watch_state w JOIN titles t ON t.id = w.title_id LEFT JOIN user_titles x ON x.user_id = w.user_id AND x.title_id = w.title_id
+         WHERE w.user_id = $1 AND NOT coalesce(x.hidden, false) AND {cond} AND {any}
+            -- Отложенное возвращается, как только его снова включили
+            AND NOT coalesce(x.status IN ('completed', 'paused', 'dropped') AND w.updated_at <= x.status_at, false)
+         GROUP BY w.title_id, t.id
+         -- Досмотренное отсеиваем до предела: иначе сорок отметок подряд опустошили бы полку
+         HAVING bool_or(w.position_ms > 0) OR (t.kind = 'series' AND EXISTS (
+            SELECT 1 FROM episodes e WHERE e.title_id = t.id AND NOT EXISTS (SELECT 1 FROM watch_state s WHERE s.user_id = $1 AND s.title_id = t.id AND s.episode_id = e.id AND s.watched)
+              AND EXISTS (SELECT 1 FROM file_episodes fe JOIN files f ON f.id = fe.file_id AND f.kind = 'video' AND NOT f.missing WHERE fe.episode_id = e.id)))
+         ORDER BY 2 DESC LIMIT 40"
+    )))
+    .bind(u.id)
+    .fetch_all(&st.db)
+    .await?;
+    let mut going = Vec::new();
+    for (id, at) in &recent {
+        if going.len() == most {
+            break;
+        }
+        if let Some(t) = target(&st.db, u.id, *id).await?.filter(|t| matches!(t.state, "resume" | "next")) {
+            going.push((*id, *at, t));
+        }
+    }
+    Ok((recent, going))
+}
+/// Тайтл и когда его смотрели в последний раз.
+pub(super) type Recent = (Uuid, DateTime<Utc>);
+pub(super) type Going = (Uuid, DateTime<Utc>, Target);
 
 /// Полки в порядке человека; каких в его списке нет — в конце, как были. Спрятанные отдаются, только если просят все.
 fn arranged(mut shelves: Vec<Value>, order: &[Section], all: bool) -> Vec<Value> {

@@ -206,6 +206,16 @@ private let saito = [marker(.recap, 0, 52), marker(.opening, 58, 148), marker(.e
         let s = try decode(AnimeSchedule.self, #"{"ready":true,"items":[{"airsAt":"2026-12-24T14:30:00Z","episode":3,"format":"TV","mine":true,"here":false,"item":{"provider":"anilist","id":1,"kind":"series","anime":true,"title":"Т"}}]}"#)
         #expect(s.items.first?.mine == true && s.items.first?.here == false)
     }
+    @Test func soundtrack() throws {
+        let read = { (s: String) in try APIClient.decoder.decode(Soundtrack.Answer.self, from: Data(s.utf8)).soundtrack }
+        #expect(try read(#"{"soundtrack":null}"#) == nil && read("{}") == nil)
+        let s = try #require(try read(#"{"soundtrack":{"id":"a1","playlist":false,"title":"Станция Сайто","artist":"Рэн Акияма","year":2023,"trackCount":24,"appUrl":"dalywave://play?type=album&id=a1&server=https%3A%2F%2Fwave.example","webUrl":"https://wave.example/album/a1","новое":1}}"#))
+        #expect(s.app?.absoluteString == "dalywave://play?type=album&id=a1&server=https%3A%2F%2Fwave.example" && s.web?.absoluteString == "https://wave.example/album/a1")
+        #expect(s.name == "Станция Сайто — Рэн Акияма")
+        // Чужая схема и обрывок адреса — не ссылка
+        let odd = try #require(try read(#"{"soundtrack":{"id":"p1","title":"Плейлист","artist":null,"appUrl":"tel://112","webUrl":"/album/1"}}"#))
+        #expect(odd.app == nil && odd.web == nil && odd.name == "Плейлист")
+    }
     @Test func discoverAndReleases() throws {
         let d = try decode(DiscoverResult.self, #"{"items":[{"provider":"p","id":7,"kind":"movie","anime":false,"title":"Тихий маяк","originalTitle":null,"year":2021,"overview":null,"posterUrl":null,"titleId":null},{"provider":"p","id":7,"kind":"series","anime":true,"title":"Маяк","titleId":"t"}]}"#).items
         #expect(d.count == 2 && d[0].key != d[1].key && d[1].titleId == "t")

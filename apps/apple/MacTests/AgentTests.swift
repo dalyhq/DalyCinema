@@ -262,11 +262,11 @@ struct AgentModelTests {
         await app.agent.turnOff()
         #expect(own.running && !shared.running && app.ownAgent.enabled)
         app.ownAgent.pause(true)
-        #expect(AgentMenu.overall(app.agents) == .paused)
+        #expect(AgentMenu.overall(app.agents, app.homeAgent) == .paused)
         app.ownAgent.pause(false)
         // Доступ забрали и вернули: тот же компьютер, а не ещё один
         own.onEvent?(.state(.refused, .badToken))
-        #expect(!own.running && AgentMenu.overall(app.agents).isTrouble)
+        #expect(!own.running && AgentMenu.overall(app.agents, app.homeAgent).isTrouble)
         await app.ownAgent.turnOn()
         #expect(own.running && own.configs.last?.token == "dca_own2")
         await app.ownAgent.turnOff()
@@ -346,5 +346,122 @@ struct AgentModelTests {
         let (second, idle) = try await setup(old)
         await second.agent.turnOn()
         #expect(second.toast?.text == AgentText.oldServer && idle.configs.isEmpty)
+    }
+}
+
+/// Агент DalyHub: помощник подменён, сервер поддельный.
+@MainActor
+@Suite(.serialized)
+struct HomeAgentTests {
+    private nonisolated static let mira = "00000000-0000-0000-0000-000000000001", other = "00000000-0000-0000-0000-000000000002"
+    /// Ведёт себя как `daly_agent::stdio`: общая привязка, список вошедших приложений.
+    private final class Helper: HomeRunning {
+        var onLine: ((String) -> Void)?
+        var orders: [[String: Any]] = []
+        var running = false
+        var sub: String?, on = false, home = false, host = "DalyCinema"
+        func start(_ arguments: [String], _ line: Data) {
+            #expect(arguments == ["hub", "--stdio"] && line.last == 0x0A)
+            running = true
+            say()
+        }
+        func stop() { running = false }
+        func left() async {}
+        func send(_ line: Data) {
+            guard let j = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
+            orders.append(j)
+            switch j["type"] as? String {
+            case "register": let l = onLine; Task { l?(#"{"type":"register","fingerprint":"f1","name":"Mac","os":"macOS","sub":null}"#) }
+            case "link": (sub, on) = (j["sub"] as? String, true); say()
+            case "set": on = j["enabled"] as? Bool ?? on; home = j["homeNetwork"] as? Bool ?? home; say()
+            case "leave": (sub, on, home) = (nil, false, false)
+            default: break
+            }
+        }
+        func say() {
+            let state = sub == nil ? "unlinked" : on ? "active" : "off"
+            let l = onLine, line = #"{"type":"status","state":"\#(state)","reason":null,"here":\#(host == "DalyCinema"),"hostApp":"\#(host)","others":[],"primary":null,"name":"Mac","hubUrl":null,"sub":\#(sub.map { "\"\($0)\"" } ?? "null"),"enabled":\#(on),"homeNetwork":\#(home),"thisComputer":false}"#
+            Task { l?(line) }
+        }
+        var types: [String] { orders.compactMap { $0["type"] as? String } }
+    }
+    private actor Server: Transport {
+        var hub = true
+        func unpair() { hub = false }
+        nonisolated func socket(_ r: URLRequest) -> any Socket { fatalError() }
+        func send(_ r: URLRequest) async throws -> (Data, Int) {
+            func ok(_ s: String) -> (Data, Int) { (Data(s.utf8), 200) }
+            switch (r.httpMethod ?? "GET", r.url!.path()) {
+            case ("GET", "/api/me"):
+                return ok(#"{"id":"u","name":"Мира","email":"mira@example.com","roles":["viewer"],"ownAgent":true,"settings":{"audioLangs":["ru"],"audioStudios":[],"subtitleLang":"ru","subtitleMode":"forced","skip":{"recap":"ask","opening":"ask","ending":"ask","credits":"ask"},"autoplayNext":true,"quality":"original"}}"#)
+            case ("GET", "/api/me/hub"): return hub ? ok(#"{"connected":true,"account":true,"name":"Дом","url":"https://hub.example","sub":"\#(HomeAgentTests.mira)","agent":null}"#) : (Data(), 404)
+            case ("POST", "/api/me/hub/computer"): return (Data(#"{"machineId":"m1","token":"dham_x","hubUrl":"https://hub.example","tunnelUrl":"wss://hub.example/t","sub":"\#(HomeAgentTests.mira)"}"#.utf8), 201)
+            default: return (Data(), 404)
+            }
+        }
+    }
+    private final class OldRunner: AgentRunning {
+        var onEvent: ((AgentEvent) -> Void)?
+        var running = false
+        func start(_ c: AgentConfig) { running = true }
+        func stop() { running = false }
+    }
+    private func make(_ h: Helper, old: OldRunner = OldRunner(), token: AgentToken? = nil, server: Server = Server()) async throws -> AppModel {
+        let d = UserDefaults(suiteName: "home-agent-tests")!
+        d.removePersistentDomain(forName: "home-agent-tests")
+        let app = AppModel(agent: AgentModel(runner: OldRunner(), vault: .memory(), defaults: d), ownAgent: AgentModel(.own, runner: old, vault: .memory(token), defaults: d),
+                           homeAgent: HomeAgent(runner: h, folder: URL(filePath: "/tmp/daly"), defaults: d))
+        await app.launch(with: APIClient(base: URL(string: "https://cinema.example")!, token: "t", transport: server))
+        try await wait("Хаб") { app.homeAgent.rules || app.homeAgent.hub == nil }
+        return app
+    }
+
+    @Test func oneSwitchTiesTheComputer() async throws {
+        let h = Helper(), app = try await make(h), a = app.homeAgent
+        try await wait("помощник") { a.seen != nil }
+        #expect(a.status == .off && !a.holds)
+        await a.turnOn()
+        #expect(a.status == .online && a.holds && h.orders.contains { $0["token"] as? String == "dham_x" })
+        a.allow(homeNetwork: true)
+        try await wait("разрешение") { a.homeNetwork }
+        a.pause(true)
+        try await wait("пауза") { a.status == .paused }
+        a.pause(false)
+        try await wait("снова") { a.status == .online }
+        // Вернуть выключенное — без сервера
+        a.turnOff()
+        try await wait("выключен") { a.status == .off }
+        let asked = h.types.filter { $0 == "register" }.count
+        await a.turnOn()
+        try await wait("включён") { a.status == .online }
+        #expect(h.types.filter { $0 == "register" }.count == asked)
+        a.forget()
+        #expect(h.types.last == "leave" && !h.running && a.hub == nil)
+    }
+    /// Включили в DalyWave: здесь это видно, но окно можно закрыть — агент там.
+    @Test func seesTheNeighbour() async throws {
+        let h = Helper()
+        (h.sub, h.on, h.host) = (Self.mira, true, "DalyWave")
+        let a = try await make(h).homeAgent
+        try await wait("сосед") { a.status == .online }
+        #expect(!a.holds && a.seen?.hostApp == "DalyWave")
+        try await wait("вход") { h.types.contains("join") }
+        h.sub = Self.other
+        h.say()
+        try await wait("чужой") { a.foreign }
+        #expect(a.status == .off && !a.homeNetwork)
+    }
+    /// Прежний агент был включён: этот Mac переходит к Хабу сам, второго не остаётся.
+    @Test func replacesTheOldOne() async throws {
+        let h = Helper(), old = OldRunner(), app = try await make(h, old: old, token: AgentToken(id: "o1", token: "dca_1"))
+        try await wait("переезд") { app.homeAgent.status == .online && !app.ownAgent.enabled }
+        #expect(!old.running)
+    }
+    @Test func withoutAHubNothingChanges() async throws {
+        let server = Server()
+        await server.unpair()
+        let h = Helper(), old = OldRunner(), app = try await make(h, old: old, token: AgentToken(id: "o1", token: "dca_1"), server: server)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!app.homeAgent.rules && !h.running && app.ownAgent.enabled && old.running)
     }
 }

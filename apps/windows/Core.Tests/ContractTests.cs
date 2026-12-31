@@ -33,6 +33,16 @@ public class ContractTests {
         Assert.Equal(["titleId", "quality", "caps", "subtitleTrackId"], track.Select(p => p.Key));
         Assert.True((string?)track["quality"] == "720" && !track["caps"]!.AsObject().ContainsKey("maxHeight") && (bool)track["caps"]!["hdr"]!);
     }
+    [Fact] public void Soundtracks() {
+        static Soundtrack? Of(string json) => Read<Soundtrack.Answer>(json).Soundtrack;
+        Assert.Null(Of("""{"soundtrack":null}""")); Assert.Null(Of("{}"));
+        var s = Of("""{"soundtrack":{"id":"a1","playlist":false,"title":"Станция Сайто","artist":"Рэн Акияма","year":2023,"trackCount":24,"appUrl":"dalywave://play?type=album&id=a1&server=https%3A%2F%2Fwave.example","webUrl":"https://wave.example/album/a1","новое":1}}""")!;
+        Assert.Equal("dalywave://play?type=album&id=a1&server=https%3A%2F%2Fwave.example", s.App?.OriginalString);
+        Assert.Equal("https://wave.example/album/a1", s.Web?.AbsoluteUri);
+        Assert.Equal("Станция Сайто — Рэн Акияма", s.Name);
+        // Чужая схема и обрывок адреса — не ссылка
+        Assert.True(Of("""{"soundtrack":{"id":"p1","title":"Плейлист","artist":null,"appUrl":"tel://112","webUrl":"/album/1"}}""") is { App: null, Web: null, Name: "Плейлист" });
+    }
     [Fact] public void TitleWithoutVideo() {
         var t = Read<TitleDetail>("""{"id":"1","kind":"series","title":"Тихий архипелаг","available":false,"target":null,"versions":[],"seasons":[{"id":"s","number":1,"episodeCount":8}]}""");
         Assert.True(t is { Available: false, Rest: { Target: null, Versions.Count: 0, Seasons.Count: 1 } });

@@ -151,6 +151,7 @@ async fn list(State(st): State<AppState>, AnyUser(u): AnyUser) -> AppResult<Json
         "computers": mine(&st, u.id).await?,
         "shared": shared.map(|seen| json!({"online": online, "lastSeenAt": if online { Some(Utc::now()) } else { seen }})),
         "programs": programs(&st).await,
+        "hub": crate::hub::computer(&st, Some(u.id)).await?,
     })))
 }
 

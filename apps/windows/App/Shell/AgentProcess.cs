@@ -15,8 +15,8 @@ sealed class AgentProcess : IAgentProcess {
     public Stream Output { get; }
     public Task Exited { get; }
 
-    public AgentProcess() {
-        var how = new ProcessStartInfo(exe, "run --stdio") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = AppContext.BaseDirectory };
+    public AgentProcess(string arguments = "run --stdio") {
+        var how = new ProcessStartInfo(exe, arguments) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = AppContext.BaseDirectory };
         // В среде бывают чужие ключи и прокси. Без SystemRoot в Windows нет ни сети, ни сертификатов
         how.Environment.Clear();
         foreach (var name in new[] { "SystemRoot", "windir", "SystemDrive" }) if (Environment.GetEnvironmentVariable(name) is { } v) how.Environment[name] = v;

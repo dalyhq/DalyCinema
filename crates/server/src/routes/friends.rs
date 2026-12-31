@@ -43,9 +43,10 @@ pub fn routes() -> Router<AppState> {
 }
 
 /// Кому открыт сервер.
-const ACTIVE: &str =
-    "u.blocked_at IS NULL AND (u.access_until IS NULL OR u.access_until > now()) AND (cardinality(u.roles) > 0 OR u.idp_admin)";
+const ACTIVE: &str = "u.blocked_at IS NULL AND NOT u.hub_closed AND (u.access_until IS NULL OR u.access_until > now()) AND (cardinality(u.roles) > 0 OR u.idp_admin)";
 const SEEN: &str = "coalesce((u.settings->>'friendsSee')::boolean, true)";
+/// Приватная сессия: что он делает сейчас, не видно никому.
+pub(super) const PRIVATE: &str = "coalesce((u.settings->>'privateSession')::boolean, false)";
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -57,6 +58,7 @@ struct Row {
     here: bool,
     /// Разрешил ли видеть, что делает
     open: bool,
+    private: bool,
     last_seen_at: Option<DateTime<Utc>>,
 }
 #[derive(Serialize)]
@@ -83,7 +85,7 @@ struct Friend {
 /// Друзья этого человека на сервере. `$1` — чьи, `$2` — только этот.
 async fn rows(st: &AppState, me: Uuid, only: Option<Uuid>) -> sqlx::Result<Vec<Row>> {
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT u.id, u.name, u.avatar_url, f.since, {ACTIVE} AS here, {SEEN} AS open, u.last_seen_at
+        "SELECT u.id, u.name, u.avatar_url, f.since, {ACTIVE} AS here, {SEEN} AS open, {PRIVATE} AS private, u.last_seen_at
          FROM friendships f JOIN users u ON u.id = f.friend_id WHERE f.user_id = $1 AND ($2::uuid IS NULL OR u.id = $2) ORDER BY lower(u.name), u.id"
     )))
     .bind(me)
@@ -93,7 +95,7 @@ async fn rows(st: &AppState, me: Uuid, only: Option<Uuid>) -> sqlx::Result<Vec<R
 }
 /// Добавляет то, что видно прямо сейчас. Чего человеку не открыть, того он не увидит и у друга.
 async fn alive(st: &AppState, u: &User, rows: Vec<Row>) -> AppResult<Vec<Friend>> {
-    let open: Vec<Uuid> = rows.iter().filter(|r| r.open && r.here).map(|r| r.id).collect();
+    let open: Vec<Uuid> = rows.iter().filter(|r| r.open && r.here && !r.private).map(|r| r.id).collect();
     // Кто смотрит вместе, виден по комнате: туда можно войти
     let mut now: HashMap<Uuid, (Uuid, Option<String>, Option<Uuid>)> = HashMap::new();
     for s in st.sessions.live().into_iter().filter(|s| open.contains(&s.user_id) && !s.extra) {
@@ -115,7 +117,7 @@ async fn alive(st: &AppState, u: &User, rows: Vec<Row>) -> AppResult<Vec<Friend>
             let watching = now
                 .remove(&r.id)
                 .and_then(|(title, episode, room_id)| Some(Watching { title: titles.get(&title)?.clone(), episode, room_id }));
-            let open = r.open && r.here;
+            let open = r.open && r.here && !r.private;
             Friend {
                 online: open && (watching.is_some() || st.live.here(r.id)),
                 last_seen_at: r.last_seen_at.filter(|_| open),
@@ -161,7 +163,7 @@ async fn list(State(st): State<AppState>, Viewer(u): Viewer) -> AppResult<Json<V
     let incoming = briefs(&st, u.id, "incoming", &ask("to_id", "from_id", "AND NOT r.declined")).await?;
     let outgoing = briefs(&st, u.id, "outgoing", &ask("from_id", "to_id", "")).await?;
     Ok(Json(json!({
-        "shared": shared, "provider": st.oidc.as_ref().map(|o| &o.config.title),
+        "shared": shared, "provider": st.oidc().map(|o| o.config.title.clone()),
         "link": if shared == Shared::On { friends::invite(&st, u.id).await? } else { None },
         "friends": friends, "away": away, "incoming": incoming, "outgoing": outgoing,
     })))
@@ -220,7 +222,7 @@ async fn one(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<Uuid>
         Ok(cards(&st.db, &u, &ids).await?)
     };
     // Открыл на минуту и передумал — не посмотрел
-    let recent = pick("SELECT title_id FROM watch_state WHERE user_id = $1 AND (watched OR position_ms > 120000) GROUP BY title_id ORDER BY max(updated_at) DESC LIMIT 24").await?;
+    let recent = pick("SELECT title_id FROM watch_state WHERE user_id = $1 AND (watched OR position_ms > 120000) AND NOT private GROUP BY title_id ORDER BY max(updated_at) DESC LIMIT 24").await?;
     let loved =
         pick("SELECT title_id FROM user_titles WHERE user_id = $1 AND thumb(liked, score) > 0 ORDER BY greatest(liked_at, score_at) DESC NULLS LAST LIMIT 24")
             .await?;
@@ -248,9 +250,9 @@ async fn of_title(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<
                 coalesce(x.in_list, false) AS in_list, thumb(coalesce(x.liked, 0::smallint), x.score) AS liked, x.score
          FROM friendships f JOIN users u ON u.id = f.friend_id LEFT JOIN user_titles x ON x.user_id = u.id AND x.title_id = $2
          CROSS JOIN LATERAL (SELECT count(*) > 0 AS started, bool_or(watched) FILTER (WHERE episode_id IS NULL) AS finished, max(updated_at) AS at
-            FROM watch_state WHERE user_id = u.id AND title_id = $2 AND (watched OR position_ms > 120000)) w
+            FROM watch_state WHERE user_id = u.id AND title_id = $2 AND (watched OR position_ms > 120000) AND NOT private) w
          LEFT JOIN LATERAL (SELECT e.season, e.number FROM watch_state s JOIN episodes e ON e.id = s.episode_id
-            WHERE s.user_id = u.id AND s.title_id = $2 AND (s.watched OR s.position_ms > 120000) ORDER BY e.season DESC, e.number DESC LIMIT 1) l ON true
+            WHERE s.user_id = u.id AND s.title_id = $2 AND (s.watched OR s.position_ms > 120000) AND NOT s.private ORDER BY e.season DESC, e.number DESC LIMIT 1) l ON true
          WHERE f.user_id = $1 AND {ACTIVE} AND {SEEN} AND (w.started OR x.in_list OR x.liked <> 0 OR x.score IS NOT NULL) ORDER BY w.at DESC NULLS LAST, u.id LIMIT 30"
     )))
     .bind(u.id)

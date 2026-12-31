@@ -96,6 +96,27 @@ Roles add up: `viewer` watches and asks for titles, `finder` picks releases and 
 keep a release on the server, `approver` decides on other people's requests, `admin` runs the server. The easiest way is to give them as a preset,
 “Friend”, “Helper”, “Viewer” or “Kids”, right in the invite: “Manage → People → Invite”.
 
+### DalyHub
+
+DalyHub is a home for several Daly apps: one sign-in, one friends list and one home computer for all of them. The server works the same without it.
+
+To connect it, get a code in DalyHub (“Manage → Services → Connect a service”) and enter it here: “Manage → Settings → DalyHub”. Or in the terminal:
+
+```sh
+docker compose exec app dalycinema pair https://hub.example.com PAIR-XXXX-XXXX
+```
+
+If DalyHub reaches this server at another address, for example by its container name, add `--internal-url http://app:8500`.
+
+- **Sign-in** then goes through DalyHub instead of your previous provider. Your own accounts and the emergency password keep working. Someone new who has been given
+  access in DalyHub becomes a viewer here right away; everything else is still up to you.
+- **People from the previous provider** move with one button on the same page, or with `--move-from <issuer>` in the command. Only those DalyHub already
+  knows are moved; first add them there with `dalyhub import-people`. History, lists and devices stay in place.
+- **The home computer** connected in DalyHub also works for this server. The [home agent](#home-agent) connected here earlier stays as a backup.
+- **To disconnect**, use the same page or `dalycinema unpair`. With `--move-back`, the people who were moved sign in the old way again.
+
+You can also set the connection in `.env`: `DALYCINEMA_HUB_URL` and `DALYCINEMA_HUB_TOKEN`, along with the usual `DALYCINEMA_OIDC_*` variables. It can't be changed on the website then.
+
 ## Reverse proxy
 
 The server speaks plain HTTP to the outside; encryption is the proxy's job. If you don't have one, add two lines to `.env`, `COMPOSE_PROFILES=https` and
@@ -172,6 +193,7 @@ to the server itself and opens the sites of only those sources and plugins where
 doesn't go through it. When the computer is off, only those sources stop answering.
 
 This agent is shared: it works for everyone who doesn't have their own. How people connect theirs is described [below](#a-computer-for-each-person).
+If the server is connected to [DalyHub](#dalyhub), choose the computer there instead.
 
 **On a Mac and on Windows** the agent is already inside the DalyCinema app: “Settings → Shared agent → Run on this Mac” or “Run on this
 computer”. The app gets the token by itself.

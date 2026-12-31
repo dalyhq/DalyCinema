@@ -97,6 +97,8 @@ targets:
         com.apple.security.network.client: true
         # Свой мем, cookie и списки выбирают из файлов, а выгруженный список сохраняют
         com.apple.security.files.user-selected.read-write: true
+        # Домашний агент — один на все приложения Daly: настройки и замок у него общие с DalyWave, если их подписала одна команда
+        com.apple.security.application-groups: [$(TeamIdentifierPrefix)rest.daly]
     # Домашний агент: собирается из crates/agent. Без Rust приложение соберётся и без него
     postCompileScripts:
       - name: Домашний агент

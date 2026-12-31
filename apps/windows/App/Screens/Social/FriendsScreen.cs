@@ -31,7 +31,10 @@ static class FriendsScreen {
             People.Group(() => v().Away, p => p.Id, p => People.Line(p.Name, p.AvatarUrl, actions: Quietly(L("Убрать"), p.Name, () => Part(p))), L("Не на\u00A0этом сервере"),
                 () => L("Дружите через %@, но\u00A0этот кинотеатр им не\u00A0открыт.", v().Provider ?? L("провайдер входа"))),
             People.Group(() => v().Outgoing, p => p.Id, p => People.Line(p.Name, p.AvatarUrl, note: Format.Ago(p.Since), actions: Quietly(L("Отозвать"), p.Name, () => Drop(p.Id))), L("Ждём ответа")),
-            Toggle(L("Друзья видят, что я\u00A0смотрю"), () => app.Me?.Settings.FriendsSee ?? true, on => app.Go(() => app.UpdateSettings(Wire.Body(("friendsSee", on)))), L("Что я\u00A0в\u00A0сети, что смотрю сейчас, мои просмотры и\u00A0что мне нравится.")))),
+            Column(0, Toggle(L("Друзья видят, что я\u00A0смотрю"), () => app.Me?.Settings.FriendsSee ?? true, on => app.Go(() => app.UpdateSettings(Wire.Body(("friendsSee", on)))), L("Что я\u00A0в\u00A0сети, что смотрю сейчас, мои просмотры и\u00A0что мне нравится.")),
+                // Старый сервер о ней не знает: включать нечего
+                Toggle(L("Приватная сессия"), () => app.Me?.Settings.PrivateSession == true, on => app.Go(() => app.UpdateSettings(Wire.Body(("privateSession", on)))), L("Пока включена, друзья не\u00A0видят, что вы\u00A0смотрите. История и\u00A0«Продолжить» остаются."))
+                    .ShowIf(() => app.Me?.Settings.PrivateSession != null)))),
             () => SignButton(Ic.personAdd, L("Добавить друга"), Add).Margin(right: -10).ShowIf(() => list.Value != null), column: Metrics.Column);
     }
     /// <summary>В списке одинаковых кнопок чтению с экрана нужно имя</summary>

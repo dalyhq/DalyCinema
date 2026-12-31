@@ -16,6 +16,7 @@ use axum::{
     routing::get,
 };
 use chrono::{DateTime, SubsecRound, Utc};
+use dalyhub_protocol::bridge::{Build, Platform};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -210,9 +211,44 @@ pub async fn current(st: &AppState) -> Vec<App> {
     out
 }
 
+fn store(st: &AppState) -> Option<&String> {
+    st.config.app_store.as_ref().or_else(|| st.config.own_store.as_ref().filter(|_| st.releases.in_store()))
+}
 async fn list(State(st): State<AppState>) -> Json<Value> {
-    let ours = st.config.own_store.as_ref().filter(|_| st.releases.in_store());
-    Json(json!({"apps": current(&st).await, "appStore": st.config.app_store.as_ref().or(ours)}))
+    Json(json!({"apps": current(&st).await, "appStore": store(&st)}))
+}
+/// То же для страницы «Приложения» в DalyHub. Шлема среди его систем нет.
+pub async fn builds(st: &AppState) -> Vec<Build> {
+    let public = &st.config.public_url;
+    let page = |platform, url: &String, store: Option<&str>| Build {
+        platform,
+        url: url.clone(),
+        version: None,
+        size_bytes: None,
+        store: store.map(Into::into),
+        needs: None,
+    };
+    let mut out = vec![page(Platform::Web, public, None)];
+    if let Some(url) = store(st) {
+        out.extend([Platform::Ios, Platform::AppleTv].map(|p| page(p, url, Some("App Store"))));
+    }
+    for f in newest(found(st).await) {
+        let (platforms, system): (&[Platform], _) = match f.kind.platform {
+            "android" => (&[Platform::Android, Platform::AndroidTv], "Android"),
+            "windows" => (&[Platform::Windows], "Windows"),
+            "macos" => (&[Platform::Mac], "macOS"),
+            _ => continue,
+        };
+        out.extend(platforms.iter().map(|p| Build {
+            platform: *p,
+            url: format!("{public}/api/apps/{}", f.name),
+            version: Some(f.release.version.clone()),
+            size_bytes: Some(f.size),
+            store: None,
+            needs: Some(format!("{system} {}", f.kind.min_os)),
+        }));
+    }
+    out
 }
 /// Короткий адрес ведёт на последний файл, а пока его нет — на страницу приложений.
 async fn latest(st: AppState, kind: &'static Kind) -> AppResult<Response> {

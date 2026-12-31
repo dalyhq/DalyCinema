@@ -162,7 +162,7 @@ struct Which {
 }
 async fn reports(State(st): State<AppState>, Admin(_): Admin, Query(q): Query<Which>) -> AppResult<Json<Vec<Case>>> {
     let sql = "SELECT r.id, jsonb_build_object('id', b.id, 'name', b.name) AS by, r.reason, r.text, r.note, r.at, r.resolved_at,
-            jsonb_build_object('id', a.id, 'name', a.name, 'avatarUrl', a.avatar_url, 'blocked', a.blocked_at IS NOT NULL) AS about,
+            jsonb_build_object('id', a.id, 'name', a.name, 'avatarUrl', a.avatar_url, 'blocked', a.blocked_at IS NOT NULL OR a.hub_closed) AS about,
             (SELECT name FROM users WHERE id = r.resolved_by) AS resolved_by
         FROM reports r JOIN users b ON b.id = r.user_id JOIN users a ON a.id = r.about_id
         WHERE $1 OR r.resolved_at IS NULL ORDER BY r.resolved_at IS NOT NULL, r.at DESC, r.id LIMIT $2";

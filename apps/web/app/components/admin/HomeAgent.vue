@@ -51,19 +51,21 @@ const steps = computed(() => [
 
 <template>
   <div>
+    <HubComputer v-if="agent.hub" :hub="agent.hub" shared />
+    <h2 v-if="agent.hub && agent.token" class="sect__title mb-3">{{ $t('hub.oldAgent') }}</h2>
     <div v-if="agent.token" class="notice2" role="status">
       <Ic :n="agent.online ? 'ph:house-line' : 'ph:cloud-slash'" />
       <div class="notice2__main"><b>{{ $t(`homeAgent.state.${state}`) }}</b><span v-if="facts.some(Boolean)"><Dots :parts="facts" /></span><span v-if="since">{{ since }}</span><span v-if="agent.online">{{ $t(agent.homeNetwork ? (agent.thisComputer ? 'homeAgent.allOpen' : 'homeAgent.netOpen') : agent.thisComputer ? 'homeAgent.hereOpen' : 'homeAgent.netShut') }}</span></div>
       <button type="button" class="btn btn--text notice2__end" :disabled="busy" @click="asking = 'revoke'">{{ $t('homeAgent.off') }}</button>
     </div>
 
-    <section v-if="agent.token || users?.length" class="sect">
+    <section v-if="agent.token || agent.hub || users?.length" class="sect">
       <h2 class="sect__title">{{ $t('homeAgent.users') }}</h2>
       <p v-if="!users?.length" class="sect__lead">{{ $t('homeAgent.usersNone') }}</p>
       <div v-else class="lines mt-3"><div v-for="u in users" :key="u.key" class="line"><PluginIcon :icon="u.icon" :ability="u.ability" :size="48" /><NuxtLink class="line__main line--btn" :to="u.to"><span class="line__name">{{ u.name }}</span><span class="line__meta"><Dots :parts="[u.kind, u.off && $t('homeAgent.userOff')]" /></span></NuxtLink></div></div>
     </section>
 
-    <component :is="known ? 'details' : 'div'" class="mt-10" :class="{ fold: known }">
+    <component :is="known ? 'details' : 'div'" v-if="!agent.hub" class="mt-10" :class="{ fold: known }">
       <summary v-if="known">{{ $t('homeAgent.other') }}<Ic n="ph:caret-down" /></summary>
       <section class="sect">
         <h2 class="sect__title">{{ $t('homeAgent.app') }}</h2>

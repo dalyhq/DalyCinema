@@ -2,7 +2,7 @@ use std::{net::SocketAddr, time::Duration};
 
 use anyhow::Context;
 use dalycinema_server::{
-    AppState, Config, MIGRATOR, backup, boot, flow, guests, jobs, library, logs, plugins, problems, push, releases, routes, schedule,
+    AppState, Config, MIGRATOR, backup, boot, flow, guests, hub, jobs, library, logs, plugins, problems, push, releases, routes, schedule,
     secrets, tell, upscale,
 };
 use tokio::net::TcpListener;
@@ -33,10 +33,15 @@ async fn serve(args: Vec<String>) -> anyhow::Result<()> {
     if args.first().is_some_and(|a| a == "restore") {
         return backup::restore(&db, &config, &args[1..]).await;
     }
-    if config.oidc.is_none() && config.admin_password.is_none() && config.local.is_none() && !config.accounts && !config.demo {
-        tracing::warn!("no way to sign in: set DALYCINEMA_OIDC_* or DALYCINEMA_ADMIN_PASSWORD");
+    if args.first().is_some_and(|a| a == "pair" || a == "unpair") {
+        return hub::command(&db, &config, &args).await;
     }
     let state = AppState::new(db, config).await?;
+    hub::load(&state).await.context("read how the hub is connected")?;
+    let c = &state.config;
+    if state.oidc().is_none() && c.admin_password.is_none() && c.local.is_none() && !c.accounts && !c.demo {
+        tracing::warn!("no way to sign in: set DALYCINEMA_OIDC_* or DALYCINEMA_ADMIN_PASSWORD");
+    }
     guests::local_user(&state).await.context("create the local viewer")?;
     secrets::seal_old(&state).await.context("encrypt old secrets")?;
     let mut background = schedule::spawn(&state);
@@ -51,6 +56,7 @@ async fn serve(args: Vec<String>) -> anyhow::Result<()> {
         releases::spawn(state.clone()),
         problems::spawn(state.clone()),
     ]);
+    background.extend(hub::spawn(&state));
     if state.config.downloads {
         state.downloads.start(state.clone());
     }

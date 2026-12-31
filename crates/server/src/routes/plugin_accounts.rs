@@ -47,7 +47,7 @@ async fn open(st: &AppState, u: &User, id: Uuid) -> AppResult<Plugin> {
 async fn mine(st: &AppState, u: &User, id: Uuid) -> AppResult<Json<Value>> {
     let own = plugins::account::Own::load(st, id, u.id).await?;
     let p = plugins::one(&st.db, id).await?;
-    let mut v = connect::mine(st, &p, own.as_ref());
+    let mut v = connect::mine(st, &p, own.as_ref(), connect::Near::of(st, u.id).await);
     renew(st, u, &p, &mut v).await?;
     Ok(Json(v))
 }
@@ -67,9 +67,10 @@ async fn list(State(st): State<AppState>, Viewer(u): Viewer) -> AppResult<Json<V
     all.extend(plugins::owned(&st.db, Some(u.id)).await?.into_iter().filter(|p| !p.enabled));
     all.sort_by_key(|p| (p.owner_id.is_none(), p.about.name.to_lowercase()));
     let of = |id: Uuid| own.iter().find(|o| o.0 == id).map(|o| &o.1);
+    let near = connect::Near::of(&st, u.id).await;
     let mut out = Vec::new();
     for p in all.iter().filter(|p| connect::offers(p)) {
-        let mut v = connect::mine(&st, p, of(p.id));
+        let mut v = connect::mine(&st, p, of(p.id), near);
         renew(&st, &u, p, &mut v).await?;
         out.push(v);
     }

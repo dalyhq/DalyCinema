@@ -1,5 +1,9 @@
 package rest.daly.cinema.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -59,6 +63,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -80,6 +85,7 @@ import rest.daly.cinema.core.L
 import rest.daly.cinema.core.Lang
 import rest.daly.cinema.core.Person
 import rest.daly.cinema.core.PlayState
+import rest.daly.cinema.core.Soundtrack
 import rest.daly.cinema.core.TitleCard
 import rest.daly.cinema.core.TitleDetail
 
@@ -116,6 +122,7 @@ private fun HandTitle(model: TitleModel, c: TitleCard, plugins: PluginActions, t
     val space = LocalSpace.current
     val low = space.low
     val d = model.value
+    LaunchedEffect(d?.id) { model.loadSoundtrack(app) }
     Screen(c.title, under = true, refresh = { model.load(app) }) {
         item("top") {
             if (space.compact) Column {
@@ -179,7 +186,10 @@ private fun Actions(model: TitleModel, c: TitleCard, plugins: PluginActions, tra
         Column {
             ScoreAsk(model)
             model.value?.rest?.target?.let { NowLine(it, c.title) }
-            Sound(model, tracks)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                Sound(model, tracks)
+                model.soundtrack?.takeIf { it.app != null || it.web != null }?.let { SoundtrackLine(it) }
+            }
         }
     }
 }
@@ -240,6 +250,27 @@ private fun Sound(model: TitleModel, tracks: () -> Unit) {
             Sign(Ic.down, 12.dp, alpha = 0.56f)
         }
     }
+}
+
+/** Саундтрек в DalyWave: такая же тихая строка. На телевизоре её нет: ни DalyWave, ни браузера там не открыть */
+@Composable
+private fun SoundtrackLine(s: Soundtrack) {
+    val context = LocalContext.current
+    Press({ listen(context, s) }, label = L("Саундтрек в\u00A0DalyWave") + ": " + s.name) {
+        Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Sign(Ic.music, 18.dp, alpha = 0.56f)
+            Txt(L("Саундтрек в\u00A0DalyWave"), 14, alpha = 0.72f, lines = 1)
+            Sign(Ic.external, 14.dp, alpha = 0.56f)
+        }
+    }
+}
+/** Приложение DalyWave, а если его нет — страница в браузере */
+private fun listen(context: Context, s: Soundtrack) {
+    val opened = s.app != null && try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.app)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (_: ActivityNotFoundException) { false }
+    if (!opened) s.web?.let { openPage(context, it) }
 }
 
 // Серии

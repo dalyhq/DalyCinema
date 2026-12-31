@@ -45,7 +45,8 @@ xcodebuild -project DalyCinema.xcodeproj -scheme "$scheme" -configuration Releas
 # Права экспорт берёт из подписи в архиве, поэтому ставим её временную
 app="$archive/Products/Applications/DalyCinema.app"
 rights="$out/rights.entitlements"
-if [ "$platform" = macOS ]; then cp macOS/DalyCinema.entitlements "$rights"; else plutil -create xml1 "$rights"; fi
+# Команду в имя общей папки обычно подставляет Xcode, а здесь подписывает не он
+if [ "$platform" = macOS ]; then sed "s/\$(TeamIdentifierPrefix)/${ASC_TEAM_ID:-TEAM}./" macOS/DalyCinema.entitlements > "$rights"; else plutil -create xml1 "$rights"; fi
 if [ "${PUSH:-}" = 1 ] && [ "$platform" != tvOS ]; then
   name=aps-environment; [ "$platform" != macOS ] || name=com.apple.developer.aps-environment
   plutil -insert "${name//./\\.}" -string production "$rights"

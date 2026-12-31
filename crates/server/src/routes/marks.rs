@@ -108,6 +108,7 @@ async fn status(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<Uu
     .bind(asked == Some("dropped"))
     .execute(&st.db)
     .await?;
+    st.hub.shelves(&[u.id]);
     Ok(Json(marks(&st.db, u.id, id).await?))
 }
 

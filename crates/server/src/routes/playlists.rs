@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use super::{double, safety::MEETS};
+use super::{double, playback::PRIVATE, safety::MEETS};
 use crate::{
     AppState,
     auth::{User, Viewer},
@@ -454,13 +454,13 @@ pub async fn mark(db: &PgPool, u: &User, titles: &[Uuid], watched: bool) -> sqlx
         sqlx::query("DELETE FROM watch_state WHERE user_id = $1 AND title_id = ANY($2)").bind(u.id).bind(titles).execute(db).await?;
         return Ok(());
     }
-    sqlx::query(
-        "INSERT INTO watch_state (user_id, title_id, episode_id, watched, position_ms, plays)
-         SELECT $1, t.id, e.id, true, 0, 1 FROM titles t LEFT JOIN episodes e ON t.kind = 'series' AND e.title_id = t.id AND e.season > 0
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO watch_state (user_id, title_id, episode_id, watched, position_ms, plays, private)
+         SELECT $1, t.id, e.id, true, 0, 1, {PRIVATE} FROM titles t LEFT JOIN episodes e ON t.kind = 'series' AND e.title_id = t.id AND e.season > 0
             AND EXISTS (SELECT 1 FROM file_episodes fe JOIN files f ON f.id = fe.file_id AND f.kind = 'video' AND NOT f.missing WHERE fe.episode_id = e.id)
          WHERE t.id = ANY($2) AND (t.kind = 'movie' OR e.id IS NOT NULL)
-         ON CONFLICT (user_id, title_id, episode_id) DO UPDATE SET watched = true, position_ms = 0, plays = greatest(watch_state.plays, 1), updated_at = now()",
-    )
+         ON CONFLICT (user_id, title_id, episode_id) DO UPDATE SET watched = true, position_ms = 0, private = excluded.private, plays = greatest(watch_state.plays, 1), updated_at = now()"
+    )))
     .bind(u.id)
     .bind(titles)
     .execute(db)

@@ -15,6 +15,7 @@ watch(() => safety.turn, reload)
 const adding = ref(false)
 const { bind } = useSettings()
 const visible = bind('friendsSee')
+const hidden = bind('privateSession')
 /** Сначала те, кто смотрит, потом кто в сети */
 const sorted = computed(() => [...data.value?.friends ?? []].sort((a, b) => Number(!!b.watching) - Number(!!a.watching) || Number(b.online) - Number(a.online)))
 const nobody = computed(() => !!data.value && !data.value.friends.length && !data.value.away.length && !data.value.incoming.length && !data.value.outgoing.length)
@@ -50,7 +51,8 @@ const menu = (f: Friend, el: Element) => ui.openMenu(f.name, [
       <section v-if="data.away.length" class="sect"><h2 class="sect__title">{{ $t('friends.away') }}</h2><p class="sect__lead">{{ $t('friends.awayNote', { name: data.provider }) }}</p><ul class="lines"><li v-for="p in data.away" :key="p.id" class="line"><FriendFace :name="p.name" :src="p.avatarUrl" /><span class="line__main"><span class="line__name">{{ p.name }}</span></span><button type="button" class="btn btn--text" @click="parting = p">{{ $t('friends.remove') }}</button></li></ul></section>
       <section v-if="data.outgoing.length" class="sect"><h2 class="sect__title mb-3">{{ $t('friends.outgoing') }}</h2><ul class="lines"><li v-for="p in data.outgoing" :key="p.id" class="line"><FriendFace :name="p.name" :src="p.avatarUrl" /><span class="line__main"><span class="line__name">{{ p.name }}</span><span class="line__meta">{{ fmt.ago(p.since) }}</span></span><button type="button" class="btn btn--text" :disabled="busy" @click="remove(p)">{{ $t('friends.cancel') }}</button></li></ul></section>
 
-      <section class="sect"><SetRow id="friends" :name="$t('friends.visible')" :note="$t('friends.visibleNote')"><Toggle :model-value="visible !== false" :label="$t('friends.visible')" @update:model-value="visible = $event" /></SetRow></section>
+      <section class="sect"><SetRow id="friends" :name="$t('friends.visible')" :note="$t('friends.visibleNote')"><Toggle :model-value="visible !== false" :label="$t('friends.visible')" @update:model-value="visible = $event" /></SetRow>
+        <SetRow id="private" :name="$t('friends.private')" :note="$t(hidden ? 'friends.privateOn' : 'friends.privateNote')"><Toggle :model-value="!!hidden" :label="$t('friends.private')" @update:model-value="hidden = $event" /></SetRow></section>
       <BlockedList />
       <AddFriend v-model:open="adding" :link="data.link" :provider="data.provider" @changed="reload" />
       <Confirm v-model:open="partOpen" :title="$t('friends.removeQ', { name: parting?.name })" :text="$t(data.shared === 'on' ? 'friends.removeShared' : 'friends.removeText')" :action="$t('friends.remove')" :busy="busy" @confirm="part" />

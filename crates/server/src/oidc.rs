@@ -122,6 +122,11 @@ pub struct Identity {
     pub avatar_url: Option<String>,
     /// Значения claim ролей или групп из настроек провайдера (`roles`, `groups`…)
     pub roles: Vec<String>,
+    /// Возраст и приватная сессия: их присылает только DalyHub. Нет claim — `None`
+    pub max_age: Option<Option<i32>>,
+    pub private_session: Option<bool>,
+    /// `service_role` DalyHub: человеку открыли этот сервис. Верить ему можно, только если провайдер — подключённый Хаб
+    pub member: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -129,6 +134,9 @@ pub enum OidcError {
     /// nonce в id_token не тот, что выдан этому браузеру: ответ подменили или повторили
     #[error("id_token nonce does not match")]
     Nonce,
+    /// Провайдер отказал: код чужой, старый, уже использован — или человеку сюда нельзя
+    #[error("token endpoint refused: {0}")]
+    Refused(String),
     #[error(transparent)]
     Provider(#[from] anyhow::Error),
 }
@@ -165,8 +173,8 @@ impl Oidc {
         {
             return Ok(doc.clone());
         }
-        let url = format!("{}/.well-known/openid-configuration", self.config.issuer);
-        let doc: Discovery = serde_json::from_value(self.get_json(&url, None).await?).context("bad discovery document")?;
+        let url = format!("{}/.well-known/openid-configuration", self.config.base.as_ref().unwrap_or(&self.config.issuer));
+        let mut doc: Discovery = serde_json::from_value(self.get_json(&url, None).await?).context("bad discovery document")?;
         // OIDC Discovery 4.3: документ должен принадлежать тому же issuer, что настроен у нас
         ensure!(
             doc.issuer.trim_end_matches('/') == self.config.issuer,
@@ -174,9 +182,26 @@ impl Oidc {
             doc.issuer,
             self.config.issuer
         );
+        if doc.friends_endpoint.is_none() {
+            doc.friends_endpoint.clone_from(&self.config.friends_endpoint);
+        }
+        // Страницу входа открывает человек, а сюда ходит сам сервер
+        for address in
+            [&mut doc.token_endpoint, &mut doc.jwks_uri].into_iter().chain(&mut doc.userinfo_endpoint).chain(&mut doc.friends_endpoint)
+        {
+            *address = self.inside(address);
+        }
         let doc = Arc::new(doc);
         *self.discovery.write().await = Some((Instant::now(), doc.clone()));
         Ok(doc)
+    }
+
+    /// Адрес провайдера таким, каким его видит сервер.
+    fn inside(&self, address: &str) -> String {
+        match (&self.config.base, address.strip_prefix(&self.config.issuer)) {
+            (Some(base), Some(rest)) if rest.is_empty() || rest.starts_with('/') => format!("{base}{rest}"),
+            _ => address.into(),
+        }
     }
 
     /// Друзей просим, только если провайдер их объявил: незнакомый scope — ошибка входа.
@@ -212,13 +237,14 @@ impl Oidc {
 
     /// Меняет код на токены (только здесь, на сервере), проверяет id_token и собирает профиль.
     /// Claim ролей берётся из id_token, а если его там нет — из userinfo.
-    pub async fn exchange(&self, code: &str, verifier: &str, redirect_uri: &str, nonce: &str) -> Result<Identity, OidcError> {
+    /// Без `nonce` — вход телевизора: код ему выдал сам провайдер, и подменять в браузере нечего.
+    pub async fn exchange(&self, code: &str, verifier: &str, redirect_uri: &str, nonce: Option<&str>) -> Result<Identity, OidcError> {
         let doc = self.discovery().await?;
         let tokens = self.redeem(&doc, code, verifier, redirect_uri).await?;
         let id_token = tokens["id_token"].as_str().context("no id_token in the token response")?;
         let claims = self.verify(id_token, &doc).await?;
         let token_nonce = claims.get("nonce").and_then(Value::as_str).unwrap_or("");
-        if !secrets_match(token_nonce, nonce) {
+        if nonce.is_some_and(|n| !secrets_match(token_nonce, n)) {
             return Err(OidcError::Nonce);
         }
         let claim = self.config.admin_claim.as_deref();
@@ -287,7 +313,7 @@ impl Oidc {
         }
     }
 
-    async fn redeem(&self, doc: &Discovery, code: &str, verifier: &str, redirect_uri: &str) -> anyhow::Result<Value> {
+    async fn redeem(&self, doc: &Discovery, code: &str, verifier: &str, redirect_uri: &str) -> Result<Value, OidcError> {
         let mut req = self.http.post(&doc.token_endpoint);
         // Сериализатор формы не Send: тело собирается целиком до первого await
         let body = {
@@ -320,8 +346,11 @@ impl Oidc {
         let status = res.status();
         let tokens: Value = res.json().await.context("token response is not JSON")?;
         // В теле ошибки только код OAuth, секретов там нет
-        ensure!(status.is_success(), "token endpoint answered {status}: {}", tokens["error"]);
-        Ok(tokens)
+        match status.as_u16() {
+            200..=299 => Ok(tokens),
+            400..=499 => Err(OidcError::Refused(format!("{status} {}", tokens["error"]))),
+            _ => Err(OidcError::Provider(anyhow::anyhow!("token endpoint answered {status}: {}", tokens["error"]))),
+        }
     }
 
     async fn fill_from_userinfo(&self, doc: &Discovery, access_token: &str, identity: &mut Identity) -> anyhow::Result<()> {
@@ -345,6 +374,9 @@ impl Oidc {
         if identity.avatar_url.is_none() {
             identity.avatar_url = text(info.get("picture"));
         }
+        identity.max_age = max_age(info).or(identity.max_age);
+        identity.private_session = info.get("private_session").and_then(Value::as_bool).or(identity.private_session);
+        identity.member |= member(info);
         Ok(())
     }
 
@@ -594,7 +626,20 @@ fn identity(issuer: &str, c: &Map<String, Value>, roles_claim: Option<&str>) -> 
         name: display_name(c),
         avatar_url: text(c.get("picture")),
         roles: roles_claim.and_then(|claim| roles(lookup(c, claim))).unwrap_or_default(),
+        max_age: max_age(c),
+        private_session: c.get("private_session").and_then(Value::as_bool),
+        member: member(c),
     })
+}
+fn member(c: &Map<String, Value>) -> bool {
+    matches!(c.get("service_role").and_then(Value::as_str), Some("member" | "admin"))
+}
+/// `null` — «без ограничений», а не «неизвестно».
+fn max_age(c: &Map<String, Value>) -> Option<Option<i32>> {
+    match c.get("max_age_rating")? {
+        Value::Null => Some(None),
+        v => v.as_i64().and_then(|n| i32::try_from(n).ok()).filter(|n| *n >= 0).map(Some),
+    }
 }
 
 #[cfg(test)]

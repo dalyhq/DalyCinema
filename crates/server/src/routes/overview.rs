@@ -151,7 +151,7 @@ async fn broken_plugins(st: &AppState, l: Lang) -> Found {
 }
 /// Агента нет, а его ждут включённые источники или плагины.
 async fn no_agent(st: &AppState, l: Lang) -> Found {
-    if st.agent.online() {
+    if st.shared_agent_ready().await {
         return Ok(vec![]);
     }
     let n = count(
@@ -204,9 +204,23 @@ async fn new_version(st: &AppState, l: Lang) -> Found {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Disk {
-    path: String,
-    free_bytes: u64,
-    total_bytes: u64,
+    pub path: String,
+    pub free_bytes: u64,
+    pub total_bytes: u64,
+    /// Номер файловой системы: у соседних контейнеров он один и тот же
+    #[serde(skip)]
+    pub volume: Option<String>,
+    /// Всё наше, что лежит на этом диске
+    #[serde(skip)]
+    pub roots: Vec<String>,
+}
+#[cfg(unix)]
+fn volume(path: &str) -> Option<String> {
+    rustix::fs::statvfs(path).ok().map(|v| format!("{:x}", v.f_fsid))
+}
+#[cfg(not(unix))]
+fn volume(_: &str) -> Option<String> {
+    None
 }
 /// Опрос дисков будит спящие и на сетевых идёт секунды, а меняется место медленно
 static DISKS: tokio::sync::Mutex<Option<(Instant, Vec<Disk>)>> = tokio::sync::Mutex::const_new(None);
@@ -229,15 +243,18 @@ pub(super) async fn disks(st: &AppState) -> AppResult<Vec<Disk>> {
     let disks = tokio::task::spawn_blocking(move || {
         let Ok(all) = sysinfo::Disks::new_with_refreshed_list() else { return vec![] };
         let mut seen = Vec::new();
-        let mut out = Vec::new();
+        let mut out: Vec<Disk> = Vec::new();
         for path in paths {
             // Диск пути — точка монтирования с самым длинным совпадением; несколько библиотек на одном диске показываем раз
             let own = all.iter().filter(|d| FsPath::new(&path).starts_with(d.mount_point()));
             let Some(d) = own.max_by_key(|d| d.mount_point().as_os_str().len()) else { continue };
-            if !seen.contains(&d.mount_point()) {
-                seen.push(d.mount_point());
-                out.push(Disk { path, free_bytes: d.available_space(), total_bytes: d.total_space() });
+            if let Some(i) = seen.iter().position(|s| *s == d.mount_point()) {
+                out[i].roots.push(path);
+                continue;
             }
+            seen.push(d.mount_point());
+            let (free_bytes, total_bytes, volume) = (d.available_space(), d.total_space(), volume(&path));
+            out.push(Disk { roots: vec![path.clone()], path, free_bytes, total_bytes, volume });
         }
         out
     })

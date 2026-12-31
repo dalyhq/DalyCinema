@@ -19,12 +19,12 @@ struct DalyCinemaApp: App {
         }
         .defaultSize(width: 1280, height: 800)
         .commands { PlayerCommands(app: app) }
-        MenuBarExtra(isInserted: Binding { app.agents.contains(where: \.enabled) } set: { _ in }) {
-            AgentMenu(agents: app.agents) {
+        MenuBarExtra(isInserted: Binding { app.agents.contains(where: \.enabled) || app.homeAgent.holds } set: { _ in }) {
+            AgentMenu(agents: app.agents, home: app.homeAgent) {
                 NSApp.setActivationPolicy(.regular)
                 openWindow(id: "main")
                 NSApp.activate()
             }
-        } label: { Image(nsImage: AgentMenu.icon(AgentMenu.overall(app.agents))) }
+        } label: { Image(nsImage: AgentMenu.icon(AgentMenu.overall(app.agents, app.homeAgent))) }
     }
 }

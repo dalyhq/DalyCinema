@@ -42,7 +42,9 @@ pub struct AppState {
     pub db: PgPool,
     pub config: Arc<Config>,
     pub http: reqwest::Client,
-    pub oidc: Option<Arc<Oidc>>,
+    /// Провайдер входа из окружения. Действующий — в [`AppState::oidc`]
+    pub provider: Option<Arc<Oidc>>,
+    pub hub: Arc<crate::hub::Hub>,
     pub cookie_key: Key,
     pub limiter: Arc<RateLimiter>,
     pub sessions: Arc<Sessions>,
@@ -173,7 +175,8 @@ impl AppState {
         let torrents = Arc::new(Torrents::start(&config).await?);
         Ok(Self {
             torrents,
-            oidc: config.oidc.clone().map(|c| Arc::new(Oidc::new(c, http.clone()))),
+            hub: Arc::new(crate::hub::Hub::from_env(&config)?),
+            provider: config.oidc.clone().map(|c| Arc::new(Oidc::new(c, http.clone()))),
             cookie_key: Key::derive_from(&config.secret_key),
             limiter: Arc::default(),
             sessions: Arc::default(),

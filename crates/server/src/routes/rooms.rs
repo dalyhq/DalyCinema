@@ -23,6 +23,7 @@ use uuid::Uuid;
 
 use super::{
     catalog::{self, cards},
+    friends::PRIVATE,
     safety, stickers, tracks,
 };
 use crate::{
@@ -76,12 +77,14 @@ fn time(ms: i64) -> Value {
     json!(DateTime::from_timestamp_millis(ms))
 }
 async fn view(st: &AppState, u: &User, room: &Room) -> AppResult<Value> {
-    let v = room.view();
+    shown(st, u, room, room.view()).await
+}
+async fn shown(st: &AppState, u: &User, room: &Room, v: Arc<View>) -> AppResult<Value> {
     Ok(Own::load(st, u, room, &v).await?.json(room, &v))
 }
 
 /// Открыт ли вход: гости и настоящие люди в одной комнате не встречаются, а заблокированного хозяин к себе не пустит.
-async fn enter(st: &AppState, u: &User, room: &Room) -> AppResult<()> {
+pub(super) async fn enter(st: &AppState, u: &User, room: &Room) -> AppResult<()> {
     let mine = room.host.0 == u.id;
     if room.guest != u.guest || !mine && safety::blocked(&st.db, room.host.0, u.id).await? {
         return Err(AppError::NotFound);
@@ -92,12 +95,25 @@ async fn enter(st: &AppState, u: &User, room: &Room) -> AppResult<()> {
 async fn list(State(st): State<AppState>, Viewer(u): Viewer) -> AppResult<Json<Vec<Value>>> {
     let mut out = Vec::new();
     let apart = safety::strangers(&st.db, u.id).await?;
-    for room in st.rooms.all() {
+    let rooms: Vec<_> = st.rooms.all().into_iter().map(|r| (r.view(), r)).collect();
+    let quiet: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT u.id FROM users u WHERE u.id = ANY($1) AND {PRIVATE}")))
+        .bind(rooms.iter().flat_map(|(v, r)| v.people.iter().map(|p| p.id).chain([r.host.0])).collect::<Vec<_>>())
+        .fetch_all(&st.db)
+        .await?;
+    for (mut v, room) in rooms {
         // Гости друг друга не знают: чужая комната у них только по ссылке
         if room.guest != u.guest || u.guest && room.host.0 != u.id || apart.contains(&room.host.0) {
             continue;
         }
-        match view(&st, &u, &room).await {
+        // Кто смотрит в приватной сессии, тот виден только тем, кто с ним в комнате
+        if room.host.0 != u.id && !v.people.iter().any(|p| p.id == u.id) {
+            let some = !v.people.is_empty();
+            Arc::make_mut(&mut v).people.retain(|p| !quiet.contains(&p.id));
+            if quiet.contains(&room.host.0) || some && v.people.is_empty() {
+                continue;
+            }
+        }
+        match shown(&st, &u, &room, v).await {
             Ok(v) => out.push(v),
             Err(AppError::NotFound) => {}
             Err(e) => return Err(e),

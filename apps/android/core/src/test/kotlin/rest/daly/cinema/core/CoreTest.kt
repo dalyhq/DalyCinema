@@ -114,6 +114,17 @@ class ContractTest {
         assertEquals(setOf("titleId", "quality", "caps", "subtitleTrackId"), track.keys)
         assertTrue(track["quality"] == JsonPrimitive("720") && "maxHeight" !in track.getValue("caps").jsonObject)
     }
+    @Test fun soundtrack() {
+        fun of(json: String) = read<Soundtrack.Answer>(json).soundtrack
+        assertNull(of("""{"soundtrack":null}""")); assertNull(of("{}"))
+        val s = of("""{"soundtrack":{"id":"a1","playlist":false,"title":"Станция Сайто","artist":"Рэн Акияма","year":2023,"trackCount":24,"appUrl":"dalywave://play?type=album&id=a1&server=https%3A%2F%2Fwave.example","webUrl":"https://wave.example/album/a1","новое":1}}""")!!
+        assertEquals("dalywave://play?type=album&id=a1&server=https%3A%2F%2Fwave.example", s.app)
+        assertEquals("https://wave.example/album/a1", s.web)
+        assertEquals("Станция Сайто — Рэн Акияма", s.name)
+        // Чужая схема и обрывок адреса — не ссылка
+        val odd = of("""{"soundtrack":{"id":"p1","title":"Плейлист","artist":null,"appUrl":"tel://112","webUrl":"/album/1"}}""")!!
+        assertTrue(odd.app == null && odd.web == null && odd.name == "Плейлист")
+    }
     @Test fun titleWithoutVideo() {
         val t = read<TitleDetail>("""{"id":"1","kind":"series","title":"Тихий архипелаг","available":false,"target":null,"versions":[],"seasons":[{"id":"s","number":1,"episodeCount":8}]}""")
         assertTrue(!t.available && t.rest.target == null && t.rest.versions.isEmpty() && t.rest.seasons.size == 1)

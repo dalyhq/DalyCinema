@@ -52,9 +52,19 @@ check-api: ## пройти все маршруты запущенного сер
 image: ## образ docker с сервером и интерфейсом
 	docker build -f infra/Dockerfile -t dalycinema:latest .
 
+# Где лежит репозиторий DalyHub: `make hub-sync HUB=/путь/к/DalyHub`
+HUB ?= ../Daly/DalyHub
+hub-sync: ## обновить копию общих крейтов DalyHub в vendor/dalyhub
+	@test -d "$(HUB)/crates/protocol" || { echo "Нет $(HUB)/crates/protocol: укажите HUB=/путь/к/DalyHub"; exit 1; }
+	@for crate in protocol agent; do \
+	  if [ -d "$(HUB)/crates/$$crate" ]; then \
+	    rsync -a --delete --exclude target "$(HUB)/crates/$$crate/" "vendor/dalyhub/$$crate/" && echo "vendor/dalyhub/$$crate"; \
+	  fi; \
+	done
+
 android: ## собрать приложение для Android и проверить его логику
 	cd apps/android && ./gradlew :core:test :app:assembleHandsetDebug :app:assembleQuestDebug
 
 apple: ## собрать проект Xcode для iPhone, iPad, Mac, Apple TV и Vision Pro
 	cd apps/apple && xcodegen generate
-.PHONY: languages help up down server web demo check check-api image android apple
+.PHONY: languages help up down server web demo check check-api image hub-sync android apple

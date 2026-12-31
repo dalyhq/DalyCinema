@@ -156,7 +156,7 @@ impl Indexer {
     }
     /// Дорога через домашнего агента: своя у каждого обращения.
     fn line(&self, st: &AppState) -> Option<Arc<Line>> {
-        self.via_agent().then(|| st.agent.line(&self.name))
+        self.via_agent().then(|| st.shared_agent(&self.name))
     }
     fn place(&self, what: &str) -> String {
         secrets::place("indexer", self.id, what)
@@ -552,7 +552,7 @@ impl Seeker {
         let key = json!([i.id, i.rev, q]).to_string();
         let (state, source, query) = (st.clone(), i.clone(), q.clone());
         // Ждать нечего, а прежние находки ещё годятся
-        if i.via_agent() && i.person.is_none() && !st.agent.online() && (pace == Pace::Calm || !st.hunts.has(&key)) {
+        if i.via_agent() && i.person.is_none() && (pace == Pace::Calm || !st.hunts.has(&key)) && !st.shared_agent_ready().await {
             return end(Outcome::Offline, Arc::default());
         }
         // Общий отдых своего аккаунта не касается: у того он свой, внутри плагина

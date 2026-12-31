@@ -64,7 +64,8 @@ const missing = computed(() => error.value instanceof ApiFailure && error.value.
     <ErrorBlock v-else-if="error && !p" :error="error" @retry="reload" />
     <template v-if="p">
       <header class="who2"><span class="who2__img"><Face :name="p.name" :src="p.avatarUrl" /></span><div class="who2__main"><h1 class="page__title page__title--keep">{{ p.name }}</h1><p class="line__meta"><Dots :parts="[p.email ?? p.login, p.nowPlaying ? $t('ppl.watchesNow', { title: p.nowPlaying }) : p.lastSeenAt ? $t('ppl.seen', { ago: fmt.ago(p.lastSeenAt) }) : $t('ppl.never'), p.createdAt && $t('ppl.since', { date: fmt.date(p.createdAt, { day: 'numeric', month: 'long', year: 'numeric' }) }), p.invitedBy && $t('ppl.by', { name: p.invitedBy })]" /></p></div><button type="button" class="icon-btn" :aria-label="$t('act.moreTitle', { title: p.name })" @click="menu($event.currentTarget as Element)"><Ic n="ph:dots-three-bold" /></button></header>
-      <div v-if="p.status !== 'active'" class="notice2"><Ic :n="p.status === 'waiting' ? 'ph:hourglass' : 'ph:prohibit'" /><div class="notice2__main"><b>{{ $t(`ppl.is.${p.status}`) }}</b><span>{{ $t(`ppl.isText.${p.status}`) }}</span></div>
+      <div v-if="p.hubClosed" class="notice2"><Ic n="ph:prohibit" /><div class="notice2__main"><b>{{ $t('ppl.is.blocked') }}</b><span>{{ $t('hub.closed') }}</span></div></div>
+      <div v-else-if="p.status !== 'active'" class="notice2"><Ic :n="p.status === 'waiting' ? 'ph:hourglass' : 'ph:prohibit'" /><div class="notice2__main"><b>{{ $t(`ppl.is.${p.status}`) }}</b><span>{{ $t(`ppl.isText.${p.status}`) }}</span></div>
         <span v-if="p.status === 'waiting'" class="chips" role="group" :aria-label="$t('ppl.admitAs', { name: p.name })"><button v-for="x in presets ?? []" :key="x.id" type="button" class="chip" :disabled="busy" @click="give(p, x)">{{ x.name }}</button></span>
         <button v-else-if="p.status === 'blocked'" type="button" class="btn btn--ghost btn--sm" :disabled="busy" @click="block(p, false)">{{ $t('ppl.unblock') }}</button>
         <button v-else type="button" class="btn btn--ghost btn--sm" :disabled="busy" @click="act(() => change({ accessUntil: null }))">{{ $t('ppl.forever') }}</button></div>
@@ -73,6 +74,7 @@ const missing = computed(() => error.value instanceof ApiFailure && error.value.
       <div v-if="tab === 'access'">
         <p v-if="isAdmin" class="sect__lead">{{ $t('ppl.adminNote') }}</p>
         <template v-else><div v-if="p.status !== 'waiting'" class="set"><span class="set__main"><span class="set__name">{{ $t('ppl.fromPreset') }}</span><span class="set__note">{{ $t('ppl.fromPresetNote') }}</span></span><span class="chips"><button v-for="x in presets ?? []" :key="x.id" type="button" class="chip" :disabled="busy" @click="give(p, x)">{{ x.name }}</button></span></div>
+          <p v-if="p.hubMaxAge != null" class="sect__lead">{{ $t('hub.ageNote', { n: p.hubMaxAge }) }}</p>
           <AccessFields :value="p" :apply="change" /></template>
         <section class="sect"><h2 class="sect__title mb-2">{{ $t('ppl.account') }}</h2>
           <AutoRow v-if="!isAdmin" :name="$t('ppl.untilName')" :note="until ? $t('ppl.untilNote') : $t('ppl.untilNone')" kind="date" :value="until" :min-date="today" :save="v => change({ accessUntil: v ? dayEnd(String(v)) : null })" />

@@ -40,7 +40,7 @@ pub fn routes() -> Router<AppState> {
 
 /// Состояние человека; таблица users — `u`.
 pub const STATUS: &str =
-    "CASE WHEN u.idp_admin THEN 'active' WHEN u.blocked_at IS NOT NULL THEN 'blocked' WHEN u.access_until <= now() THEN 'expired'
+    "CASE WHEN u.idp_admin THEN 'active' WHEN u.blocked_at IS NOT NULL OR u.hub_closed THEN 'blocked' WHEN u.access_until <= now() THEN 'expired'
     WHEN u.roles = '{}' THEN 'waiting' ELSE 'active' END";
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -54,6 +54,9 @@ struct Person {
     idp_admin: bool,
     library_ids: Option<Vec<Uuid>>,
     max_age: Option<i32>,
+    /// Что решил DalyHub: действует строгое из двух, а снять это можно только там
+    hub_max_age: Option<i32>,
+    hub_closed: bool,
     last_seen_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
     status: String,
@@ -69,7 +72,7 @@ struct Person {
     now_playing: Option<String>,
 }
 
-const PERSON: &str = "SELECT * FROM (SELECT u.id, u.name, u.email, u.avatar_url, u.roles, u.idp_admin, u.library_ids, u.max_age, u.last_seen_at, u.created_at, {STATUS} AS status, u.access_until, u.limits, u.note,
+const PERSON: &str = "SELECT * FROM (SELECT u.id, u.name, u.email, u.avatar_url, u.roles, u.idp_admin, u.library_ids, u.max_age, u.hub_max_age, u.hub_closed, u.last_seen_at, u.created_at, {STATUS} AS status, u.access_until, u.limits, u.note,
         (SELECT i.name FROM users i WHERE i.id = u.invited_by) AS invited_by,
         (SELECT l.login FROM logins l WHERE l.user_id = u.id) AS login,
         (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > now()) AS devices,
@@ -296,6 +299,7 @@ struct Access {
     library_ids: Option<Vec<Uuid>>,
     max_age: Option<i32>,
     blocked: bool,
+    hub_closed: bool,
     access_until: Option<DateTime<Utc>>,
     #[sqlx(json)]
     limits: Limits,
@@ -304,10 +308,10 @@ struct Access {
 impl Access {
     /// Администратор, который останется им и завтра.
     fn rules(&self) -> bool {
-        self.idp_admin || self.roles.iter().any(|r| r == "admin") && !self.blocked && self.access_until.is_none()
+        self.idp_admin || self.roles.iter().any(|r| r == "admin") && !self.blocked && !self.hub_closed && self.access_until.is_none()
     }
 }
-pub const RULES: &str = "(u.idp_admin OR 'admin' = ANY(u.roles) AND u.blocked_at IS NULL AND u.access_until IS NULL)";
+pub const RULES: &str = "(u.idp_admin OR 'admin' = ANY(u.roles) AND u.blocked_at IS NULL AND NOT u.hub_closed AND u.access_until IS NULL)";
 
 fn no(code: &'static str, message: &str) -> AppError {
     AppError::Conflict { code, message: message.into() }
@@ -328,7 +332,7 @@ async fn open(tx: &mut PgConnection, me: &User, id: Uuid) -> AppResult<Access> {
         return Err(AppError::Forbidden("нужны права администратора"));
     }
     Ok(sqlx::query_as(
-        "SELECT name, roles, idp_admin, library_ids, max_age, blocked_at IS NOT NULL AS blocked, access_until, limits, note FROM users WHERE id = $1 FOR UPDATE",
+        "SELECT name, roles, idp_admin, library_ids, max_age, blocked_at IS NOT NULL AS blocked, hub_closed, access_until, limits, note FROM users WHERE id = $1 FOR UPDATE",
     )
     .bind(id)
     .fetch_one(tx)

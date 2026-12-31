@@ -36,6 +36,9 @@ DALYCINEMA_OIDC_TITLE=
 # Claim и его значения, которые дают роль администратора (по умолчанию roles и admin)
 DALYCINEMA_OIDC_ADMIN_CLAIM=
 DALYCINEMA_OIDC_ADMIN_VALUES=
+# DalyHub: обычно его подключают кодом на сайте. Его адрес и токен этого сервера; DALYCINEMA_OIDC_* выше — тогда того же DalyHub
+# DALYCINEMA_HUB_URL=
+# DALYCINEMA_HUB_TOKEN=
 
 # Только для сервера, который показывают незнакомым: временный гость по кнопке и один зритель с паролем (от 12 знаков)
 # DALYCINEMA_DEMO=true

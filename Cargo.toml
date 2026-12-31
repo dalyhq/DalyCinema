@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# Крейты DalyHub: их проверяют и правят в его репозитории
+exclude = ["vendor"]
 
 [workspace.package]
 version = "1.2.0"

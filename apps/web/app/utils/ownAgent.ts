@@ -1,10 +1,13 @@
 // Команды, которыми подключают свой компьютер: их копируют как есть
-import type { AgentProgram } from '~/api/types'
+import type { AgentProgram, HomeAgentState } from '~/api/types'
 
 export const AGENT_SYSTEMS = ['mac', 'windows', 'linux'] as const
 export type AgentSystem = typeof AGENT_SYSTEMS[number]
 export const AGENT_SYSTEM_NAMES: Record<AgentSystem, string> = { mac: 'Mac', windows: 'Windows', linux: 'Linux' }
 const OS_NAMES: Record<string, string> = { macos: 'macOS', windows: 'Windows', linux: 'Linux' }
+/** Через кого сервер ходит наружу: компьютер из DalyHub, а если его нет — подключённый здесь. Хаб молчит — считаем, что компьютер там есть */
+export const agentReady = (a: HomeAgentState) => !!a.token || (!!a.hub && (!a.hub.known || !!a.hub.computer))
+export const agentOnline = (a: HomeAgentState) => a.online || !!a.hub?.computer?.online
 export const osName = (os: string | null) => os && (OS_NAMES[os] ?? os)
 
 /** На каком компьютере открыт сайт. Телефон программу не запустит, но подключать могут и другой компьютер */

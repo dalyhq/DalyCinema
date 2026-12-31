@@ -385,15 +385,15 @@ try {
   const keys = await admin('GET', '/api/admin/keys')
   need(keys.json.length === 3 && !secrets.some(s => keys.text.includes(s)) && !sql('SELECT row_to_json(k) FROM api_keys k').includes(reader.key), 'ключ показан один раз, в базе — хеш')
   need((await reader('GET', '/api/titles')).status === 200 && (await reader('GET', '/api/admin/overview')).status === 200 && (await reader('POST', `/api/admin/libraries/${library.id}/scan`)).status === 403 && (await shelf('POST', `/api/admin/libraries/${library.id}/scan`)).status === 202 && (await shelf('GET', '/api/admin/users')).status === 403 && (await chief('GET', '/api/admin/users')).status === 200, 'области действия: чтение, медиатеки, управление')
-  // Каждый маршрут из исходников: чего нет в списке открытых, то закрыто
-  const src = readdirSync(join(root, 'crates/server/src'), { recursive: true }).filter(f => f.endsWith('.rs')).map(f => readFileSync(join(root, 'crates/server/src', f), 'utf8')).join('\n')
+  // Каждый маршрут из исходников: чего нет в списке открытых, то закрыто. В проверках бывают и чужие: поддельный Хаб
+  const src = readdirSync(join(root, 'crates/server/src'), { recursive: true }).filter(f => f.endsWith('.rs') && !f.endsWith('tests.rs')).map(f => readFileSync(join(root, 'crates/server/src', f), 'utf8')).join('\n')
   const paths = [...new Set([...src.matchAll(/\.route\(\s*"(\/api\/[^"]+)"/g)].map(m => m[1]))].filter(p => !p.includes('*'))
   const letters = { G: 'GET', P: 'POST', E: 'PATCH', U: 'PUT', D: 'DELETE' }
   const open = new Map([...src.matchAll(/\((\w), "(\/api\/[^"]+)", Scope::(\w+)\)/g)].map(m => [`${letters[m[1]]} ${m[2]}`, m[3]]))
   // Программу домашнего агента качают командой, приложения — с открытой страницы: файлы доступны без входа
   const free = /^\/api\/(health|auth\/|invites\/|agent\/files\/|apps(\/|$))/
   // Видео и звук отдаются по неугадываемому адресу: входа там не спрашивают ни у кого
-  const byAddress = /^\/api\/playback\/\{id\}\//
+  const byAddress = /^\/api\/(playback\/\{id\}|stickers\/\{id\}\/clip)\//
   const holes = []
   let tried = 0
   for (const path of paths.filter(p => !free.test(p) && !byAddress.test(p))) {
@@ -401,8 +401,8 @@ try {
       if (open.get(`${method} ${path}`) === 'Read') continue
       const r = await reader(method, path.replace('{key}', 'nothing').replace('{rendition}', 'v').replace(/\{\w+\}/g, '00000000-0000-0000-0000-000000000001'), method === 'GET' ? undefined : {})
       tried++
-      // Домашнему агенту ключ — вообще не вход
-      if (![403, 405].includes(r.status) && !(r.status === 401 && path.startsWith('/api/agent/'))) holes.push(`${method} ${path} ${r.status}`)
+      // Домашнему агенту и DalyHub ключ — вообще не вход
+      if (![403, 405].includes(r.status) && !(r.status === 401 && /^\/api\/(agent|hub)\//.test(path))) holes.push(`${method} ${path} ${r.status}`)
     }
   }
   need(tried > 200 && !holes.length, `ключ «только чтение» не пускают больше никуда (${tried} запросов)`, holes.join('\n    '))

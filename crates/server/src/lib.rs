@@ -14,6 +14,7 @@ pub mod error;
 pub mod flow;
 pub mod friends;
 pub mod guests;
+pub mod hub;
 pub mod images;
 pub mod jobs;
 pub mod library;

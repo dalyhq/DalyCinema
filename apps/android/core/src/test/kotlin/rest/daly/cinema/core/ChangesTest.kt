@@ -38,6 +38,16 @@ class ChangesTest {
         assertEquals(all.copy(upscale = s.upscale, skip = s.skip, audioStudios = s.audioStudios, subtitleLang = null), s)
         assertEquals(UpscaleSettings(Enhance.auto), UserSettings().with(body("upscale" to mapOf("mode" to "auto"))).upscale)
     }
+    /** Старый сервер о приватной сессии молчит: выключенной она бы только казалась */
+    @Test fun privateSession() {
+        assertNull(all.privateSession)
+        val off = read<UserSettings>("""{"privateSession":false}""")
+        val on = off.with(body("privateSession" to true))
+        assertTrue(off.privateSession == false && on.privateSession == true)
+        val own = OwnSettings(off)
+        own.hear(on)
+        assertEquals(true, own.now.privateSession)
+    }
     /** Дошло до сервера, и он ответил всеми настройками */
     private fun OwnSettings.sent(server: UserSettings): Pair<UserSettings, Boolean> { val s = server.with(next()!!); return s to done(s) }
 

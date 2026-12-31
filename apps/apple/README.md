@@ -47,6 +47,7 @@ open DalyCinema.xcodeproj
 - `-mock agent -agentState online|connecting|offline|replaced|bad_token|other|off|missing` — общий агент на Mac, экран — `-open screen:agent`;
   личный — `-ownState` с теми же словами, экран на всех устройствах — `-open screen:computers`,
   `-agentHttp YES` — сервер в домашней сети без https;
+- `-mock agent -hub YES -homeState off|online|wave|standby|offline|unlinked|foreign` — сервер подключён к DalyHub, агент общий с DalyWave (`wave` — работает в ней);
 - `-mock offline -keepDownloads` — сервера нет, а скачанное с прошлого прогона на месте; раздел «Загрузки» — `-open screen:downloads`. Без
   `-keepDownloads` прогон на встроенных данных начинается с пустых загрузок;
 - `-upscale auto|light|fine|max`, `-upscaleClean YES` — улучшение картинки включено; `-upscaleLog YES` — время видеокарты и опоздание каждого кадра в системный журнал;
@@ -124,6 +125,9 @@ xcodebuild -scheme DalyCinema-iOS -destination 'platform=iOS Simulator,name=iPho
 через агента) и `TEST_RUNNER_STAGE=on|off`. Она меняет агента сервера, поэтому только на отдельном сервере.
 
 Токен лежит в связке ключей отдельно от входа и стирается при выключении, выходе, смене сервера и потере роли администратора.
+Агент, общий с DalyWave, с настоящим Хабом: `MacTests/LiveHubTests.swift`, `TEST_RUNNER_HELPER` — собранный `dalycinema-agent`, `TEST_RUNNER_TOKEN` — человека,
+который входит через Хаб. Второй помощник изображает DalyWave и должен подхватить связь быстрее чем за секунду.
+
 Пока агент включён, закрытие окна приложение не завершает: остаётся значок в строке меню.
 
 ## Иконки и шрифт

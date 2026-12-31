@@ -3,7 +3,7 @@
 use std::{
     collections::VecDeque,
     fmt::Write,
-    sync::{LazyLock, Mutex, MutexGuard, OnceLock},
+    sync::{LazyLock, Mutex, MutexGuard, RwLock},
 };
 
 use chrono::{DateTime, Utc};
@@ -30,7 +30,7 @@ pub struct Line {
 }
 
 static RING: Mutex<VecDeque<Line>> = Mutex::new(VecDeque::new());
-static SECRETS: OnceLock<Vec<String>> = OnceLock::new();
+static SECRETS: RwLock<Vec<String>> = RwLock::new(Vec::new());
 
 fn ring() -> MutexGuard<'static, VecDeque<Line>> {
     RING.lock().unwrap_or_else(|e| e.into_inner())
@@ -43,12 +43,22 @@ pub fn hide(c: &Config) {
         c.admin_password.clone(),
         c.tmdb_key.clone(),
         c.oidc.as_ref().and_then(|o| o.client_secret.clone()),
+        c.hub.as_ref().map(|h| h.token.clone()),
         c.torrents.as_ref().map(|t| t.1.clone()),
         Some(hex::encode(&c.secret_key)),
         password,
     ];
     // Пароль базы для разработки бывает обычным словом: вырезать его значило бы испортить весь журнал
-    let _ = SECRETS.set(all.into_iter().flatten().filter(|s| s.len() >= 12).collect());
+    hide_more(all.into_iter().flatten().filter(|s| s.len() >= 12));
+}
+/// Секреты, которые стали известны на ходу.
+pub fn hide_more(new: impl IntoIterator<Item = String>) {
+    let mut all = SECRETS.write().unwrap_or_else(|e| e.into_inner());
+    for s in new {
+        if !all.contains(&s) {
+            all.push(s);
+        }
+    }
 }
 
 static RULES: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
@@ -59,7 +69,7 @@ static RULES: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
         // Имя и пароль в адресе
         (r"(://)[^/\s@]+@", "$1•••@"),
         (r#"(?i)\b([\w-]*(?:password|passkey|token|secret|api_?key|cookie|authorization)[\w-]*["']?\s*[:=]\s*["']?)[^\s"',;}&]+"#, "$1•••"),
-        (r"\b(dck_|v1\.)[\w-]+", "$1•••"),
+        (r"\b(dck_|dhb_|dhs_|dham_|dhd_|dhr_|v1\.)[\w-]+", "$1•••"),
     ]
     .into_iter()
     .filter_map(|(r, to)| Some((Regex::new(r).ok()?, to)))
@@ -100,7 +110,7 @@ fn random(word: &str) -> bool {
 /// Текст без секретов.
 pub fn clean(text: &str) -> String {
     let mut out = text.to_string();
-    for s in SECRETS.get().into_iter().flatten() {
+    for s in SECRETS.read().unwrap_or_else(|e| e.into_inner()).iter() {
         out = out.replace(s.as_str(), "•••");
     }
     for (rule, to) in RULES.iter() {
@@ -213,6 +223,7 @@ mod tests {
             ("code Zp-Yk_vQ-mN_sT-uW_xR-aB_cD-eF_gH-JkLmNoPqRs has many dashes", "Zp-Yk_vQ"),
             ("hash 0a1b2c3d4e5f60718293a4b5c6d7e8f901234567", "0a1b2c"),
             ("key dck_abc", "dck_abc"),
+            ("hub dhb_abc and dhs_def", "dhb_abc"),
         ] {
             assert!(!clean(text).contains(hidden), "{}", clean(text));
         }

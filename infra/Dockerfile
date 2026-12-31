@@ -24,6 +24,8 @@ FROM rust:1.100-slim-trixie AS server
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
+# Крейты DalyHub: копия, см. vendor/dalyhub/README.md
+COPY vendor ./vendor
 # Сети улучшения картинки вшиваются в сервер
 COPY apps/web/public/upscale ./apps/web/public/upscale
 # Фразы сервера вшиваются при сборке

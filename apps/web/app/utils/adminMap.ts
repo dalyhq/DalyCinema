@@ -11,7 +11,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   { id: 'following', icon: 'ph:binoculars', pages: [page('missing'), page('history')] },
   { id: 'plugins', icon: 'ph:puzzle-piece', pages: [page('plugins'), page('catalog', '/admin/plugins/catalog'), page('providers', '/admin/plugins/providers')] },
   { id: 'advice', icon: 'ph:thumbs-up', pages: [page('advice', '/admin/taste')] },
-  { id: 'settings', icon: 'ph:sliders-horizontal', pages: [page('general', '/admin/settings/general'), page('info', '/admin/settings/info'), page('playback', '/admin/settings/playback'), page('downloads', '/admin/settings/downloads'), page('webhooks'), page('push')] },
+  { id: 'settings', icon: 'ph:sliders-horizontal', pages: [page('general', '/admin/settings/general'), page('info', '/admin/settings/info'), page('playback', '/admin/settings/playback'), page('downloads', '/admin/settings/downloads'), page('hub'), page('webhooks'), page('push')] },
   { id: 'server', icon: 'ph:hard-drives', pages: [page('system'), page('problems'), page('jobs'), page('schedule'), page('flow'), page('logs'), page('audit'), page('keys'), page('backup')] },
 ]
 

@@ -35,6 +35,9 @@ pub enum AppError {
     Field { field: String, message: String },
     #[error("{message}")]
     Conflict { code: &'static str, message: String },
+    /// DalyHub: адрес и код вводит человек, а не дозвались — сам Хаб.
+    #[error("{message}")]
+    Hub { status: StatusCode, code: &'static str, message: &'static str },
     /// Кончился предел человека. `details` ложатся рядом с кодом: что уже играет, когда можно снова.
     #[error("{message}")]
     Limit { code: &'static str, message: String, details: serde_json::Value },
@@ -99,6 +102,7 @@ impl AppError {
             Self::NotFound | Self::Missing(_) => (StatusCode::NOT_FOUND, "not_found"),
             Self::BadRequest(_) | Self::Field { .. } => (StatusCode::BAD_REQUEST, "bad_request"),
             Self::Conflict { code, .. } | Self::Limit { code, .. } => (StatusCode::CONFLICT, *code),
+            Self::Hub { status, code, .. } => (*status, *code),
             Self::Stopped { code, .. } => (StatusCode::GONE, *code),
             Self::TooManyRequests => (StatusCode::TOO_MANY_REQUESTS, "too_many_requests"),
             Self::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, "unavailable"),

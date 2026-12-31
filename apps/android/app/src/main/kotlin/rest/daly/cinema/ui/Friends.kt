@@ -156,6 +156,12 @@ fun FriendsScreen() {
                     Toggle(L("Друзья видят, что я\u00A0смотрю"), me.settings.friendsSee ?: true, L("Что я\u00A0в\u00A0сети, что смотрю сейчас, мои просмотры и\u00A0что мне нравится.")) { on -> app.updateSettings(body("friendsSee" to on)) }
                 }
             }
+            // Старый сервер о ней не знает: включать нечего
+            me.settings.privateSession?.let { on ->
+                item("private") {
+                    Toggle(L("Приватная сессия"), on, L("Пока включена, друзья не\u00A0видят, что вы\u00A0смотрите. История и\u00A0«Продолжить» остаются.")) { app.updateSettings(body("privateSession" to it)) }
+                }
+            }
         }
     }
     if (adding) AddFriend(v?.link, v?.provider) { adding = false; app.go { model.load(app) } }

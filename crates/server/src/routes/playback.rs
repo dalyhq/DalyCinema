@@ -580,8 +580,12 @@ async fn report(st: &AppState, s: &Session, r: &Report) -> AppResult<()> {
     let position = r.position_ms.clamp(0, s.plan.duration_ms.max(0));
     let now = now_ms();
     let gap = now - s.reported_at.swap(now, Ordering::Relaxed);
-    let was_playing = s.playing.swap(r.state == "playing", Ordering::Relaxed);
+    let plays = r.state == "playing";
+    let was_playing = s.playing.swap(plays, Ordering::Relaxed);
     s.position_ms.store(position, Ordering::Relaxed);
+    if plays != was_playing {
+        st.hub.outbox.look();
+    }
     // Просмотр трейлера — не просмотр фильма
     if s.extra {
         return Ok(());
@@ -596,19 +600,25 @@ async fn report(st: &AppState, s: &Session, r: &Report) -> AppResult<()> {
                 beside = ARRAY(SELECT DISTINCT unnest(watch_log.beside || excluded.beside))",
         ).bind(s.log_id.unwrap_or(s.id)).bind(s.user_id).bind(s.title_id).bind(s.episode_id).bind(s.file_id).bind(r.audio_track_id.or(s.plan.selected_audio)).bind(&s.platform).bind(watched_ms).bind(done).bind(st.rooms.beside(s.user_id, s.title_id)).execute(&st.db).await?;
     }
+    if done || plays != was_playing {
+        st.hub.shelves(&[s.user_id]);
+    }
     // Открыли и тут же закрыли — это ещё не «начал смотреть»
     if position < 5_000 && !done && watched_ms == 0 {
         return Ok(());
     }
     // Самое начало не запоминается. Кто вернулся к началу уже начатого, тот начнёт сначала
     if !done && rules.too_early(position, s.plan.duration_ms) {
-        sqlx::query("UPDATE watch_state SET position_ms = 0, updated_at = now() WHERE user_id = $1 AND title_id = $2 AND episode_id IS NOT DISTINCT FROM $3 AND position_ms > 0")
+        sqlx::query(sqlx::AssertSqlSafe(format!("UPDATE watch_state SET position_ms = 0, private = private OR {PRIVATE}, updated_at = now() WHERE user_id = $1 AND title_id = $2 AND episode_id IS NOT DISTINCT FROM $3 AND position_ms > 0")))
             .bind(s.user_id).bind(s.title_id).bind(s.episode_id).execute(&st.db).await?;
         return Ok(());
     }
     let of = (s.user_id, s.title_id, s.episode_id);
     Ok(stopped(&st.db, of, s.file_id, (position, s.plan.duration_ms), done, 0).await?)
 }
+/// Приватная ли сейчас сессия у человека `$1`: просмотренное в ней друзья не увидят.
+pub const PRIVATE: &str = "coalesce((SELECT (settings->>'privateSession')::boolean FROM users WHERE id = $1), false)";
+
 /// Где остановились `ago_ms` назад. Место, поставленное с тех пор на другом устройстве, свежее и остаётся; досмотренное — досмотрено.
 pub async fn stopped(
     db: &sqlx::PgPool,
@@ -619,15 +629,16 @@ pub async fn stopped(
     ago_ms: i64,
 ) -> sqlx::Result<()> {
     // Две серии в одном файле досматриваются вместе
-    sqlx::query(
-        "INSERT INTO watch_state (user_id, title_id, episode_id, position_ms, duration_ms, watched, plays, updated_at)
-         SELECT $1, $2, x.id, CASE WHEN $6 THEN 0 ELSE $4 END, $5, $6, $6::int, now() - make_interval(secs => $8 / 1000.0)
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO watch_state (user_id, title_id, episode_id, position_ms, duration_ms, watched, plays, updated_at, private)
+         SELECT $1, $2, x.id, CASE WHEN $6 THEN 0 ELSE $4 END, $5, $6, $6::int, now() - make_interval(secs => $8 / 1000.0), {PRIVATE}
          FROM (SELECT $3::uuid AS id UNION SELECT fe.episode_id FROM file_episodes fe WHERE $6 AND $3 IS NOT NULL AND fe.file_id = $7) x
          ON CONFLICT (user_id, title_id, episode_id) DO UPDATE SET
              position_ms = CASE WHEN excluded.updated_at >= watch_state.updated_at THEN excluded.position_ms ELSE watch_state.position_ms END,
+             private = CASE WHEN excluded.updated_at >= watch_state.updated_at THEN excluded.private ELSE watch_state.private END,
              duration_ms = excluded.duration_ms, plays = watch_state.plays + ($6 AND (NOT watch_state.watched OR watch_state.position_ms > 0))::int,
-             watched = watch_state.watched OR $6, updated_at = greatest(excluded.updated_at, watch_state.updated_at)",
-    )
+             watched = watch_state.watched OR $6, updated_at = greatest(excluded.updated_at, watch_state.updated_at)"
+    )))
     .bind(user)
     .bind(title)
     .bind(episode)

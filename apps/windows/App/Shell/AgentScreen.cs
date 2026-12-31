@@ -6,15 +6,52 @@ namespace DalyCinema.Ui;
 static class AgentScreen {
     private static AppModel app => App.Now.Model;
 
-    public static UIElement Make(bool shared) {
+    public static UIElement Make(bool shared) => Live(() => app.Agents.Home.Rules, hub => hub ? Hub() : Own(shared));
+
+    /// <summary>Сервер подключён к DalyHub: этим компьютером распоряжается Хаб</summary>
+    private static UIElement Hub() {
+        HomeAgent Agent() => app.Agents.Home;
+        // Не имя дома: «Дом у озера не отвечает» — не о программе
+        const string hub = "DalyHub";
+        void Turn(bool on) => app.Go(async () => { if (!on) Agent().TurnOff(); else if (await Agent().TurnOn() is { } said) app.Say(said); });
+        UIElement State() => Live(() => {
+            var a = Agent();
+            var s = a.Status;
+            var act = s switch {
+                AgentStatus.Refused { Reason: AgentReason.BadToken } => TextButton(AgentText.Connect, () => Turn(true)).When(() => !Agent().Busy),
+                AgentStatus.Paused => TextButton(L("Продолжить"), () => Agent().Pause(false)),
+                _ => null,
+            };
+            var note = HomeText.Why(s, a.Seen?.Primary, hub) ?? (s is AgentStatus.Online && a.Seen is { Here: false, HostApp: { Length: > 0 } other } ? HomeText.Through(other) : null);
+            return Column(0, Row(12, Dot(s), Txt(AgentText.Status(s), 15).Grow(), act?.Margin(left: 0, right: -10)).Least(height: 50), note == null ? null : Txt(note, 13, color: Ink.Text3).Margin(left: 22, bottom: 10), Hair());
+        });
+        return Screen(HomeText.Title, () => Column(0,
+            Toggle(AgentText.Use, () => Agent().Enabled, Turn, enabled: () => !Agent().Busy),
+            Live(() => Agent().Status is not AgentStatus.Off, on => on ? State() : null),
+            Live(() => FormNote(Agent().Foreign ? HomeText.Foreign : HomeText.About)),
+            Live(() => Agent().Enabled, on => !on ? null : Column(0,
+                FormHead(AgentText.Access), Toggle(AgentText.Home, () => Agent().HomeNetwork, Agent().AllowHomeNetwork), Toggle(AgentText.Computer, () => Agent().ThisComputer, Agent().AllowThisComputer), FormNote(AgentText.AccessNote),
+                AtLogin()))), column: Metrics.Column);
+    }
+
+    private static UIElement AtLogin() {
+        var place = Here<Place>();
+        var (login, blocked) = (new State<bool>(Startup.On), new State<bool>(Startup.Blocked));
+        void Look() => (login.Value, blocked.Value) = (Startup.On, Startup.Blocked);
+        // Автозапуск меняют и в параметрах Windows
+        Launch(() => place.Shown && App.Now.Window.Front, async (here, ct) => { while (here) { Look(); await Task.Delay(15_000, ct); } });
+        return Column(0,
+            Toggle(L("Запускать при входе в\u00A0систему"), () => login.Value && !blocked.Value, v => { Startup.Set(v); Look(); }, enabled: () => !blocked.Value).Margin(top: 24),
+            Live(() => blocked.Value ? FormRow(L("Разрешите запуск в\u00A0параметрах Windows"), () => _ = Windows.System.Launcher.LaunchUriAsync(new("ms-settings:startupapps"))) : null),
+            FormNote(L("Окно не\u00A0откроется: DalyCinema появится только значком у\u00A0часов.")));
+    }
+
+    private static UIElement Own(bool shared) {
         AgentModel Agent() => app.Agents.Of(shared);
         var place = Here<Place>();
         var kind = Agent().Kind;
-        var (login, blocked) = (new State<bool>(), new State<bool>());
-        void Look() => (login.Value, blocked.Value) = (Startup.On, Startup.Blocked);
-        Look();
-        // Источники отмечают на сайте, рядом с открытым приложением; автозапуск — в параметрах Windows
-        Launch(() => place.Shown && App.Now.Window.Front, async (here, ct) => { while (here) { Look(); await app.Agents.Of(shared).Refresh(); await Task.Delay(15_000, ct); } });
+        // Источники отмечают на сайте, рядом с открытым приложением
+        Launch(() => place.Shown && App.Now.Window.Front, async (here, ct) => { while (here) { await app.Agents.Of(shared).Refresh(); await Task.Delay(15_000, ct); } });
         return Screen(AgentText.Title(kind), () => Live(() => Agent().Enabled || (shared ? app.Me?.CanShareAgent : app.Me?.CanOwnAgent) == true, can => !can
             ? MessageView(Ic.computer, AgentText.Title(kind), shared ? L("Общего агента подключает администратор сервера.") : L("Администратор этого сервера не\u00A0разрешил подключать свои компьютеры."))
             : Column(0,
@@ -25,9 +62,7 @@ static class AgentScreen {
                     // Отказали — через этот компьютер никто и не ходит
                     !shared ? null : Through(Agent).ShowIf(() => Agent().Status is not AgentStatus.Refused),
                     !shared ? null : Column(0, FormHead(AgentText.Access), Toggle(AgentText.Home, () => Agent().HomeNetwork, Agent().AllowHomeNetwork), Toggle(AgentText.Computer, () => Agent().ThisComputer, Agent().AllowThisComputer), FormNote(AgentText.AccessNote)),
-                    Toggle(L("Запускать при входе в\u00A0систему"), () => login.Value && !blocked.Value, v => { Startup.Set(v); Look(); }, enabled: () => !blocked.Value).Margin(top: 24),
-                    Live(() => blocked.Value ? FormRow(L("Разрешите запуск в\u00A0параметрах Windows"), () => _ = Windows.System.Launcher.LaunchUriAsync(new("ms-settings:startupapps"))) : null),
-                    FormNote(L("Окно не\u00A0откроется: DalyCinema появится только значком у\u00A0часов.")))))), column: Metrics.Column);
+                    AtLogin())))), column: Metrics.Column);
     }
 
     private static void Turn(AgentModel a, bool on) => app.Go(async () => {

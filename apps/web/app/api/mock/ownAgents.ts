@@ -1,5 +1,6 @@
 import type { OwnAgents, OwnComputer } from '~/api/types'
 import { ApiFailure } from '~/api/client'
+import { hubOwn } from './hub'
 
 /** ?computers=0…5 — сколько своих компьютеров; programs=none — сервер готовых программ не раздаёт */
 const query = new URLSearchParams(location.search)
@@ -13,7 +14,7 @@ const programs: OwnAgents['programs'] = query.get('programs') === 'none'
 const find = (id: string) => { const c = computers.find(c => c.id === id); if (!c) throw new ApiFailure(404, 'not_found', 'не найдено'); return c }
 
 export const ownAgentRoutes: [string, RegExp, (m: string[], q: URLSearchParams, b: Record<string, unknown>) => unknown][] = [
-  ['GET', /^\/me\/agents$/, (): OwnAgents => ({ allowed: true, max: 5, computers: [...computers].sort((a, b) => Number(b.main) - Number(a.main)), shared: { online: true, lastSeenAt: ago(0) }, programs })],
+  ['GET', /^\/me\/agents$/, (): OwnAgents => ({ allowed: true, max: 5, computers: [...computers].sort((a, b) => Number(b.main) - Number(a.main)), shared: { online: true, lastSeenAt: ago(0) }, programs, hub: hubOwn() })],
   ['POST', /^\/me\/agents\/code$/, () => ({ code: 'KQ7M2XPD', expiresAt: ago(-10) })],
   ['PATCH', /^\/me\/agents\/(.+)$/, (m, _, b) => { find(m[1]!); computers = computers.map(c => ({ ...c, main: !!b.main && c.id === m[1] })) }],
   ['DELETE', /^\/me\/agents\/(.+)$/, (m) => { find(m[1]!); computers = computers.filter(c => c.id !== m[1]) }],

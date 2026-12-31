@@ -404,6 +404,11 @@
       "token": "Home agent token issued",
       "off": "Home agent disconnected"
     },
+    "hub": {
+      "pair": "DalyHub connected",
+      "move": "People moved to signing in through DalyHub",
+      "off": "DalyHub disconnected"
+    },
     "webhook": {
       "add": "Webhook “{name}” added",
       "edit": "Webhook “{name}” changed",
@@ -862,6 +867,39 @@
       "day": "Afternoon",
       "evening": "Evening",
       "night": "Night"
+    }
+  },
+  "hub": {
+    "watching": "Watching “{title}”",
+    "paused": "Paused: “{title}”",
+    "episode": "Season {season}, episode {n}",
+    "special": "Special {n}",
+    "minute": "minute {n}",
+    "pause": "paused",
+    "kind": {
+      "movie": "Movie",
+      "series": "Series",
+      "anime": "Anime",
+      "animeMovie": "Anime movie"
+    },
+    "news": {
+      "one": "New episode of “{title}”: {episode}",
+      "many": "New episodes of “{title}”"
+    },
+    "part": {
+      "db": "Database",
+      "torrents": "Downloads",
+      "sources": "Sources",
+      "jobs": "Background tasks"
+    },
+    "note": {
+      "sources": "{n} source is not responding | {n} sources are not responding",
+      "jobs": "{n} task failed | {n} tasks failed",
+      "silent": "not responding"
+    },
+    "disk": {
+      "media": "Media library",
+      "data": "Server data"
     }
   }
 }

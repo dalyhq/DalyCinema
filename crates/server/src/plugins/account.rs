@@ -301,8 +301,8 @@ pub fn values(p: &Plugin, st: &AppState, account: &Account) -> (Map<String, Valu
 pub fn road(st: &AppState, p: &Plugin, account: &Account, signer: &Account) -> Option<Arc<Line>> {
     let own = account.person.filter(|_| account.own_agent && signer.person.is_some() && keeps_no_secrets(st, p));
     match own {
-        Some(user) => Some(st.agent.only_own(user, &p.about.name)),
-        None => p.via_agent.then(|| st.agent.line(&p.about.name)),
+        Some(user) => Some(st.own_agent(user, &p.about.name)),
+        None => p.via_agent.then(|| st.shared_agent(&p.about.name)),
     }
 }
 /// Общих секретов у плагина нет. С ними через чужой компьютер ходить нельзя: его хозяин их прочитал бы.

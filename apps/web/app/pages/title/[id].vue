@@ -214,6 +214,7 @@ const jump = (hash: string) => document.getElementById(hash)?.scrollIntoView({ b
         <RecallLine v-if="target" :target="target" :title="data.title" />
         <Overview v-if="data.overview" :key="data.id" :text="data.overview" />
         <PrefsLine v-model="selection" v-model:open="prefsOpen" :title-id="id" :series="data.kind === 'series'" :versions="data.versions" :prefs="data.prefs" />
+        <SoundtrackChip :title-id="id" />
       </div>
     </section>
     <div id="prefs-slot" />

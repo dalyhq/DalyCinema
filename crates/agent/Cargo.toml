@@ -9,6 +9,8 @@ description = "Домашний агент: ходит на сайты исто�
 
 [dependencies]
 dalycinema-indexers = { path = "../indexers" }
+# Агент DalyHub, общий с DalyWave: копия из репозитория DalyHub (make hub-sync)
+daly-agent = { path = "../../vendor/dalyhub/agent" }
 
 anyhow = "1"
 bytes = "1"

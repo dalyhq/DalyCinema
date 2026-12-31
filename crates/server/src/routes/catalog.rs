@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use sqlx::{PgPool, Postgres, types::Json as Db};
 use uuid::Uuid;
 
-use super::{anime, files, films, filters, follow, like, marks, recall, requests, tracks};
+use super::{anime, files, films, filters, follow, like, marks, playback::PRIVATE, recall, requests, tracks};
 use crate::{
     AppState, access,
     auth::{User, Viewer, merge},
@@ -349,26 +349,29 @@ struct SearchQuery {
     q: String,
 }
 async fn search(State(st): State<AppState>, Viewer(u): Viewer, Query(SearchQuery { q }): Query<SearchQuery>) -> AppResult<Json<Value>> {
-    let q = q.trim();
+    let (ids, episodes, people) = lookup(&st, &u, q.trim()).await?;
+    Ok(Json(json!({"titles": cards(&st.db, &u, &ids).await?, "episodes": episodes, "people": people})))
+}
+/// Поиск по своему: тайтлы по порядку, серии и люди. Не нашлось наверняка — самое похожее.
+pub(super) async fn lookup(st: &AppState, u: &User, q: &str) -> AppResult<(Vec<Uuid>, Vec<Value>, Vec<Value>)> {
     if q.is_empty() {
-        return Ok(Json(json!({"titles": [], "episodes": [], "people": []})));
+        return Ok(Default::default());
     }
     let attempts = spelling::attempts(q);
     let mut weak: Vec<Uuid> = Vec::new();
     for asked in &attempts {
-        let found = titles_like(&st, &u, asked).await?;
-        let (episodes, people) = others_like(&st, &u, &asked.text).await?;
+        let found = titles_like(st, u, asked).await?;
+        let (episodes, people) = others_like(st, u, &asked.text).await?;
         // Похожесть по кускам слов подбирает и случайное: с ней ещё стоит попробовать иначе
         let sure = found.first().is_some_and(|t| t.1 >= 1.0) || !episodes.is_empty() || !people.is_empty();
         let ids = found.into_iter().map(|t| t.0);
         if sure {
-            let ids: Vec<Uuid> = ids.collect();
-            return Ok(Json(json!({"titles": cards(&st.db, &u, &ids).await?, "episodes": episodes, "people": people})));
+            return Ok((ids.collect(), episodes, people));
         }
         weak.extend(ids);
     }
     let names: Vec<(Uuid, Vec<String>)> =
-        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT t.id, t.search_names FROM titles t WHERE {}", visible(&u))))
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT t.id, t.search_names FROM titles t WHERE {}", visible(u))))
             .fetch_all(&st.db)
             .await?;
     let far = spelling::far(&attempts[0].text);
@@ -381,7 +384,7 @@ async fn search(State(st): State<AppState>, Viewer(u): Viewer, Query(SearchQuery
         }
     }
     ids.truncate(20);
-    Ok(Json(json!({"titles": cards(&st.db, &u, &ids).await?, "episodes": [], "people": []})))
+    Ok((ids, vec![], vec![]))
 }
 
 /// Своё для общего поиска: только то, в чём запрос узнаётся наверняка.
@@ -733,18 +736,20 @@ async fn watched(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<U
     };
     if b.watched {
         sqlx::query(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO watch_state (user_id, title_id, episode_id, watched, position_ms, plays) SELECT $1, $2, x.id, $3, 0, 1 FROM ({source}) x WHERE $4::int IS NULL OR true OR $5::uuid IS NULL
-             ON CONFLICT (user_id, title_id, episode_id) DO UPDATE SET watched = $3, position_ms = 0, plays = greatest(watch_state.plays, 1), updated_at = now()"
+            "INSERT INTO watch_state (user_id, title_id, episode_id, watched, position_ms, plays, private) SELECT $1, $2, x.id, $3, 0, 1, {PRIVATE} FROM ({source}) x WHERE $4::int IS NULL OR true OR $5::uuid IS NULL
+             ON CONFLICT (user_id, title_id, episode_id) DO UPDATE SET watched = $3, position_ms = 0, private = excluded.private, plays = greatest(watch_state.plays, 1), updated_at = now()"
         ))).bind(u.id).bind(id).bind(true).bind(b.season).bind(b.episode_id).execute(&st.db).await?;
     } else {
         sqlx::query("DELETE FROM watch_state w WHERE user_id = $1 AND title_id = $2 AND ($4::uuid IS NULL OR episode_id = $4) AND ($3::int IS NULL OR episode_id IN (SELECT id FROM episodes WHERE title_id = $2 AND season = $3))")
             .bind(u.id).bind(id).bind(b.season).bind(b.episode_id).execute(&st.db).await?;
     }
+    st.hub.shelves(&[u.id]);
     Ok(StatusCode::NO_CONTENT)
 }
 async fn hide(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<Uuid>) -> AppResult<StatusCode> {
     access::title(&st.db, &u, id).await?;
     sqlx::query("INSERT INTO user_titles (user_id, title_id, hidden) VALUES ($1,$2,true) ON CONFLICT (user_id, title_id) DO UPDATE SET hidden = true").bind(u.id).bind(id).execute(&st.db).await?;
+    st.hub.shelves(&[u.id]);
     Ok(StatusCode::NO_CONTENT)
 }
 

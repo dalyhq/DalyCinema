@@ -95,10 +95,14 @@ final class AppModel {
     /// Личный: ходит только за хозяина этого входа. Живёт рядом с общим
     let ownAgent: AgentModel
     var agents: [AgentModel] { [agent, ownAgent] }
+    /// Агент DalyHub, один на все приложения Daly. Сервер подключён к Хабу — он вместо прежних двух
+    let homeAgent: HomeAgent
     #if SELF_UPDATE
     let updates = Updates()
     #endif
-    init(agent: AgentModel = AgentModel(), ownAgent: AgentModel = AgentModel(.own)) { (self.agent, self.ownAgent) = (agent, ownAgent) }
+    init(agent: AgentModel = AgentModel(), ownAgent: AgentModel = AgentModel(.own), homeAgent: HomeAgent = HomeAgent()) {
+        (self.agent, self.ownAgent, self.homeAgent) = (agent, ownAgent, homeAgent)
+    }
     #endif
     /// «В подборку»: открыто для этого тайтла
     var collecting: TitleCard?
@@ -177,6 +181,7 @@ final class AppModel {
     private func attachAgent() {
         #if os(macOS)
         for a in agents { a.attach(self) }
+        homeAgent.attach(self)
         #endif
     }
 
@@ -283,6 +288,7 @@ final class AppModel {
             sharePass(me)
             #if os(macOS)
             for a in agents { a.check(me) }
+            Task { await homeAgent.check(me) }
             #endif
             #if !os(tvOS)
             downloads.connected(me)
@@ -301,6 +307,7 @@ final class AppModel {
         do {
             let me: Me = try await api.get("/api/me")
             for a in agents { a.check(me) }
+            await homeAgent.check(me)
         } catch APIError.unauthorized { handle(APIError.unauthorized) } catch {}
     }
     #endif
@@ -411,6 +418,7 @@ final class AppModel {
         shelves.clear()
         #if os(macOS)
         for a in agents { a.forget() }
+        homeAgent.forget()
         #endif
     }
 

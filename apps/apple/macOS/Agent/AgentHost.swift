@@ -12,8 +12,9 @@ extension AgentRunning { func left() async {} }
 
 /// Держит помощника запущенным: упал — поднимает с нарастающей паузой.
 /// Токен уходит только в stdin. Умрёт приложение — канал закроется, и помощник выйдет сам.
+/// Один и тот же файл ведёт и агента этого сервера (`run`), и агента DalyHub (`hub`).
 @MainActor
-final class AgentHost: AgentRunning {
+final class AgentHost: AgentRunning, HomeRunning {
     /// Помощник, собранный вместе с приложением (`scripts/agent.sh`)
     static var bundled: URL? {
         let u = Bundle.main.bundleURL.appending(path: "Contents/Helpers/dalycinema-agent")
@@ -31,6 +32,7 @@ final class AgentHost: AgentRunning {
     #endif
 
     var onEvent: ((AgentEvent) -> Void)?
+    var onLine: ((String) -> Void)?
     private let binary: URL
     private let pauses: [Duration]
     /// Проработал столько — следующее падение снова считается первым
@@ -38,7 +40,9 @@ final class AgentHost: AgentRunning {
 
     private final class Run { let process = Process(); let input = Pipe(); let output = Pipe() }
     private var run: Run?
-    private var config: AgentConfig?
+    private var job: (arguments: [String], line: Data)?
+    /// Сказано, пока помощник ещё не запущен
+    private var waiting: [Data] = []
     /// Уже отпущен, но ещё выходит
     private var leaving: Process?
     private var failures = 0
@@ -49,17 +53,22 @@ final class AgentHost: AgentRunning {
         (self.binary, self.pauses, self.steady) = (binary, pauses, steady)
     }
 
-    func start(_ config: AgentConfig) {
+    func start(_ config: AgentConfig) { start(["run", "--stdio"], config.line) }
+    func start(_ arguments: [String], _ line: Data) {
         stop()
-        self.config = config
+        job = (arguments, line)
         failures = 0
         launch()
+    }
+    func send(_ line: Data) {
+        if let run { try? run.input.fileHandleForWriting.write(contentsOf: line) } else if job != nil { waiting.append(line) }
     }
 
     func stop() {
         again?.cancel()
         again = nil
-        config = nil
+        job = nil
+        waiting = []
         guard let r = run else { return }
         run = nil
         try? r.input.fileHandleForWriting.write(contentsOf: AgentConfig.stop)
@@ -78,7 +87,7 @@ final class AgentHost: AgentRunning {
     func left() async { while let p = leaving, p.isRunning { try? await Task.sleep(for: .milliseconds(20)) } }
 
     private func launch() {
-        guard let config else { return }
+        guard let job else { return }
         // Прежний успел бы подключиться вслед за новым и занять его место на сервере
         if let p = leaving, p.isRunning {
             again = Task {
@@ -90,7 +99,7 @@ final class AgentHost: AgentRunning {
         leaving = nil
         let r = Run(), p = r.process
         p.executableURL = binary
-        p.arguments = ["run", "--stdio"]
+        p.arguments = job.arguments
         // Из среды — ничего своего: в ней могли оказаться чужие ключи и прокси
         p.environment = ["HOME": NSHomeDirectory(), "TMPDIR": NSTemporaryDirectory()]
         p.standardInput = r.input
@@ -113,11 +122,15 @@ final class AgentHost: AgentRunning {
         run = r
         let born = ContinuousClock.now
         onEvent?(.state(.connecting, nil))
-        try? r.input.fileHandleForWriting.write(contentsOf: config.line)
+        for line in [job.line] + waiting { try? r.input.fileHandleForWriting.write(contentsOf: line) }
+        waiting = []
         Task {
             var lines = LineCutter()
             for await d in chunks {
-                for e in lines.add(d).compactMap(AgentEvent.init(line:)) where run === r { onEvent?(e) }
+                for line in lines.add(d) where run === r {
+                    onLine?(line)
+                    if let e = AgentEvent(line: line) { onEvent?(e) }
+                }
             }
             // Сначала дочитано последнее слово, потом разбираемся, почему вышел
             for await _ in exits {}

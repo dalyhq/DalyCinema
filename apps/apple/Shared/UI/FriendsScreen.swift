@@ -115,23 +115,32 @@ struct FriendsScreen: View {
                 Rows(title: L("Ждём ответа"), items: v.outgoing) { p in
                     Face(name: p.name, url: p.avatarUrl, note: Format.ago(p.since)) { Button(L("Отозвать")) { drop(p.id) }.buttonStyle(TextButtonStyle(quiet: true)).disabled(busy) }
                 }
-                if let me = app.me {
-                    Toggle(isOn: Binding { me.settings.friendsSee ?? true } set: { on in Task { await app.updateSettings(JSONBody(["friendsSee": .bool(on)])) } }) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(L("Друзья видят, что я\u{00A0}смотрю")).font(.onest(15, .medium)).foregroundStyle(Color.text1)
-                            Text(L("Что я\u{00A0}в\u{00A0}сети, что смотрю сейчас, мои просмотры и\u{00A0}что мне нравится.")).font(.onest(13, relativeTo: .footnote)).foregroundStyle(Color.text3)
+                if let s = app.me?.settings {
+                    VStack(alignment: .leading, spacing: 22 * Metrics.scale) {
+                        choice("friendsSee", s.friendsSee ?? true, L("Друзья видят, что я\u{00A0}смотрю"), L("Что я\u{00A0}в\u{00A0}сети, что смотрю сейчас, мои просмотры и\u{00A0}что мне нравится."))
+                        // Старый сервер о ней не знает: включать нечего
+                        if let on = s.privateSession {
+                            choice("privateSession", on, L("Приватная сессия"), L("Пока включена, друзья не\u{00A0}видят, что вы\u{00A0}смотрите. История и\u{00A0}«Продолжить» остаются."))
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .tint(.amber)
-                    #if os(macOS)
-                    .toggleStyle(.switch)
-                    #endif
                 }
             }
             .frame(maxWidth: 720 * Metrics.scale, alignment: .leading).padding(.horizontal, Metrics.pad).padding(.vertical, 16).frame(maxWidth: .infinity)
         }
         .tvEdges()
+    }
+    private func choice(_ key: String, _ on: Bool, _ name: String, _ note: String) -> some View {
+        Toggle(isOn: Binding { on } set: { new in Task { await app.updateSettings(JSONBody([key: .bool(new)])) } }) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(.onest(15, .medium)).foregroundStyle(Color.text1)
+                Text(note).font(.onest(13, relativeTo: .footnote)).foregroundStyle(Color.text3)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .tint(.amber)
+        #if os(macOS)
+        .toggleStyle(.switch)
+        #endif
     }
     private func note(_ v: FriendList) -> String? {
         let name = v.provider ?? L("провайдер входа")

@@ -21,10 +21,13 @@ sealed class Tray : IDisposable {
         var look = new Class { Size = Marshal.SizeOf<Class>(), Proc = Marshal.GetFunctionPointerForDelegate(proc), Instance = GetModuleHandle(null), Name = "DalyCinemaTray" };
         RegisterClassEx(ref look);
         window = CreateWindowEx(0, look.Name, "DalyCinema", 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, look.Instance, IntPtr.Zero);
-        owner = new Owner(null, () => Effect(() => { _ = app.Language; var s = Overall(app.Agents.Running); return (app.Agents.On, s is AgentStatus.Online, s.IsTrouble, $"DalyCinema: {AgentText.Status(s).ToLower()}"); }, k => Show(k.Item1, k.Item2, k.Item3, k.Item4)));
+        owner = new Owner(null, () => Effect(() => { _ = app.Language; var s = Overall(app.Agents); return (app.Agents.On, s is AgentStatus.Online, s.IsTrouble, $"DalyCinema: {AgentText.Status(s).ToLower()}"); }, k => Show(k.Item1, k.Item2, k.Item3, k.Item4)));
     }
-    /// <summary>Значок один на двоих: беда любого видна, иначе хватает того, кто на связи</summary>
-    private static AgentStatus Overall(IReadOnlyList<AgentModel> on) => (on.FirstOrDefault(a => a.Status.IsTrouble) ?? on.FirstOrDefault(a => a.Status is AgentStatus.Online) ?? on.FirstOrDefault())?.Status ?? new AgentStatus.Off();
+    /// <summary>Значок один на всех: беда любого видна, иначе хватает того, кто на связи</summary>
+    private static AgentStatus Overall(Agents all) {
+        var on = all.Running.Select(a => a.Status).Concat(all.Home.Holds ? [all.Home.Status] : []).ToList();
+        return on.FirstOrDefault(s => s.IsTrouble) ?? on.FirstOrDefault(s => s is AgentStatus.Online) ?? on.FirstOrDefault() ?? new AgentStatus.Off();
+    }
 
     private void Show(bool on, bool alive, bool trouble, string words) {
         (wanted, tip) = (on, words);
@@ -68,12 +71,16 @@ sealed class Tray : IDisposable {
         void Line(string? text, Action? run = null) { runs.Add(run); AppendMenu(menu, text == null ? 0x800u : run == null ? 0x3u : 0, (nuint)runs.Count, text); }
         var on = app.Agents.Running;
         foreach (var a in on) Line($"{AgentText.Title(a.Kind)}: {AgentText.Status(a.Status).ToLower()}");
+        var home = app.Agents.Home;
+        if (home.Holds) Line($"{HomeText.Title}: {AgentText.Status(home.Status).ToLower()}");
         Line(null);
         Line(L("Открыть DalyCinema"), App.Now.Window.Summon);
         // Отказали — приостанавливать нечего, что делать, сказано в настройках
         var alive = on.Where(a => !a.Status.IsTrouble).ToList();
-        if (alive.Any(a => a.Status is not AgentStatus.Paused)) Line(L("Приостановить"), () => alive.ForEach(a => a.Pause(true)));
-        else if (alive.Count > 0) Line(L("Продолжить"), () => alive.ForEach(a => a.Pause(false)));
+        var here = home.Holds && !home.Status.IsTrouble;
+        void Pause(bool on) { alive.ForEach(a => a.Pause(on)); if (here) home.Pause(on); }
+        if (alive.Any(a => a.Status is not AgentStatus.Paused) || here && home.Status is not AgentStatus.Paused) Line(L("Приостановить"), () => Pause(true));
+        else if (alive.Count > 0 || here) Line(L("Продолжить"), () => Pause(false));
         Line(null);
         Line(L("Завершить DalyCinema"), App.Now.Quit);
         // Иначе меню не закроется от нажатия мимо

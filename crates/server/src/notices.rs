@@ -212,13 +212,14 @@ pub async fn tell(st: &AppState, to: &[Uuid], e: Event) {
     let sent = async {
         let to = allowed(&st.db, e.title, to).await?;
         sqlx::query("INSERT INTO notifications (user_id, kind, title_id, data) SELECT u, $2, $3, $4 FROM unnest($1::uuid[]) u")
-            .bind(to)
+            .bind(&to)
             .bind(e.kind)
             .bind(e.title)
             .bind(Json(&e.data))
             .execute(&st.db)
             .await?;
         st.live.poke();
+        crate::hub::outbox::notice(st, &to, &e).await;
         AppResult::Ok(())
     };
     match sent.await {
@@ -367,10 +368,13 @@ pub async fn new_episodes(st: &AppState) -> AppResult<()> {
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext('new_episodes'))").execute(&mut *tx).await?;
     // Озвучка — первой: кому сказали о ней, тому просто «новая серия» уже не нужна
     let news = dubs::news(&mut tx).await?;
+    // Уходят в DalyHub, когда всё сохранено
+    let mut letters = Vec::new();
     for n in &news {
         let to = allowed(&st.db, Some(n.title_id), &[n.user_id]).await?;
         let data = Data { episodes: n.episodes(), studio: Some(n.studio.clone()), release: !n.here, ..Data::default() };
         put(&mut tx, &to, n.title_id, &data).await?;
+        letters.push((to, Event { kind: Kind::Episode, title: Some(n.title_id), data }));
     }
     let fresh: Vec<(Uuid, bool, Vec<i32>, Vec<i32>)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "WITH new AS (UPDATE episodes e SET announced = true WHERE {ARRIVED} RETURNING title_id, season, number)
@@ -398,7 +402,9 @@ pub async fn new_episodes(st: &AppState) -> AppResult<()> {
             left.entry(rest).or_default().push(*u);
         }
         for (episodes, to) in left.into_iter().filter(|l| !l.0.is_empty()) {
-            put(&mut tx, &to, title, &Data { episodes, ..Data::default() }).await?;
+            let data = Data { episodes, ..Data::default() };
+            put(&mut tx, &to, title, &data).await?;
+            letters.push((to, Event { kind: Kind::Episode, title: Some(title), data }));
         }
         // Положили целый сериал, которого никто не ждал, — вебхукам это тоже не новость
         if known || !to.is_empty() {
@@ -408,6 +414,10 @@ pub async fn new_episodes(st: &AppState) -> AppResult<()> {
     tx.commit().await?;
     if !events.is_empty() || !news.is_empty() {
         st.live.poke();
+    }
+    for (to, e) in &letters {
+        st.hub.shelves(to);
+        crate::hub::outbox::notice(st, to, e).await;
     }
     for e in events {
         webhooks::fire(st, e);

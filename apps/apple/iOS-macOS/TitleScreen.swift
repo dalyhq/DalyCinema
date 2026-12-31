@@ -3,6 +3,7 @@ import SwiftUI
 struct TitleScreen: View {
     var card: TitleCard?
     @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
     @State private var model: TitleModel
     @State private var tracks = false
     @State private var plugins = PluginActions()
@@ -28,6 +29,7 @@ struct TitleScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.page)
         .task(id: app.version(of: model.id)) { await model.load(app) }
+        .task(id: model.value?.id) { await model.loadSoundtrack(app) }
         #if os(iOS) || os(visionOS)
         .toolbarBackground(.hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
@@ -109,7 +111,10 @@ struct TitleScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 ScoreAsk(model: model)
                 now(c)
-                if let v = model.version, !v.audio.isEmpty { prefs(v) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 28) { sound }
+                    VStack(alignment: .leading, spacing: 0) { sound }
+                }
             }
         }
         .padding(.top, compact ? 16 : 8)
@@ -154,6 +159,34 @@ struct TitleScreen: View {
             PluginMenuItems(actions: plugins) { await model.load(app) }
         } label: { RowActionLabel(symbol: "ellipsis", text: L("Ещё"), compact: compact) }
             .menuStyleQuiet().tint(.text1).disabled(model.value == nil).accessibilityLabel(L("Ещё")).help(L("Ещё"))
+    }
+
+    @ViewBuilder private var sound: some View {
+        if let v = model.version, !v.audio.isEmpty { prefs(v) }
+        if let s = model.soundtrack, s.app != nil || s.web != nil { soundtrack(s) }
+    }
+    /// Саундтрек в DalyWave: такая же тихая строка
+    private func soundtrack(_ s: Soundtrack) -> some View {
+        Button { listen(s) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "music.note").foregroundStyle(Color.text3)
+                Text(L("Саундтрек в\u{00A0}DalyWave")).lineLimit(1)
+                Image(systemName: "arrow.up.right").imageScale(.small).foregroundStyle(Color.text3)
+            }
+            .font(.onest(14, relativeTo: .subheadline)).foregroundStyle(Color.text2).frame(minHeight: 44).contentShape(.rect)
+        }
+        .buttonStyle(PlainPress()).help(s.name)
+        .accessibilityLabel(L("Саундтрек в\u{00A0}DalyWave")).accessibilityValue(s.name)
+    }
+    /// Приложение DalyWave, а если его нет — страница в браузере
+    private func listen(_ s: Soundtrack) {
+        let page = { if let web = s.web { openURL(web) } }
+        guard let link = s.app else { return page() }
+        #if os(macOS)
+        // Ссылку без хозяина Mac встретил бы своим окном «Нет приложения»
+        if NSWorkspace.shared.urlForApplication(toOpen: link) == nil { return page() }
+        #endif
+        openURL(link) { opened in if !opened { page() } }
     }
 
     /// Озвучка, субтитры и версия: одна строка без рамки

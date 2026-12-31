@@ -227,7 +227,7 @@ async fn by_people(st: &AppState, s: &ServerSettings) -> sqlx::Result<Vec<Questi
     out.extend(themes.into_iter().map(|t| (format!("theme:{t}"), 30, Ask::Theme(t))));
     // Тому, у кого ограничен возраст, подборки для всех почти не годятся
     let ages: Vec<i32> =
-        sqlx::query_scalar("SELECT DISTINCT max_age FROM users WHERE max_age IS NOT NULL AND blocked_at IS NULL").fetch_all(&st.db).await?;
+        sqlx::query_scalar("SELECT DISTINCT least(max_age, hub_max_age) FROM users WHERE least(max_age, hub_max_age) IS NOT NULL AND blocked_at IS NULL AND NOT hub_closed").fetch_all(&st.db).await?;
     for age in ages {
         let limit = age.to_string();
         for page in ["1", "2", "3"] {

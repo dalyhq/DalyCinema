@@ -59,6 +59,11 @@ impl Circle {
     fn turn(&self, id: Uuid) -> Turn {
         self.turns.lock().unwrap_or_else(|e| e.into_inner()).entry(id).or_default().clone()
     }
+    /// Сменился сам провайдер.
+    pub fn forget_all(&self) {
+        self.turns.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.links.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
     pub fn forget(&self, people: &[Uuid]) {
         self.turns.lock().unwrap_or_else(|e| e.into_inner()).retain(|id, _| !people.contains(id));
         self.links.lock().unwrap_or_else(|e| e.into_inner()).retain(|id, _| !people.contains(id));
@@ -67,7 +72,7 @@ impl Circle {
 
 /// Человек у провайдера. Нет — вошёл без него, и дружит только здесь.
 async fn account(st: &AppState, id: Uuid) -> AppResult<Option<(Arc<Oidc>, String, String)>> {
-    let Some(oidc) = st.oidc.clone() else { return Ok(None) };
+    let Some(oidc) = st.oidc() else { return Ok(None) };
     let row: Option<(String, String)> =
         sqlx::query_as("SELECT issuer, subject FROM users WHERE id = $1 AND issuer IS NOT NULL AND subject IS NOT NULL")
             .bind(id)
@@ -313,7 +318,7 @@ async fn share(st: &AppState, me: Uuid) -> AppResult<()> {
 
 /// Сверяет списки тех, кто сейчас на связи: о запросе в друзья узнают, не открывая страницы.
 pub async fn refresh(st: AppState) {
-    if st.oidc.is_none() {
+    if st.oidc().is_none() {
         return;
     }
     for id in st.live.people() {

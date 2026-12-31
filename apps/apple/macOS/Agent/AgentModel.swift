@@ -126,7 +126,7 @@ final class AgentModel {
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         activity = nil
         if let server { vault.write(nil, server.absoluteString) }
-        let last = app?.agents.allSatisfy { $0 === self || !$0.enabled } ?? true
+        let last = app.map { a in a.agents.allSatisfy { $0 === self || !$0.enabled } && !a.homeAgent.enabled } ?? true
         if mine != nil, last, SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() }
         for k in [key.paused, key.home, key.computer] { defaults.removeObject(forKey: k) }
         (mine, info, sources, asking) = (nil, nil, nil, nil)

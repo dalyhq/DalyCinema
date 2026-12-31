@@ -61,6 +61,7 @@ actor MockTransport: Transport {
     private static let staff = UserDefaults.standard.bool(forKey: "staff")
     init(scenario: String) {
         self.scenario = scenario
+        if scenario != "old" { settings["privateSession"] = false }
         pushed = scenario == "pushed" ? [Self.phone, ["id": "3", "name": "Chrome, Mac", "platform": "web", "current": false, "lastSeenAt": "2026-12-21T21:10:00Z"]] : []
         social = MockSocial(downloader: scenario == "downloader" || scenario == "nosources" || Self.staff)
         if scenario == "room" { room = MockRoom(id: Self.roomId, titleId: "saito", episode: "saito-2-3", mine: false) }
@@ -424,6 +425,13 @@ actor MockTransport: Transport {
             if own == "online" { list.insert(["id": "mine", "name": "Mac Миры", "os": "macos", "main": false, "online": true, "lastSeenAt": "2026-12-22T08:00:00Z"], at: 0) }
             return ["allowed": true, "max": 5, "computers": list, "shared": ["online": true]] as [String: Any]
         case ("POST", "me/agents"): return ["id": "mine", "token": "mock"]
+        // Сервер подключён к DalyHub: `-hub YES`, состояние агента — `-homeState`
+        case ("GET", "me/hub"):
+            guard UserDefaults.standard.bool(forKey: "hub") else { return ["connected": false, "account": false] }
+            let on = UserDefaults.standard.string(forKey: "homeState") ?? "off"
+            return ["connected": true, "account": true, "name": "Дом у озера", "url": "https://hub.example", "sub": "00000000-0000-0000-0000-000000000001",
+                    "agent": ["own": on == "off" ? NSNull() as Any : ["name": on == "standby" ? "Mac mini в гостиной" : "Mac Миры", "online": on != "offline"] as [String: Any], "shared": ["name": "Сервер в кладовке", "online": true]]] as [String: Any]
+        case ("POST", "me/hub/computer"): return ["machineId": "00000000-0000-0000-0000-0000000000aa", "token": "dham_mock", "hubUrl": "https://hub.example", "tunnelUrl": "wss://hub.example/api/agent/tunnel", "sub": "00000000-0000-0000-0000-000000000001"]
         case ("GET", "admin/indexers") where scenario == "agent":
             return [["id": "i1", "name": "Северная полка", "kind": "torznab", "viaAgent": true], ["id": "i2", "name": "Открытый архив", "kind": "html", "viaAgent": false],
                     ["id": "i3", "name": "Архив радиоспектаклей", "kind": "plugin", "viaAgent": true]]
@@ -480,6 +488,7 @@ actor MockTransport: Transport {
         case ("GET", "titles", "versions"): return ["versions": versions(streaming: streams[id] != nil), "selection": selection()]
         case ("GET", "titles", "episodes"): return (1...12).map { episode(id, Int(q["season"] ?? "1") ?? 1, $0) }
         case ("GET", "titles", "similar"): return ["kodama-forest", "fog-river", "hotel-midnight", "bridge-aoi", "northern-light", "last-car"].filter { $0 != id }.map { card($0) }
+        case ("GET", "titles", "soundtrack"): return scenario == "old" ? 404 : ["soundtrack": Self.soundtracks[id] ?? NSNull() as Any]
         case ("PUT", "titles", "list"): inList.insert(id)
         case ("DELETE", "titles", "list"): inList.remove(id)
         case ("PUT", "titles", "status"): if ["paused", "dropped"].contains(b["status"] as? String) { hidden.insert(id) }
@@ -494,6 +503,14 @@ actor MockTransport: Transport {
         }
         return nil
     }
+
+    /// Что нашлось в DalyWave: у сериала и у фильма, у остальных саундтрека нет
+    private static var soundtracks: [String: Any] { [
+        "saito": ["id": "a1", "playlist": false, "title": "Станция Сайто: музыка из сериала", "artist": "Рэн Акияма", "year": 2023, "trackCount": 24,
+                  "appUrl": "dalywave://play?type=album&id=a1&server=https%3A%2F%2Fwave.example", "webUrl": "https://wave.example/album/a1"] as [String: Any],
+        "last-car": ["id": "p1", "playlist": true, "title": "Последний вагон", "artist": NSNull(), "year": NSNull(), "trackCount": 12,
+                     "appUrl": "dalywave://play?type=playlist&id=p1&server=https%3A%2F%2Fwave.example", "webUrl": "https://wave.example/playlist/p1"] as [String: Any],
+    ] }
 
     static func img(_ id: Int, _ w: Int, _ h: Int) -> String { "https://picsum.photos/id/\(id)/\(w)/\(h)" }
 

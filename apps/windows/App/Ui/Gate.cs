@@ -6,6 +6,11 @@ namespace DalyCinema.Ui;
 static partial class Kit {
     /// <summary>Страница в браузере человека: там уже есть его вход. Открываются только обычные адреса</summary>
     public static void OpenPage(string? url) { if (App.Now.Args["steps"] == null && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https") _ = Windows.System.Launcher.LaunchUriAsync(u); }
+    /// <summary>Место в другом приложении, а если его здесь нет — та же страница в браузере</summary>
+    public static void OpenApp(Uri? app, Uri? page) {
+        if (app == null) OpenPage(page?.AbsoluteUri);
+        else if (App.Now.Args["steps"] == null) _ = Windows.System.Launcher.LaunchUriAsync(app, new Windows.System.LauncherOptions { FallbackUri = page });
+    }
     public const string ProjectPolicy = "https://cinema.daly.rest/privacy";
 
     public static Canvas QrCode(string text, double size) {

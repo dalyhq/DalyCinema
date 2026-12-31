@@ -12,6 +12,16 @@ public class SettingsTests {
         Assert.True(Read<UserSettings>("{}") is { Player: null, Upscale: null, Together: null });
         Assert.Equal(Upscale.Off, Read<UserSettings>("""{"upscale":{"mode":"ультра"}}""").Upscale!.Mode);
     }
+    /// <summary>Старый сервер о приватной сессии молчит: выключенной она бы только казалась</summary>
+    [Fact] public void Приватная_сессия() {
+        Assert.Null(Read<UserSettings>("{}").PrivateSession);
+        var off = Read<UserSettings>("""{"privateSession":false}""");
+        var on = off.With(Wire.Body(("privateSession", true)));
+        Assert.True(off.PrivateSession == false && on.PrivateSession == true);
+        var w = new Wishes(off);
+        w.Hear(on);
+        Assert.True(w.Now.PrivateSession);
+    }
     [Fact] public void Меняется_только_названное() {
         var s = new UserSettings { AudioLangs = ["ru", "ja"], Skip = new(Ending: SkipMode.Never), Upscale = new(Upscale.Fine, true) };
         var next = s.With(Ask("skip", "opening", SkipMode.Auto)).With(Ask("upscale", "mode", Upscale.Max)).With(Ask("together", "chatOver", false)).With(Wire.Body(("audioLangs", new[] { "en" })));

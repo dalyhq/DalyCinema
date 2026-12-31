@@ -7,6 +7,7 @@ mod anime;
 mod anime_season;
 pub mod apps;
 mod brands;
+pub mod bridge;
 mod bulk;
 pub mod catalog;
 mod collections;
@@ -22,6 +23,7 @@ pub mod follow;
 pub mod friends;
 mod glance;
 pub mod home;
+pub mod hub;
 pub mod invites;
 pub mod keys;
 mod lists;
@@ -102,6 +104,8 @@ pub fn app(st: AppState) -> Router {
     let mut api = Router::new()
         .route("/api/health", get(health))
         .merge(auth::routes())
+        .merge(hub::routes())
+        .merge(bridge::routes())
         .merge(home::routes())
         .merge(catalog::routes())
         .merge(marks::routes())

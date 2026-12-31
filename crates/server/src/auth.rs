@@ -26,8 +26,9 @@ use crate::{
     config::downloads_off,
     crypto::{b64, pkce_challenge, random_bytes, random_token, secrets_match, sha256},
     error::{AppError, AppResult, Body, bad, field},
+    hub,
     limits::Limits,
-    oidc::{Identity, OidcError},
+    oidc::{Identity, Oidc, OidcError},
     routes::{account, invites, keys},
     settings,
 };
@@ -76,7 +77,7 @@ pub struct User {
     pub key: Option<String>,
 }
 /// Столбцы человека для [`User`]; таблица users — `u`.
-pub const USER: &str = "u.id, u.name, u.email, u.avatar_url, u.roles, u.idp_admin, u.settings, u.max_age, u.library_ids, u.blocked_at IS NOT NULL AS blocked, u.access_until, u.guest, u.limits";
+pub const USER: &str = "u.id, u.name, u.email, u.avatar_url, u.roles, u.idp_admin, u.settings, least(u.max_age, u.hub_max_age) AS max_age, u.library_ids, (u.blocked_at IS NOT NULL OR u.hub_closed) AS blocked, u.access_until, u.guest, u.limits";
 
 impl User {
     /// Люди вне запроса: для уведомлений и проверки начатых просмотров. Входа у них нет.
@@ -372,6 +373,8 @@ pub struct Settings {
     pub companions: bool,
     /// Друзья видят, что он в сети, что смотрит и что посмотрел
     pub friends_see: bool,
+    /// Приватная сессия: друзья не видят, чем он занят сейчас, и увиденное сейчас останется только у него
+    pub private_session: bool,
     /// Кадр, название и описание непросмотренных серий прячут сами клиенты
     pub no_spoilers: bool,
     /// Что присылать на устройства и когда молчать
@@ -404,6 +407,7 @@ impl Default for Settings {
             reduce_motion: false,
             companions: false,
             friends_see: true,
+            private_session: false,
             no_spoilers: false,
             notify: crate::push::Notify::default(),
             only_own_agent: false,
@@ -475,7 +479,9 @@ async fn methods(State(st): State<AppState>) -> AppResult<Json<Value>> {
         "serverName": s.server_name,
         "branding": s.branding,
         "version": env!("CARGO_PKG_VERSION"),
-        "oidc": st.oidc.as_ref().map(|o| json!({"name": o.config.title})),
+        "oidc": st.oidc().map(|o| json!({"name": o.config.title})),
+        // Вход через DalyHub: его кнопка первая, а телевизор входит шестью цифрами
+        "hub": st.hub.link().map(|l| json!({"name": l.name, "url": l.url})),
         "password": st.config.admin_password.is_some(),
         "demo": st.config.demo,
         "local": st.config.local.is_some() || st.config.accounts,
@@ -509,7 +515,7 @@ struct NextQuery {
 }
 
 async fn oidc_login(State(st): State<AppState>, jar: PrivateCookieJar, Query(q): Query<NextQuery>) -> AppResult<Response> {
-    let oidc = st.oidc.clone().ok_or(AppError::NotFound)?;
+    let oidc = st.oidc().ok_or(AppError::NotFound)?;
     let doc = match oidc.discovery().await {
         Ok(doc) => doc,
         Err(e) => {
@@ -551,7 +557,7 @@ async fn oidc_callback(
     Query(q): Query<CallbackQuery>,
 ) -> AppResult<Response> {
     st.limiter.check(ip, "oidc", 30)?;
-    let oidc = st.oidc.clone().ok_or(AppError::NotFound)?;
+    let oidc = st.oidc().ok_or(AppError::NotFound)?;
     let flow: Option<Flow> = jar.get(FLOW_COOKIE).and_then(|c| serde_json::from_str(c.value()).ok());
     let jar = jar.remove(Cookie::build(FLOW_COOKIE).path("/api/auth/oidc"));
     let fail = |code: &str| Redirect::to(&format!("/login?error={code}")).into_response();
@@ -565,17 +571,17 @@ async fn oidc_callback(
         return Ok((jar, fail("denied")).into_response());
     };
     let redirect = format!("{}/api/auth/oidc/callback", st.config.public_url);
-    let identity = match oidc.exchange(&code, &flow.verifier, &redirect, &flow.nonce).await {
+    let identity = match oidc.exchange(&code, &flow.verifier, &redirect, Some(&flow.nonce)).await {
         Ok(i) => i,
         Err(OidcError::Nonce) => return Ok((jar, fail("expired")).into_response()),
-        Err(OidcError::Provider(e)) => {
-            tracing::warn!(error = format!("{e:#}"), "OIDC exchange failed");
+        Err(e) => {
+            tracing::warn!(error = format!("{:#}", anyhow::Error::from(e)), "OIDC exchange failed");
             return Ok((jar, fail("provider")).into_response());
         }
     };
-    let admin = identity.roles.iter().any(|r| oidc.config.admin_values.contains(r));
     let mut tx = st.db.begin().await?;
-    let user = upsert_user(&mut tx, &identity, admin).await?;
+    // С приглашением доступ даёт оно: там и роли, и медиатеки, и возраст, а получившего роль раньше оно бы уже не ограничило
+    let user = enter(&mut tx, &st, &oidc, &identity, flow.invite.is_none()).await?;
     // Негодное приглашение отменяет и вход: иначе человек увидел бы «ждём доступа» и не понял почему
     if let Some(code) = &flow.invite
         && !invites::accept(&mut tx, code, user).await?
@@ -587,9 +593,22 @@ async fn oidc_callback(
     Ok((jar, [(header::SET_COOKIE, cookie.to_string())], Redirect::to(&flow.next)).into_response())
 }
 
+/// Вошедший через провайдера: аккаунт, права администратора и то, что о нём знает Хаб. `welcome` — новому человеку,
+/// которому этот сервис открыли в Хабе, смотреть можно сразу.
+pub async fn enter(tx: &mut sqlx::PgConnection, st: &AppState, oidc: &Oidc, i: &Identity, welcome: bool) -> AppResult<Uuid> {
+    let admin = i.roles.iter().any(|r| oidc.config.admin_values.contains(r));
+    let from_hub = st.hub.link().is_some_and(|l| l.issuer() == oidc.config.issuer);
+    let user = upsert_user(tx, i, admin, welcome && from_hub && i.member).await?;
+    if from_hub {
+        hub::admit(tx, user, i).await?;
+    }
+    Ok(user)
+}
+
 /// Человек ищется по (issuer, sub), затем по подтверждённой почте — но только среди тех,
-/// кто ещё не связан с провайдером: иначе чужой issuer мог бы забрать аккаунт.
-async fn upsert_user(tx: &mut sqlx::PgConnection, i: &Identity, admin: bool) -> AppResult<Uuid> {
+/// кто ещё не связан с провайдером: иначе чужой issuer мог бы забрать аккаунт. `viewer` — только для нового: пустые роли
+/// у прежнего — решение здешнего администратора.
+async fn upsert_user(tx: &mut sqlx::PgConnection, i: &Identity, admin: bool, viewer: bool) -> AppResult<Uuid> {
     let name = i.name.clone().or_else(|| i.email.clone()).unwrap_or_else(|| "Без имени".into());
     let mut id: Option<Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE issuer = $1 AND subject = $2")
         .bind(&i.issuer)
@@ -613,8 +632,9 @@ async fn upsert_user(tx: &mut sqlx::PgConnection, i: &Identity, admin: bool) -> 
             id
         }
         None => {
-            sqlx::query_scalar("INSERT INTO users (issuer, subject, email, name, avatar_url, idp_admin, last_seen_at) VALUES ($1,$2,$3,$4,$5,$6,now()) RETURNING id")
-                .bind(&i.issuer).bind(&i.subject).bind(&i.email).bind(&name).bind(&i.avatar_url).bind(admin)
+            let roles: &[&str] = if viewer { &["viewer"] } else { &[] };
+            sqlx::query_scalar("INSERT INTO users (issuer, subject, email, name, avatar_url, idp_admin, roles, last_seen_at) VALUES ($1,$2,$3,$4,$5,$6,$7,now()) RETURNING id")
+                .bind(&i.issuer).bind(&i.subject).bind(&i.email).bind(&name).bind(&i.avatar_url).bind(admin).bind(roles)
                 .fetch_one(&mut *tx).await?
         }
     };
@@ -749,6 +769,9 @@ async fn patch_settings(State(st): State<AppState>, AnyUser(u): AnyUser, Body(p)
     tx.commit().await?;
     if s != now {
         st.live.tell(u.id, &json!({"type": "settings", "settings": s}));
+    }
+    if s.private_session != now.private_session {
+        hub::tell_private(&st, u.id, s.private_session).await?;
     }
     if s.only_own_agent != now.only_own_agent {
         st.plugins.forget_everywhere(u.id);

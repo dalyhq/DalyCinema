@@ -31,6 +31,22 @@ pub struct OidcConfig {
     pub admin_claim: Option<String>,
     pub admin_values: Vec<String>,
     pub client_auth: Option<ClientAuth>,
+    /// Адрес провайдера для самого сервера, если он не тот, что у людей: соседний контейнер
+    pub base: Option<String>,
+    /// Где у провайдера друзья, если сам он об этом не объявил
+    pub friends_endpoint: Option<String>,
+}
+
+/// DalyHub, подключённый переменными. Вход при этом — из `DALYCINEMA_OIDC_*`.
+#[derive(Clone)]
+pub struct HubConfig {
+    pub url: String,
+    pub token: String,
+}
+impl std::fmt::Debug for HubConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HubConfig").field("url", &self.url).finish_non_exhaustive()
+    }
 }
 
 /// Зритель, который входит по имени и паролю. Сам пароль нигде не остаётся.
@@ -61,6 +77,7 @@ pub struct Config {
     /// Медиатеки можно создавать только внутри этих папок.
     pub media_roots: Vec<PathBuf>,
     pub oidc: Option<OidcConfig>,
+    pub hub: Option<HubConfig>,
     pub admin_password: Option<String>,
     /// Поиск раздач, загрузки, слежение и источники. Нет — сервер только показывает то, что лежит на диске
     pub downloads: bool,
@@ -240,9 +257,21 @@ impl Config {
                     None => None,
                     Some(other) => bail!("unknown DALYCINEMA_OIDC_AUTH_METHOD {other}"),
                 },
+                base: None,
+                friends_endpoint: None,
             }),
             (None, None) => None,
             _ => bail!("set both DALYCINEMA_OIDC_ISSUER and DALYCINEMA_OIDC_CLIENT_ID"),
+        };
+        let hub = match (var("HUB_URL"), var("HUB_TOKEN")) {
+            (Some(url), Some(token)) => {
+                let url = crate::hub::address(&url).context("DALYCINEMA_HUB_URL must look like https://hub.example.com")?;
+                // Хаб без входа через него — половина: люди были бы ему незнакомы
+                ensure!(oidc.is_some(), "DALYCINEMA_HUB_URL needs DALYCINEMA_OIDC_ISSUER and DALYCINEMA_OIDC_CLIENT_ID of the same hub");
+                Some(HubConfig { url, token })
+            }
+            (None, None) => None,
+            _ => bail!("set both DALYCINEMA_HUB_URL and DALYCINEMA_HUB_TOKEN"),
         };
         let admin_password = var("ADMIN_PASSWORD");
         if let Some(p) = &admin_password {
@@ -280,6 +309,7 @@ impl Config {
             data_dir,
             media_roots: list(&var("MEDIA_ROOTS").unwrap_or_else(|| "/media".into())).into_iter().map(PathBuf::from).collect(),
             oidc,
+            hub,
             admin_password,
             downloads: unless_off("DOWNLOADS"),
             requests: unless_off("REQUESTS"),

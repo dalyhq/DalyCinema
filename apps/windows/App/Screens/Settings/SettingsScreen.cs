@@ -104,8 +104,8 @@ static class SettingsScreen {
         var list = Loader.Of(async (api, ct) => (await api.Get<Lossy<Device>>("/api/me/devices", ct: ct)).ToList(), () => app.Revision);
         void Drop(Device d) => app.Go(async () => { if (app.Api is not { } api) return; await api.Call("DELETE", $"/api/me/devices/{d.Id}"); list.Value = list.Value?.Where(x => x.Id != d.Id).ToList(); });
         return Column(0,
-            Live(() => app.Me?.CanOwnAgent == true, on => on ? FormRow(L("Мои компьютеры"), () => stack.Open(new Route.Computers())) : null),
-            Live(() => app.Me?.CanShareAgent == true, on => on ? FormRow(AgentText.Title(AgentKind.Shared), () => stack.Open(new Route.Agent(true))) : null),
+            Live(() => app.Me?.CanOwnAgent == true || app.Agents.Home.Rules, on => on ? FormRow(L("Мои компьютеры"), () => stack.Open(new Route.Computers())) : null),
+            Live(() => app.Me?.CanShareAgent == true && !app.Agents.Home.Rules, on => on ? FormRow(AgentText.Title(AgentKind.Shared), () => stack.Open(new Route.Agent(true))) : null),
             FormHead(L("Где вы вошли")),
             Live(() => list.Value != null ? null : list.Error ?? "", k => k switch {
                 null => Each(() => list.Value ?? [], d => d.Id, d => Rows.Fact(d.Name, d.Current ? L("Это устройство") : L("Было на связи %@", Format.Ago(d.LastSeenAt)), d.Current ? null : TextButton(L("Отключить"), () => Drop(d), quiet: true).Also(b => { b.Margin = new(0, 0, -10, 0); b.Label = $"{L("Отключить")}: {d.Name}"; }))),

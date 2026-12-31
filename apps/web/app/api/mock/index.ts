@@ -10,6 +10,7 @@ import { pluginRoutes, plugins, pluginSource, pluginSources, withLogin } from '.
 import { cinema } from './cinema'
 import { agentRoutes, viaAgent } from './agent'
 import { ownAgentRoutes } from './ownAgents'
+import { hubMethods, hubRoutes } from './hub'
 import { appFiles, appRoutes } from './apps'
 import { pushRoutes } from './push'
 import { liveStream, SIGNS } from './live'
@@ -383,6 +384,7 @@ type Body = Record<string, never> & { [k: string]: unknown }
 const routes: [string, RegExp, (m: string[], q: URLSearchParams, b: Body) => unknown][] = [
   ...store.routes,
   ...agentRoutes,
+  ...hubRoutes,
   ...ownAgentRoutes,
   ...appRoutes,
   ...pushRoutes,
@@ -393,7 +395,7 @@ const routes: [string, RegExp, (m: string[], q: URLSearchParams, b: Body) => unk
   ...ani.routes,
   ...lists(flags),
   ...dub.routes,
-  ['GET', /^\/auth\/methods$/, () => ({ serverName: 'Кинозал', version: '0.1.0', language: 'ru', oidc: { name: 'daly.rest' }, password: true, ...store.methods, branding: flags.has('brand') ? { loginText: 'Кино у Миры. Напишите в общий чат, если не пускает.', css: '.login { outline: 3px solid rgb(120, 180, 160); }', accentLogo: false } : null })],
+  ['GET', /^\/auth\/methods$/, () => ({ serverName: 'Кинозал', version: '0.1.0', language: 'ru', oidc: { name: 'daly.rest' }, password: true, ...hubMethods(), ...store.methods, branding: flags.has('brand') ? { loginText: 'Кино у Миры. Напишите в общий чат, если не пускает.', css: '.login { outline: 3px solid rgb(120, 180, 160); }', accentLogo: false } : null })],
   ['GET', /^\/me$/, () => { shut(); if (role === 'guest') throw new ApiFailure(401, 'unauthorized', ''); return me }],
   ['PATCH', /^\/me\/settings$/, (_, __, b) => Object.assign(settings, b)],
   ['GET', /^\/me\/devices$/, () => [{ id: '1', name: 'Chrome, Mac', platform: 'web', current: true, lastSeenAt: ago(0), createdAt: ago(9000) }, { id: '2', name: 'Гостиная', platform: 'tvos', current: false, lastSeenAt: ago(700), createdAt: ago(9000) }]],

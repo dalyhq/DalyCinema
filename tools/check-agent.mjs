@@ -261,7 +261,7 @@ try {
   // ─── Токен ───
   await api('DELETE', '/api/admin/agent/token')
   const none = await state()
-  need(Object.keys(none).sort().join() === 'homeNetwork,host,online,os,since,thisComputer,token,tookMs,version' && none.token === null && !none.online, 'агента ещё нет')
+  need(Object.keys(none).sort().join() === 'homeNetwork,host,hub,online,os,since,thisComputer,token,tookMs,version' && none.token === null && none.hub === null && !none.online, 'агента ещё нет')
   const first = (await api('POST', '/api/admin/agent/token')).json
   undo.unshift(() => api('DELETE', '/api/admin/agent/token'))
   secrets.push(first.token)

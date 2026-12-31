@@ -259,6 +259,15 @@ await ok('GET', '/api/admin/taste', { that: t => t.quality.length === 8 && t.mea
 // Плагины: полный путь — в check-plugins.mjs
 for (const list of ['', '/catalogs', '/available']) await ok('GET', `/api/admin/plugins${list}`, { that: Array.isArray })
 await ok('GET', '/api/admin/agent', { that: a => typeof a.online === 'boolean' && a.token !== undefined })
+// DalyHub: сервер без него живёт как прежде, а мост закрыт
+await ok('GET', '/api/admin/hub', { that: h => h.connected === false && Array.isArray(h.former), name: 'не подключён' })
+await ok('POST', '/api/admin/hub/pair', { status: 400, body: { url: 'не адрес', code: 'PAIR-AAAA-AAAA' } })
+await ok('DELETE', '/api/admin/hub', { name: 'отключать нечего' })
+await ok('GET', '/api/me/hub', { that: h => h.connected === false && h.sub === null })
+await ok('GET', `/api/titles/${saito.id}/soundtrack`, { that: s => s.soundtrack === null, name: 'без Хаба' })
+await ok('POST', '/api/auth/hub/code', { status: 409, body: { code: 'x', codeVerifier: 'x', name: 'Проверка', platform: 'tvos' } })
+for (const path of ['manifest', `feed?sub=${me.id}`, `rooms?sub=${me.id}`, `search?sub=${me.id}&q=saito`]) await ok('GET', `/api/hub/v1/${path}`, { status: 401, headers: { cookie: '', authorization: 'Bearer not-the-token' }, name: 'чужой токен' })
+await ok('POST', '/api/hub/v1/people', { status: 401, body: { sub: me.id, access: false }, name: 'без токена' })
 await ok('POST', '/api/admin/plugins/inspect', { status: 400, body: { url: 'ftp://plugins.example/demo.wasm' } })
 await ok('POST', '/api/admin/plugins', { status: 400, body: { token: 'нет такого' } })
 await ok('POST', `/api/admin/plugins/${saito.id}/test`, { status: 404, body: {} })

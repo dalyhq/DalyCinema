@@ -18,6 +18,7 @@ final class TitleModel {
     private(set) var score: Int?
     /// Кто из друзей смотрел: и строка о них, и средняя оценка
     private(set) var friends: [TitleFriend] = []
+    private(set) var soundtrack: Soundtrack?
     /// Версия, выбранная здесь: важна, когда у двух версий одна высота
     private(set) var versionId: String?
     /// Раздача, которую открыли из списка: играть её, а не ту, что крупнее
@@ -93,6 +94,12 @@ final class TitleModel {
         // Старый сервер о друзьях не знает: строка не обязательна
         if let list: [TitleFriend] = try? await app.api?.get("/api/titles/\(id)/friends") { friends = list }
         if similar.value == nil { await similar.load(app) { [id] in try await $0.get("/api/titles/\(id)/similar") } }
+    }
+
+    /// Спрашивает экран, на котором саундтрек есть чем открыть. Не ответили — кнопки просто нет
+    func loadSoundtrack(_ app: AppModel) async {
+        guard soundtrack == nil, let id = value?.id, let a: Soundtrack.Answer = try? await app.api?.get("/api/titles/\(id)/soundtrack") else { return }
+        soundtrack = a.soundtrack
     }
 
     func loadEpisodes(_ app: AppModel) async { await loadEpisodes(app, season) }

@@ -268,7 +268,9 @@ struct SettingsPartScreen: View {
     }
     @ViewBuilder private func machines(_ me: Me) -> some View {
         #if os(macOS)
-        if me.canOwnAgent || app.ownAgent.enabled || me.canShareAgent {
+        if app.homeAgent.rules {
+            Section { SettingsRow(HomeText.title, note: app.homeAgent.enabled ? AgentText.status(app.homeAgent.status) : nil) { open(.computers) } }
+        } else if me.canOwnAgent || app.ownAgent.enabled || me.canShareAgent {
             Section {
                 if me.canOwnAgent || app.ownAgent.enabled { SettingsRow(AgentText.title(.own), note: app.ownAgent.enabled ? AgentText.status(app.ownAgent.status) : nil) { open(.computers) } }
                 if me.canShareAgent { SettingsRow(AgentText.title(.shared), note: app.agent.enabled ? AgentText.status(app.agent.status) : nil) { open(.agent) } }

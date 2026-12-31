@@ -20,6 +20,7 @@ import rest.daly.cinema.core.L
 import rest.daly.cinema.core.PlaybackRequest
 import rest.daly.cinema.core.RequestState
 import rest.daly.cinema.core.Score
+import rest.daly.cinema.core.Soundtrack
 import rest.daly.cinema.core.SubtitleTrack
 import rest.daly.cinema.core.TitleCard
 import rest.daly.cinema.core.TitleDetail
@@ -47,6 +48,8 @@ class TitleModel(id: String, val seed: DiscoverItem? = null) {
         private set
     /** Кто из друзей смотрел: и строка о них, и средняя оценка */
     var friends by mutableStateOf<List<TitleFriend>>(emptyList())
+        private set
+    var soundtrack by mutableStateOf<Soundtrack?>(null)
         private set
     /** Версия, выбранная здесь: важна, когда у двух версий одна высота */
     var versionId by mutableStateOf<String?>(null)
@@ -115,6 +118,11 @@ class TitleModel(id: String, val seed: DiscoverItem? = null) {
         // Старый сервер о друзьях не знает: строка не обязательна
         try { app.api?.get<List<TitleFriend>>("/api/titles/$id/friends")?.let { friends = it } } catch (_: ApiError) {}
         if (similar.value == null) similar.load(app) { it.get("/api/titles/$id/similar") }
+    }
+    /** Спрашивает экран, на котором саундтрек есть чем открыть. Не ответили — кнопки просто нет */
+    suspend fun loadSoundtrack(app: AppModel) {
+        if (soundtrack != null || value == null) return
+        try { soundtrack = app.api?.get<Soundtrack.Answer>("/api/titles/$id/soundtrack")?.soundtrack } catch (_: ApiError) {}
     }
     suspend fun loadEpisodes(app: AppModel, season: Int? = this.season, again: Boolean = false) {
         val api = app.api ?: return

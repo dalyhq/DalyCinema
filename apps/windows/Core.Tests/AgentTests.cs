@@ -228,3 +228,119 @@ public class AgentTests {
         Assert.False(new AgentModel(AgentKind.Own, new Store(), null, "ПК").Available);
     });
 }
+
+/// <summary>Агент DalyHub: помощник понарошку, сервер поддельный</summary>
+public class HomeAgentTests {
+    private const string mira = "00000000-0000-0000-0000-000000000001", other = "00000000-0000-0000-0000-000000000002";
+    private static readonly Me me = new("u", "Мира", new(), Roles: new[] { Role.Viewer }, OwnAgent: true);
+    private static Server Hub(bool rules = true) => new(x => (x.Request.HttpMethod, x.Path()) switch {
+        ("GET", "/api/me/hub") => x.Json(rules ? $$"""{"connected":true,"account":true,"name":"Дом","url":"https://hub.example","sub":"{{mira}}","agent":{"own":null,"shared":{"name":"Полка","online":true,"homeNetwork":false} } }""" : "{}", rules ? 200 : 404),
+        ("POST", "/api/me/hub/computer") => x.Json($$"""{"machineId":"m1","token":"dham_x","hubUrl":"https://hub.example","tunnelUrl":"wss://hub.example/t","sub":"{{mira}}"}""", 201),
+        ("GET", "/api/me/agents") => x.Json("""{"max":3,"allowed":true,"computers":[]}"""),
+        ("POST", "/api/me/agents") => x.Json("""{"id":"own","token":"своя тайна"}"""),
+        ("DELETE", "/api/me/agents/own") => x.Json("", 204),
+        _ => x.Json("{}", 404),
+    });
+    private static string Status(string state, string? sub, string host = "DalyCinema", bool home = false, string? why = null) =>
+        $$"""{"type":"status","state":"{{state}}","reason":{{(why == null ? "null" : $"\"{why}\"")}},"here":{{(host == "DalyCinema" ? "true" : "false")}},"hostApp":"{{host}}","others":[],"primary":null,"sub":{{(sub == null ? "null" : $"\"{sub}\"")}},"homeNetwork":{{(home ? "true" : "false")}},"thisComputer":false}""";
+    /// <summary>Ведёт себя как `daly_agent::stdio`</summary>
+    private static async Task Play(Helper h) {
+        var (sub, on, home, done) = ((string?)null, false, false, 0);
+        void Say() => h.Say(Status(sub == null ? "unlinked" : on ? "active" : "off", sub, home: home));
+        while (!h.Exited.IsCompleted) {
+            foreach (var line in h.Told.Skip(done).ToArray()) {
+                done++;
+                using var d = System.Text.Json.JsonDocument.Parse(line);
+                var o = d.RootElement;
+                bool Flag(string k, bool was) => o.TryGetProperty(k, out var v) ? v.GetBoolean() : was;
+                switch (o.TryGetProperty("type", out var t) ? t.GetString() : "") {
+                    case "": Assert.Equal("/daly", o.GetProperty("dir").GetString()); Say(); break;
+                    case "register": h.Say("""{"type":"register","fingerprint":"f1","name":"ПК","os":"Windows","sub":null}"""); break;
+                    case "link": (sub, on) = (o.GetProperty("sub").GetString(), true); Say(); break;
+                    case "set": (on, home) = (Flag("enabled", on), Flag("homeNetwork", home)); Say(); break;
+                }
+            }
+            await Task.Delay(5);
+        }
+    }
+    private static (HomeAgent, List<Helper>, Store) Make(bool plays = true) {
+        var (born, store) = (new List<Helper>(), new Store());
+        var host = new AgentHost(() => { var h = new Helper(); born.Add(h); if (plays) _ = Task.Run(() => Play(h)); return h; }, [TimeSpan.FromMilliseconds(20)], patience: TimeSpan.FromMilliseconds(500));
+        return (new(store, host, "/daly", "ПК"), born, store);
+    }
+
+    [Fact] public void OneSwitchTiesTheComputer() => Window.Run(async () => {
+        using var s = Hub();
+        var (a, born, store) = Make();
+        a.Attach(new(s.Base, "t"));
+        Assert.True(born.Count == 0 && !a.Rules);
+        await a.Check(me);
+        await Until(() => a.Seen != null);
+        Assert.True(a is { Rules: true, Enabled: false, Holds: false } && store.Flag("homeAgent"));
+        Assert.Null(await a.TurnOn());
+        Assert.True(a.Status is AgentStatus.Online && a.Holds && born[0].Told.Any(l => l.Contains("dham_x")));
+        a.AllowHomeNetwork(true);
+        await Until(() => a.HomeNetwork);
+        a.Pause(true);
+        await Until(() => a.Status is AgentStatus.Paused);
+        a.Pause(false);
+        await Until(() => a.Status is AgentStatus.Online);
+        // Вернуть выключенное — без сервера
+        a.TurnOff();
+        await Until(() => a.Status is AgentStatus.Off);
+        await a.TurnOn();
+        await Until(() => a.Status is AgentStatus.Online);
+        Assert.Single(s.Asked, x => x == "POST /api/me/hub/computer");
+        // Вышли: «отпусти» приходит раньше, чем «выходи»
+        a.Forget();
+        await born[0].Exited;
+        await Until(() => born[0].Told.Any(l => l.Contains("stop")));
+        Assert.Equal(["leave", "stop"], born[0].Told.TakeLast(2).Select(l => System.Text.Json.Nodes.JsonNode.Parse(l)!["type"]!.GetValue<string>()));
+        Assert.True(a.Hub == null && !store.Flag("homeAgent"));
+    });
+    /// <summary>Включили в DalyWave: здесь это видно, но окно можно закрыть — агент там</summary>
+    [Fact] public void SeesTheNeighbour() => Window.Run(async () => {
+        using var s = Hub();
+        var (a, born, _) = Make(plays: false);
+        a.Attach(new(s.Base, "t"));
+        await a.Check(me);
+        born[0].Say(Status("active", mira, "DalyWave"));
+        await Until(() => a.Status is AgentStatus.Online);
+        Assert.True(!a.Holds && a.Seen?.HostApp == "DalyWave");
+        await Until(() => born[0].Told.Any(l => l.Contains("join")));
+        born[0].Say(Status("active", other, home: true));
+        await Until(() => a.Foreign);
+        Assert.True(a.Status is AgentStatus.Off && !a.HomeNetwork);
+        born[0].Say(Status("refused", mira, why: "unlinked"));
+        await Until(() => a.Status is AgentStatus.Refused);
+        Assert.True(!a.Enabled && HomeText.Why(a.Status, null, "Дом") != null);
+        await a.Quit();
+    });
+    /// <summary>Прежний агент был включён: компьютер переходит к Хабу сам, второго не остаётся</summary>
+    [Fact] public void ReplacesTheOldOne() => Window.Run(async () => {
+        using var s = Hub();
+        var (a, _, store) = Make();
+        var old = new AgentModel(AgentKind.Own, store, new AgentHost(() => new Helper()), "ПК");
+        var api = new Api(s.Base, "t");
+        old.Attach(api);
+        await old.TurnOn();
+        old.AllowHomeNetwork(true);
+        a.Attach(api);
+        await a.Check(me, old);
+        await Until(() => a.HomeNetwork);
+        Assert.True(a.Status is AgentStatus.Online && !old.Enabled);
+        await a.Quit();
+    });
+    [Fact] public void WithoutAHubNothingChanges() => Window.Run(async () => {
+        using var s = Hub(rules: false);
+        var (a, born, store) = Make();
+        var old = new AgentModel(AgentKind.Own, store, new AgentHost(() => new Helper()), "ПК");
+        var api = new Api(s.Base, "t");
+        old.Attach(api);
+        await old.TurnOn();
+        a.Attach(api);
+        await a.Check(me, old);
+        Assert.True(!a.Rules && born.Count == 0 && old.Enabled);
+        await old.Quit();
+    });
+}

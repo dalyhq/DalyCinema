@@ -2002,3 +2002,44 @@ export interface TogetherSettings { stickers: boolean, stickerSound: boolean, /*
 export interface Settings { upscale?: UpscaleSettings, together?: TogetherSettings }
 /** То, что меняем: только тронутые поля, иначе затрём выбор с другого устройства */
 export type SettingsPatch = { [K in keyof Settings]?: Settings[K] extends unknown[] | string | number | boolean | null | undefined ? Settings[K] : Partial<Settings[K]> }
+
+// ─── DalyHub ───
+//
+// Дом для всех приложений Daly: один вход, общий домашний компьютер, друзья. Без него всё работает по-своему
+
+/** Есть Хаб — oidc.name это имя дома, и кнопка входа ведёт туда. Старый сервер поля не присылает */
+export interface AuthMethods { hub?: { name: string, url: string } | null }
+/** Компьютер, привязанный к Хабу. homeNetwork — владелец пустил запросы в домашнюю сеть */
+export interface HubComputer { name: string, online: boolean, homeNetwork: boolean }
+/** Вместо здешнего агента. known: false — Хаб не ответил; computer: null — компьютера там ещё нет */
+export interface HubAgent { name: string, url: string, known: boolean, computer: HubComputer | null }
+/** У администратора — общий компьютер сервера, у человека — его основной. null — Хаба нет или человек вошёл не через него */
+export interface HomeAgentState { hub?: HubAgent | null }
+export interface OwnAgents { hub?: HubAgent | null }
+
+/** GET /api/admin/hub. source: env — подключён настройками сервера, и менять его нужно там (409 hub_by_env).
+ *  POST /api/admin/hub/pair { url, code, internalUrl? } → HubState: 400 bad_url, 400 bad_code, 502 hub_unreachable.
+ *  POST /api/admin/hub/move { from } → HubMoved: 409 hub_too_old. DELETE /api/admin/hub?moveBack=true → 204 */
+export interface HubState {
+  connected: boolean
+  source: 'env' | 'code' | null
+  /** silent — последний раз не ответил, denied — нас больше не признаёт */
+  hub: { name: string, url: string, pairedAt: string, lastSeenAt: string | null, state: 'ok' | 'silent' | 'denied' } | null
+  /** Прежние центры входа, у которых здесь остались люди. known — скольких Хаб уже знает, null — спросить не вышло;
+   *  conflicts — у скольких из них здесь уже есть второй аккаунт */
+  former: { issuer: string, people: number, known: number | null, conflicts: number }[]
+  /** Кого уже перевели: их и вернёт moveBack */
+  moved: { issuer: string, people: number, at: string }[]
+  /** Компьютеры Хаба: own здесь всегда null. Весь null — Хаб не ответил */
+  agent: { own: HubComputer | null, shared: HubComputer | null } | null
+}
+/** left — Хаб их не знает, conflicts — у них уже есть второй аккаунт: ни тех, ни других не трогаем */
+export interface HubMoved { moved: number, left: number, conflicts: number }
+
+/** Друзья не видят, что человек делает сейчас, и это не попадает в то, что видят о нём другие. Один флаг на все приложения Daly */
+export interface Settings { privateSession?: boolean }
+/** Предел возраста из Хаба действует вместе со здешним: строже — тот, что меньше. hubClosed — доступ закрыли в Хабе */
+export interface PersonRow { hubMaxAge?: number | null, hubClosed?: boolean }
+
+/** GET /api/titles/{id}/soundtrack → { soundtrack }: альбом или плейлист в DalyWave, если музыка живёт в том же Хабе */
+export interface Soundtrack { id: string, playlist: boolean, title: string, artist: string | null, year: number | null, trackCount: number | null, appUrl: string | null, webUrl: string }

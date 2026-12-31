@@ -36,6 +36,7 @@ dalycinema-agent — домашний агент DalyCinema
   --this-computer           службы на самом этом компьютере
 
   run --stdio               настройки — первой строкой stdin, состояние — строками JSON в stdout (для приложения)
+  hub --stdio               то же для DalyHub: агент один на компьютер и общий с DalyWave (для приложения)
 
 Файл настроек — ~/.config/dalycinema/agent.json (на Windows — %APPDATA%\\dalycinema\\agent.json), другой путь задаёт DALYCINEMA_AGENT_CONFIG.";
 
@@ -52,14 +53,18 @@ async fn main() -> ExitCode {
         println!("dalycinema-agent {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
-    let known: &[&str] =
-        if words == ["run"] { &["--home-network", "--this-computer", "--stdio"] } else { &["--home-network", "--this-computer"] };
+    let known: &[&str] = if matches!(words[..], ["run" | "hub"]) {
+        &["--home-network", "--this-computer", "--stdio"]
+    } else {
+        &["--home-network", "--this-computer"]
+    };
     let done = match words[..] {
         // Что именно лишнее, не повторяем: по ошибке сюда вставляют и токен
         _ if flags.iter().any(|f| !known.contains(f)) => Err(anyhow::anyhow!("неизвестный ключ, смотрите dalycinema-agent --help")),
         ["setup"] => setup(has("--home-network"), has("--this-computer")).await,
         ["setup", server, code] => pair(server, code).await,
         ["run"] if has("--stdio") => stdio().await,
+        ["hub"] if has("--stdio") => hub().await,
         ["run"] => run(has("--home-network"), has("--this-computer")).await,
         ["status"] => status().await,
         ["unit"] => unit(),
@@ -150,6 +155,15 @@ async fn stdio() -> Result<()> {
         () = stopped() => {}
     }
     // Чтение stdin держит поток, и сам по себе процесс ждал бы следующей строки
+    std::process::exit(0)
+}
+
+/// Режим приложений для серверов, подключённых к DalyHub: привязкой, замком и туннелем занят сам `daly-agent`.
+async fn hub() -> Result<()> {
+    tokio::select! {
+        done = daly_agent::stdio() => done?,
+        () = stopped() => {}
+    }
     std::process::exit(0)
 }
 

@@ -26,7 +26,7 @@ use futures_util::{SinkExt, StreamExt, future::BoxFuture, stream::SplitSink};
 use reqwest::header::HeaderMap;
 use serde::Serialize;
 use tokio::{
-    sync::{Semaphore, mpsc, oneshot},
+    sync::{OnceCell, Semaphore, mpsc, oneshot},
     time::{MissedTickBehavior, interval, timeout},
 };
 use tokio_util::sync::CancellationToken;
@@ -37,6 +37,7 @@ use crate::{
     auth::User,
     crypto::{random_token, sha256},
     error::{AppError, AppResult},
+    hub::agent::{Courier, Door},
 };
 
 /// Код ошибки для сайта и приложений: по нему, а не по тексту видно, что дело в агенте
@@ -223,7 +224,10 @@ impl Hub {
     }
 
     fn open(self: &Arc<Self>, own: Option<Uuid>, lane: String, name: &str) -> Arc<Line> {
-        Arc::new(Line { hub: self.clone(), own, lane, name: name.into(), lost: AtomicBool::new(false) })
+        self.by(None, own, lane, name)
+    }
+    fn by(self: &Arc<Self>, door: Option<Door>, own: Option<Uuid>, lane: String, name: &str) -> Arc<Line> {
+        Arc::new(Line { hub: self.clone(), door, way: OnceCell::new(), own, lane, name: name.into(), lost: AtomicBool::new(false) })
     }
     /// Дорога через общего агента для одного обращения источника или плагина.
     pub fn line(self: &Arc<Self>, name: &str) -> Arc<Line> {
@@ -235,13 +239,12 @@ impl Hub {
     /// следующий, вернулся — снова он.
     fn own_line(self: &Arc<Self>, user: Uuid, name: &str) -> Option<Arc<Line>> {
         // id растут со временем
-        let mine = self.all().into_iter().filter(|l| l.badge.owner == Some(user));
-        let link = mine.min_by_key(|l| (!l.main.load(Ordering::Relaxed), l.badge.id))?;
-        Some(self.open(Some(link.badge.id), user.to_string(), name))
+        let id = self.own_id(user)?;
+        Some(self.open(Some(id), user.to_string(), name))
     }
-    /// Только через компьютер самого человека: ни один не на связи — вызов кончается ошибкой, запасного пути нет.
-    pub fn only_own(self: &Arc<Self>, user: Uuid, name: &str) -> Arc<Line> {
-        self.own_line(user, name).unwrap_or_else(|| self.open(Some(Uuid::nil()), user.to_string(), name))
+    fn own_id(&self, user: Uuid) -> Option<Uuid> {
+        let mine = self.all().into_iter().filter(|l| l.badge.owner == Some(user));
+        mine.min_by_key(|l| (!l.main.load(Ordering::Relaxed), l.badge.id)).map(|l| l.badge.id)
     }
     pub fn own_online(&self, user: Uuid) -> bool {
         self.all().iter().any(|l| l.badge.owner == Some(user))
@@ -263,9 +266,41 @@ pub fn own_offline() -> AppError {
     AppError::Conflict { code: OWN_OFFLINE, message: OWN_OFFLINE_TEXT.into() }
 }
 
+/// Своих агентов сервер держит сам, но компьютер может быть подключён и к DalyHub — тогда сначала просим там.
+impl AppState {
+    fn door(&self, user: Option<Uuid>) -> Option<Door> {
+        self.hub.link().map(|_| Door { hub: self.hub.clone(), db: self.db.clone(), user })
+    }
+    /// Дорога через общего агента для одного обращения источника или плагина.
+    pub fn shared_agent(&self, name: &str) -> Arc<Line> {
+        self.agent.by(self.door(None), None, String::new(), name)
+    }
+    /// Только через компьютер самого человека.
+    pub fn own_agent(&self, user: Uuid, name: &str) -> Arc<Line> {
+        let own = self.agent.own_id(user).unwrap_or(Uuid::nil());
+        self.agent.by(self.door(Some(user)), Some(own), user.to_string(), name)
+    }
+    /// На связи ли общий агент, чей бы он ни был.
+    pub async fn shared_agent_ready(&self) -> bool {
+        self.agent.online() || self.beyond(None).await
+    }
+    pub async fn own_agent_ready(&self, user: Uuid) -> bool {
+        self.agent.own_online(user) || self.beyond(Some(user)).await
+    }
+    async fn beyond(&self, user: Option<Uuid>) -> bool {
+        match self.door(user) {
+            Some(d) => d.open().await.is_some(),
+            None => false,
+        }
+    }
+}
+
 /// Дорога через агента. Помнит, пропадал ли он: плагин мог завернуть эту ошибку в свои слова или вовсе её проглотить.
 pub struct Line {
     hub: Arc<Hub>,
+    door: Option<Door>,
+    /// Кого выбрал первый запрос: внутри вызова компьютер не меняется. `None` — подключённого сюда
+    way: OnceCell<Option<Courier>>,
     /// Компьютер человека; `None` — общий агент
     own: Option<Uuid>,
     lane: String,
@@ -306,13 +341,17 @@ fn never_home(e: &mut Errand) -> Result<(), Fault> {
 impl Carrier for Line {
     fn carry(&self, mut errand: Errand) -> BoxFuture<'_, Result<Reply>> {
         Box::pin(async move {
-            let link = match self.own {
-                None => self.hub.shared(),
-                Some(id) => {
-                    never_home(&mut errand)?;
-                    self.hub.link(id)
-                }
-            };
+            if self.is_own() {
+                never_home(&mut errand)?;
+            }
+            let way = self.way.get_or_init(async || match &self.door {
+                Some(d) => d.open().await,
+                None => None,
+            });
+            if let Some(courier) = way.await {
+                return courier.carry(&self.name, errand).await.map_err(|e| if e.is::<Offline>() { self.offline() } else { e });
+            }
+            let link = self.own.map_or_else(|| self.hub.shared(), |id| self.hub.link(id));
             let Some(link) = link else { return Err(self.offline()) };
             let done = tokio::select! {
                 done = link.carry(&self.name, errand) => done,

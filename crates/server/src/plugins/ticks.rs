@@ -95,7 +95,8 @@ pub async fn round(st: &AppState) -> sqlx::Result<()> {
     }
     let lasts = lasts(st).await?;
     // Без домашнего агента дело только отметилось бы неудачей: оно подождёт его возвращения
-    let away = |p: &Plugin| p.via_agent && !st.agent.online();
+    let here = plugins.iter().any(|p| p.via_agent) && st.shared_agent_ready().await;
+    let away = |p: &Plugin| p.via_agent && !here;
     for p in plugins.into_iter().filter(|p| p.missing(st).is_none() && resting(st, p).is_none() && !away(p)) {
         for t in &p.about.schedule {
             let last = lasts.iter().find(|l| l.0 == p.id && l.1 == t.key);
@@ -138,11 +139,12 @@ pub async fn update(st: &AppState) -> anyhow::Result<()> {
     let Ok(_one) = st.plugins.updating.try_lock() else { return Ok(()) };
     let sql = format!("SELECT {} FROM plugins WHERE auto_update ORDER BY id", super::COLUMNS);
     let all: Vec<Plugin> = sqlx::query_as(sqlx::AssertSqlSafe(sql)).fetch_all(&st.db).await?;
+    let here = all.iter().any(|p| p.via_agent) && st.shared_agent_ready().await;
     let plugins: Vec<Plugin> = all
         .into_iter()
         .filter(|p| p.enabled && p.auto_update && (st.config.downloads || !p.can(Can::Indexer)))
         // Работает ли новая версия, без домашнего агента не узнать
-        .filter(|p| !p.via_agent || st.agent.online())
+        .filter(|p| !p.via_agent || here)
         .collect();
     if plugins.is_empty() {
         return Ok(());

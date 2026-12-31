@@ -123,6 +123,8 @@ typealias Date = @Serializable(InstantSerializer::class) Instant
     val autoplayNext: Boolean = false,
     /** Друзья видят, что я смотрю; старый сервер об этом не знает */
     val friendsSee: Boolean? = null,
+    /** Пока включена, друзья не видят, что я смотрю сейчас. Нет поля — сервер о ней не знает */
+    val privateSession: Boolean? = null,
     /** «Сообщить о проблеме» уходит и разработчикам; старый сервер об этом не знает */
     val shareProblems: Boolean? = null,
     /** Прятать кадр, название и описание неначатых серий */

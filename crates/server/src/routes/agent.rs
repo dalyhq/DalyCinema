@@ -21,6 +21,7 @@ use crate::{
     agent::{self, Badge, View},
     auth::{Admin, ClientIp},
     error::{AppError, AppResult, bad},
+    hub,
 };
 
 pub fn routes() -> Router<AppState> {
@@ -59,8 +60,11 @@ async fn status(State(st): State<AppState>, Agent(badge): Agent) -> AppResult<Js
     Ok(Json(agent::view(&st, badge.owner.and(Some(badge.id))).await?))
 }
 
-async fn show(State(st): State<AppState>, Admin(_): Admin) -> AppResult<Json<View>> {
-    Ok(Json(agent::view(&st, None).await?))
+/// `hub` — компьютер из DalyHub: пока сервер подключён к нему, агента заводят там, а здешний только запасной.
+async fn show(State(st): State<AppState>, Admin(_): Admin) -> AppResult<Json<Value>> {
+    let mut v = json!(agent::view(&st, None).await?);
+    v["hub"] = json!(hub::computer(&st, None).await?);
+    Ok(Json(v))
 }
 async fn issue(State(st): State<AppState>, Admin(_): Admin) -> AppResult<Json<Value>> {
     let (id, token) = agent::issue(&st).await?;

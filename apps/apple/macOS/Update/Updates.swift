@@ -83,6 +83,8 @@ final class Updates {
                 case nil:
                     // Новая уже на месте: служба откроет её, как только эта закроется. Агенты выходят раньше, иначе прежний занял бы место нового
                     for a in app.agents { await a.leave() }
+                    app.homeAgent.quit()
+                    await app.homeAgent.left()
                     NSApp.terminate(nil)
                 case .blocked:
                     step = NSWorkspace.shared.open(image) ? .byHand : .failed

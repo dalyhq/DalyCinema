@@ -88,8 +88,20 @@ pub fn state(st: &AppState, p: &Plugin, own: Option<&Own>) -> Value {
 pub fn offers(p: &Plugin) -> bool {
     p.owner_id.is_some() || account::personal(&p.about) || p.can(Can::Watching)
 }
+/// Какие домашние агенты сейчас на связи: общий и свой у человека.
+#[derive(Clone, Copy)]
+pub struct Near {
+    pub shared: bool,
+    pub own: bool,
+}
+impl Near {
+    pub async fn of(st: &AppState, user: Uuid) -> Self {
+        let (shared, own) = tokio::join!(st.shared_agent_ready(), st.own_agent_ready(user));
+        Self { shared, own }
+    }
+}
 /// Плагин глазами человека: только его личное.
-pub fn mine(st: &AppState, p: &Plugin, own: Option<&Own>) -> Value {
+pub fn mine(st: &AppState, p: &Plugin, own: Option<&Own>, near: Near) -> Value {
     let a = &p.about;
     let none = Own::default();
     let of = own.unwrap_or(&none);
@@ -99,7 +111,7 @@ pub fn mine(st: &AppState, p: &Plugin, own: Option<&Own>) -> Value {
     json!({
         "own": p.owner_id.is_some(), "enabled": p.enabled, "version": a.version,
         // Свой плагин можно пустить через общего агента, общий — решает администратор
-        "viaAgent": p.via_agent, "commonAgent": p.owner_id.is_some() && st.agent.online(),
+        "viaAgent": p.via_agent, "commonAgent": p.owner_id.is_some() && near.shared,
         "id": p.id, "key": a.key, "name": a.name, "icon": a.icon, "description": a.description, "site": a.hosts.first(), "hosts": a.hosts,
         "provides": a.provides, "settings": personal, "values": of.settings, "hasSecrets": secrets,
         "signIn": a.sign_in.as_ref().filter(|s| s.whose != Whose::Shared), "account": state(st, p, Some(of)),
@@ -107,7 +119,7 @@ pub fn mine(st: &AppState, p: &Plugin, own: Option<&Own>) -> Value {
         // Пойдут ли вызовы человека без своего аккаунта
         "shared": p.shared_account && account::common_works(st, p),
         "watching": p.can(Can::Watching).then_some(of.watching), "needsAccount": account::needs_own(a),
-        "ownAgent": of.own_agent, "hasAgent": of.user_id != Uuid::nil() && st.agent.own_online(of.user_id) && account::keeps_no_secrets(st, p),
+        "ownAgent": of.own_agent, "hasAgent": near.own && account::keeps_no_secrets(st, p),
     })
 }
 

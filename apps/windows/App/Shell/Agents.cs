@@ -2,12 +2,15 @@ using System.Text.Json;
 
 namespace DalyCinema;
 
-/// <summary>Домашний агент на этом компьютере — общий и свой. Вся логика в Core (`AgentModel`), здесь — процесс, хранилище и жизнь вместе с приложением</summary>
+/// <summary>Домашний агент на этом компьютере: общий и свой у этого сервера или один на всё от DalyHub. Вся логика в Core (`AgentModel`, `HomeAgent`), здесь — процесс, хранилище и жизнь вместе с приложением</summary>
 sealed class Agents : Model {
     private readonly AppModel app;
     private readonly AgentModel shared, own;
-    /// <summary>Включён хоть один: окно закрыли, а приложение остаётся значком у часов</summary>
+    private readonly HomeAgent home;
+    /// <summary>Работает хоть один: окно закрыли, а приложение остаётся значком у часов</summary>
     public bool On { get => Read(field); private set => Write(ref field, value); }
+    /// <summary>Включён хоть один, пусть и живёт сейчас в DalyWave: запускаться вместе с Windows есть зачем</summary>
+    private bool Wanted { get => Read(field); set => Write(ref field, value); }
     /// <summary>AgentModel о переменах сообщает событием: экран следит за этим числом</summary>
     private int Beat { get => Read(field); set => Write(ref field, value); }
 
@@ -16,16 +19,23 @@ sealed class Agents : Model {
         var store = new Store(app.Prefs);
         AgentModel Make(AgentKind k) => new(k, store, AgentProcess.Exists ? new AgentHost(() => new AgentProcess()) : null, AppModel.DeviceName);
         (shared, own) = (Make(AgentKind.Shared), Make(AgentKind.Own));
-        foreach (var a in All) a.Changed += () => { Beat++; On = shared.Enabled || own.Enabled; };
+        home = new(store, AgentProcess.Exists ? new AgentHost(() => new AgentProcess("hub --stdio")) : null, Shared, AppModel.DeviceName);
+        void Heard() { Beat++; (On, Wanted) = (shared.Enabled || own.Enabled || home.Holds, shared.Enabled || own.Enabled || home.Enabled); }
+        foreach (var a in All) a.Changed += Heard;
+        home.Changed += Heard;
         _ = new Owner(null, () => {
             Effect(() => app.Api, _ => Follow());
             // Роль могли снять, пока окна нет
-            Launch(() => On, async (on, ct) => { while (on) { await Task.Delay(60_000, ct); await Recheck(); } });
+            Launch(() => Wanted, async (on, ct) => { while (on) { await Task.Delay(60_000, ct); await Recheck(); } });
             // Агента больше нет — запускаться вместе с Windows незачем
-            Effect(() => On, on => { if (!on) Startup.Set(false); }, first: false);
+            Effect(() => Wanted, on => { if (!on) Startup.Set(false); }, first: false);
         });
     }
     private AgentModel[] All => [shared, own];
+    /// <summary>Папка всех приложений Daly: у проверки она своя, чтобы не задеть настоящую</summary>
+    private static string Shared => Places.Apart ? Path.Combine(Places.Home, "daly") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Daly");
+    /// <summary>Агент DalyHub. Прочитано внутри `Live` и `Bind` — обновится само</summary>
+    public HomeAgent Home { get { _ = Beat; return home; } }
     /// <summary>Общий или свой. Прочитано внутри `Live` и `Bind` — обновится само</summary>
     public AgentModel Of(bool common) { _ = Beat; return common ? shared : own; }
     /// <summary>Включённые: их состояние показывает значок у часов</summary>
@@ -39,16 +49,20 @@ sealed class Agents : Model {
             if (api.Token == null && a.Enabled) a.Forget();
             a.Attach(api);
         }
+        home.Attach(api);
     }
-    public void Connected(Me me) { foreach (var a in All) a.Check(me); }
+    public void Connected(Me me) {
+        foreach (var a in All) a.Check(me);
+        app.Go(() => home.Check(me, All));
+    }
     private async Task Recheck() {
         if (app.Api is not { Token: not null } api) return;
         try { Connected(await api.Get<Me>("/api/me")); } catch (ApiError.Unauthorized e) { app.Handle(e); } catch (ApiError) { }
     }
     /// <summary>Выходим из аккаунта: свои агенты отключаются от сервера</summary>
-    public Task Leave() => Task.WhenAll(All.Where(a => a.Enabled).Select(a => a.TurnOff()));
+    public Task Leave() { home.Forget(); return Task.WhenAll(All.Where(a => a.Enabled).Select(a => a.TurnOff())); }
     /// <summary>Приложение закрывается: помощники прощаются с сервером</summary>
-    public Task Quit() => Task.WhenAll(All.Select(a => a.Quit()));
+    public Task Quit() => Task.WhenAll(All.Select(a => a.Quit()).Append(home.Quit()));
 
     /// <summary>Токены — в хранилище Windows, галочки — в настройках приложения</summary>
     private sealed class Store(Prefs prefs) : IAgentStore {

@@ -75,6 +75,7 @@ pub async fn own(st: &AppState, u: &User, ids: &[Uuid], action: &str, value: &Va
         "playlist" => playlists::add_titles(st, u, target()?, ids).await?,
         _ => return Ok(None),
     }
+    st.hub.shelves(&[u.id]);
     Ok(Some(()))
 }
 

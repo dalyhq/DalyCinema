@@ -5,7 +5,7 @@ import Testing
 private let env = ProcessInfo.processInfo.environment
 
 /// Экраны Mac без показа окна: рисуются в файл, поэтому работают и на заблокированном компьютере.
-/// TEST_RUNNER_SHOTS — папка для снимков, TEST_RUNNER_SERVER и TEST_RUNNER_TOKEN — сервер; без них — встроенные данные.
+/// TEST_RUNNER_SHOTS — папка для снимков, TEST_RUNNER_ONLY — только экраны с этим словом в имени, TEST_RUNNER_SERVER и TEST_RUNNER_TOKEN — сервер; без них — встроенные данные.
 @MainActor
 @Suite(.serialized, .enabled(if: env["SHOTS"] != nil))
 struct SnapshotTests {
@@ -185,14 +185,19 @@ struct SnapshotTests {
         ("mac-agent-missing", ["agentState": "missing"]), ("mac-agent-http", ["agentState": "off", "agentHttp": "YES"]),
         ("mac-agent-settings", ["agentState": "online", "ownState": "online", "tab": "settings"]),
         ("mac-own-off", ["agentState": "off", "open": "screen:computers", "noComputers": "YES"]), ("mac-own-online", ["agentState": "online", "ownState": "online", "open": "screen:computers"]),
+        ("mac-home-agent-off", ["agentState": "off", "hub": "YES", "homeState": "off", "open": "screen:computers"]), ("mac-home-agent-online", ["agentState": "off", "hub": "YES", "homeState": "online", "open": "screen:computers"]),
+        ("mac-home-agent-wave", ["agentState": "off", "hub": "YES", "homeState": "wave", "open": "screen:computers"]), ("mac-home-agent-standby", ["agentState": "off", "hub": "YES", "homeState": "standby", "open": "screen:computers"]),
+        ("mac-home-agent-unlinked", ["agentState": "off", "hub": "YES", "homeState": "unlinked", "open": "screen:computers"]), ("mac-home-agent-settings", ["agentState": "off", "hub": "YES", "homeState": "online", "tab": "settings"]),
         ("mac-own-refused", ["agentState": "off", "ownState": "bad_token", "open": "screen:computers"]),
     ] as [(String, [String: String])])
     func screen(_ name: String, _ args: [String: String]) async throws {
+        if let only = env["ONLY"], !name.contains(only) { return }
         var d: [String: Any] = ["silent": true, "open": "", "tab": "", "q": "", "part": "", "lists": "", "spoil": false, "gate": false, "staff": false, "card": 0, "hold": true]
         if let server = env["SERVER"], let token = env["TOKEN"] { d["debugServer"] = server; d["debugToken"] = token } else { d["mock"] = "full" }
         if args["agentState"] != nil { d["mock"] = "agent"; d["open"] = args["tab"] == nil ? "screen:agent" : "" }
         d["agentHttp"] = false
         d["ownState"] = "off"
+        (d["hub"], d["homeState"]) = (false, "off")
         d["noComputers"] = false
         for (k, v) in args { d[k] = v.hasSuffix(":") ? v + (env["SERIES"] ?? "saito") : v }
         UserDefaults.standard.register(defaults: d)

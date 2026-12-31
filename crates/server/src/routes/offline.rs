@@ -472,6 +472,7 @@ async fn accept(st: &AppState, u: &User, s: &Seen, p: &Place, rules: &crate::set
     let done = p.watched || rules.done(position, duration);
     if done || !rules.too_early(position, duration) {
         stopped(&st.db, (u.id, s.title_id, s.episode_id), p.version_id, (position, duration), done, ago).await?;
+        st.hub.shelves(&[u.id]);
     }
     if watched > 0 {
         let platform: String = p.platform.chars().filter(char::is_ascii_alphanumeric).take(20).collect();

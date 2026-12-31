@@ -22,6 +22,14 @@ import Testing
         #expect(new.skip == SkipSettings(opening: .auto) && new.upscale == UpscaleSettings(mode: .max, clean: true) && new.subtitleLang == nil && new.together?.stickers == false)
         #expect(new.audioLangs == ["ru"])
     }
+    /// Старый сервер о приватной сессии молчит: выключенной она бы только казалась
+    @Test func privateSession() throws {
+        #expect(try settings().privateSession == nil)
+        let off = try settings(#","privateSession":false"#), on = off.changed(by: JSONBody(["privateSession": .bool(true)]))
+        #expect(off.privateSession == false && on.privateSession == true)
+        var q = SettingsQueue()
+        #expect(q.hear(on, over: off)?.privateSession == true)
+    }
     private let auto = JSONBody(["skip": .object(["opening": .string("auto")])])
     private let single = JSONBody(["autoplayNext": .bool(false)])
 

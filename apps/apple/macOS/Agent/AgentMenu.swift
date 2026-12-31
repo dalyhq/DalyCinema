@@ -4,23 +4,31 @@ import SwiftUI
 /// Значок в строке меню: пока агент включён, даже если окно закрыто.
 struct AgentMenu: View {
     let agents: [AgentModel]
+    let home: HomeAgent
     let open: () -> Void
     /// Отказали — приостанавливать нечего, что делать, сказано в настройках
     private var alive: [AgentModel] { agents.filter { $0.enabled && !$0.status.isTrouble } }
     var body: some View {
         ForEach(agents.filter(\.enabled), id: \.kind) { Text("\(AgentText.title($0.kind)): \(AgentText.status($0.status).lowercased())") }
+        if home.holds { Text("\(HomeText.title): \(AgentText.status(home.status).lowercased())") }
         Divider()
         Button(AgentText.open, action: open)
-        if alive.contains(where: { $0.status != .paused }) {
-            Button(AgentText.pause) { alive.forEach { $0.pause(true) } }
-        } else if !alive.isEmpty { Button(AgentText.resume) { alive.forEach { $0.pause(false) } } }
+        if alive.contains(where: { $0.status != .paused }) || (homeAlive && home.status != .paused) {
+            Button(AgentText.pause) { pause(true) }
+        } else if !alive.isEmpty || homeAlive { Button(AgentText.resume) { pause(false) } }
         Divider()
         Button(AgentText.quit) { NSApp.terminate(nil) }
     }
 
-    /// Значок один на двоих: беда любого видна, иначе хватает того, кто на связи
-    static func overall(_ agents: [AgentModel]) -> AgentModel.Status {
-        let on = agents.filter(\.enabled).map(\.status)
+    private var homeAlive: Bool { home.holds && !home.status.isTrouble }
+    private func pause(_ on: Bool) {
+        alive.forEach { $0.pause(on) }
+        if homeAlive { home.pause(on) }
+    }
+
+    /// Значок один на всех: беда любого видна, иначе хватает того, кто на связи
+    static func overall(_ agents: [AgentModel], _ home: HomeAgent) -> AgentModel.Status {
+        let on = agents.filter(\.enabled).map(\.status) + (home.holds ? [home.status] : [])
         return on.first(where: \.isTrouble) ?? on.first { $0 == .online } ?? on.first ?? .off
     }
 
@@ -48,7 +56,7 @@ struct AgentMenu: View {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static var model: AppModel?
-    private var agentOn: Bool { Self.model?.agents.contains(where: \.enabled) == true }
+    private var agentOn: Bool { Self.model?.agents.contains(where: \.enabled) == true || Self.model?.homeAgent.holds == true }
 
     func application(_ a: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken t: Data) { Self.model?.push.registered(.success(t)) }
     func application(_ a: NSApplication, didFailToRegisterForRemoteNotificationsWithError e: any Error) { Self.model?.push.registered(.failure(e)) }
@@ -68,10 +76,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Окна может и не быть, а помощника поднять нужно
         Task { await Self.model?.launch() }
         // Вторая очередь: к этому времени уже известно, включён ли агент
-        Task { if quiet, agentOn { NSApp.windows.first(where: Self.isMain)?.close() } }
+        Task {
+            guard quiet, let m = Self.model else { return }
+            await m.homeAgent.known()
+            if agentOn || m.homeAgent.enabled { NSApp.windows.first(where: Self.isMain)?.close() }
+        }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { !agentOn }
-    func applicationWillTerminate(_ n: Notification) { Self.model?.agents.forEach { $0.quit() } }
+    func applicationWillTerminate(_ n: Notification) {
+        Self.model?.agents.forEach { $0.quit() }
+        Self.model?.homeAgent.quit()
+    }
 
     private static func isMain(_ w: NSWindow?) -> Bool { w?.identifier?.rawValue.hasPrefix("main") == true }
 }

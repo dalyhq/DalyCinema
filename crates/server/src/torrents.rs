@@ -193,10 +193,11 @@ mod tests {
 
     #[test]
     fn paths_become_addresses() {
-        let _ = BASE.set("http://127.0.0.1:1/t".into());
+        // Адрес один на процесс: его мог задать сервер, поднятый соседней проверкой
+        let base = BASE.get_or_init(|| "http://127.0.0.1:1/t".into());
         let p = path("abc", "Сезон 1/Серия #1?.mkv");
         let u = url(Path::new(&p)).unwrap();
-        assert!(u.starts_with("http://127.0.0.1:1/t/torrents/abc/files/%D0%A1") && u.ends_with("%231%3F.mkv"), "{u}");
+        assert!(u.starts_with(&format!("{base}/torrents/abc/files/%D0%A1")) && u.ends_with("%231%3F.mkv"), "{u}");
         assert!(url(Path::new("/media/torrent:/a.mkv")).is_none());
     }
 }

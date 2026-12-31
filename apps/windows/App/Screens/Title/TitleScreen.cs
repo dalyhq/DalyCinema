@@ -29,6 +29,7 @@ static class TitleScreen {
         });
         var tuned = 0;
         Launch(() => place.Shown ? app.Retuned[model.Id] : tuned, (n, ct) => { if (n == tuned) return Task.CompletedTask; tuned = n; return model.Refresh(ct); });
+        Launch(() => model.Value?.Id, (_, ct) => model.LoadSoundtrack(ct));
         // Первый сезон приходит вместе со страницей, остальные — когда их выбрали
         int? was = null;
         Launch(() => model.Season, (s, ct) => { var first = was == null; was = s; return first ? Task.CompletedTask : model.LoadEpisodes(s, ct: ct); });
@@ -74,9 +75,15 @@ static class TitleScreen {
             .. compact ? (UIElement[])[Primary(model, true), Row(0, row), about] : [about, Wrapped(10, 10, [Primary(model, false), .. row])],
             Live(() => model.Value?.Available == true, yes => yes ? Rooms.Join(model) : null),
             TitleStatus.Make(model),
-            Column(0, ScoreParts.Ask(model, asking), Now(model, card), TrackSheet.Line(model, page)),
+            Column(0, ScoreParts.Ask(model, asking), Now(model, card), Wrapped(18, 0, TrackSheet.Line(model, page), Soundtrack(model))),
         ]);
     }
+
+    /// <summary>Саундтрек в DalyWave: такая же тихая строка, как озвучка рядом</summary>
+    private static UIElement Soundtrack(TitleModel model) => Live(() => model.Soundtrack is { } s && (s.App ?? s.Web) != null ? s : null, s => s == null ? null
+        : new Press(() => OpenApp(s.App, s.Web), Row(8, Sign(Ic.music, 18, Ink.Text3), Txt(L("Саундтрек в\u00A0DalyWave"), 14, color: Ink.Text2, lines: 1), Sign(Ic.external, 14, Ink.Text3)).Mid()) {
+            Label = $"{L("Саундтрек в\u00A0DalyWave")}: {s.Name}", MinHeight = 44, Radius = 8, Padding = Pads(10, 0), Margin = new(-10, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+        }.Tip(s.Name));
 
     private static UIElement Primary(TitleModel model, bool wide) => Live(() => model.Missing, missing => missing ? Releases.Missing(model, wide) : Changing(() => model.Value?.Rest.Target, t => {
         var p = PlayButton(t == null ? L("Смотреть") : Format.Play(t), model.Play, Ic.play, t is { State: PlayState.Resume } ? Format.Left(t.LeftMs) : null).When(() => model.Value != null);

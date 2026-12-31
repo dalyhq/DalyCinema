@@ -891,5 +891,18 @@
   "видео — не больше 50 МБ": "videos can be up to 50 MB",
   "не получилось прочитать видео: подойдёт mp4, mov или webm": "could not read the video: mp4, mov or webm will do",
   "у видео уже есть свой звук": "the video already has its own sound",
-  "не получилось прочитать картинку": "could not read the image"
+  "не получилось прочитать картинку": "could not read the image",
+  "DalyHub не отвечает, попробуйте чуть позже": "DalyHub is not responding, try again a little later",
+  "сервер не подключён к DalyHub": "the server is not connected to DalyHub",
+  "нужен адрес вида https://hub.example.com": "an address like https://hub.example.com is needed",
+  "DalyHub подключён настройками сервера: менять его нужно там": "DalyHub is connected through the server settings: change it there",
+  "код не подошёл: возьмите в DalyHub новый": "the code did not work: get a new one in DalyHub",
+  "по этому адресу DalyHub не отвечает": "DalyHub is not responding at this address",
+  "DalyHub не принял адрес этого сервера: проверьте DALYCINEMA_PUBLIC_URL": "DalyHub did not accept this server's address: check DALYCINEMA_PUBLIC_URL",
+  "этот код выдан для другого сервиса": "this code was issued for another service",
+  "этих людей переводить незачем": "there is no need to move these people",
+  "DalyHub слишком старый: обновите его и попробуйте ещё раз": "DalyHub is too old: update it and try again",
+  "DalyHub не принял вход: попробуйте войти заново": "DalyHub did not accept the sign-in: try signing in again",
+  "вы вошли не через DalyHub: войдите через него, и компьютер можно будет подключить": "you did not sign in through DalyHub: sign in through it and you will be able to connect the computer",
+  "нужны имя, система и постоянный номер компьютера": "a name, a system and a permanent number of the computer are needed"
 }

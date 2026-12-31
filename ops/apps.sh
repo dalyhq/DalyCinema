@@ -65,11 +65,11 @@ mac() {
 # На компьютере нужны .NET SDK 10 и Rust; папка dalycinema-build в профиле — только для сборок. SRC — другая папка в ней: вторая сборка не мешает первой
 windows() {
   local pc=${1:?кто соберёт: ops/apps.sh windows пользователь@компьютер} dir=dalycinema-build src=${SRC:-src}
-  local names; names=(Cargo.toml Cargo.lock crates locales apps/windows apps/web/public/stickers apps/web/public/upscale)
+  local names; names=(Cargo.toml Cargo.lock crates vendor locales apps/windows apps/web/public/stickers apps/web/public/upscale)
   [ -f rust-toolchain.toml ] && names+=(rust-toolchain.toml)
   [ -z "$(git status --porcelain -- "${names[@]}")" ] || echo "незакоммиченное в сборку не попадёт"
   # Каталог target остаётся: вторая сборка быстрее
-  ssh "$pc" "powershell -NoProfile -Command \"New-Item -ItemType Directory -Force $dir | Out-Null; Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $dir/$src/apps, $dir/$src/crates, $dir/$src/locales; New-Item -ItemType Directory -Force $dir/$src | Out-Null\""
+  ssh "$pc" "powershell -NoProfile -Command \"New-Item -ItemType Directory -Force $dir | Out-Null; Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $dir/$src/apps, $dir/$src/crates, $dir/$src/vendor, $dir/$src/locales; New-Item -ItemType Directory -Force $dir/$src | Out-Null\""
   git archive --format=tar HEAD "${names[@]}" | ssh "$pc" "tar -xf - -C $dir/$src"
   ssh "$pc" "powershell -NoProfile -ExecutionPolicy Bypass -File $dir/$src/apps/windows/scripts/pack.ps1 -Build $build -Demo ${DEMO:-https://demo-cinema.daly.rest}"
   scp -q "$pc:$dir/$src/build/apps/DalyCinema-*-$build.exe" "$out/"

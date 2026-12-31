@@ -1,4 +1,5 @@
 import type { HomeAgentState } from '~/api/types'
+import { hubShared } from './hub'
 
 /** ?agent=none — не настроен, fresh — токен есть, а агент ещё не приходил, offline — не на связи; иначе на связи */
 const mode = new URLSearchParams(location.search).get('agent') ?? 'online'
@@ -16,7 +17,7 @@ let agent: HomeAgentState = mode === 'none'
 export const viaAgent = mode !== 'none' && mode !== 'fresh'
 
 export const agentRoutes: [string, RegExp, () => unknown][] = [
-  ['GET', /^\/admin\/agent$/, () => agent],
+  ['GET', /^\/admin\/agent$/, () => ({ ...agent, hub: hubShared() })],
   ['POST', /^\/admin\/agent\/token$/, () => { agent = { ...nobody, token: { id: `t${Date.now()}`, createdAt: ago(0), lastSeenAt: null } }; return { id: agent.token!.id, token: 'dca_example_only_4b1f77c2e9d05a63' } }],
   ['DELETE', /^\/admin\/agent\/token$/, () => { agent = nobody }],
 ]

@@ -438,7 +438,8 @@ struct Request {
     available: bool,
 }
 /// Кто разрешил подбирать кино вместе с ним и сейчас может смотреть.
-const WILLING: &str = "u.settings->'companions' = 'true' AND u.blocked_at IS NULL AND (u.access_until IS NULL OR u.access_until > now())
+const WILLING: &str =
+    "u.settings->'companions' = 'true' AND u.blocked_at IS NULL AND NOT u.hub_closed AND (u.access_until IS NULL OR u.access_until > now())
     AND (cardinality(u.roles) > 0 OR u.idp_admin)";
 
 async fn companions(State(st): State<AppState>, Viewer(u): Viewer) -> AppResult<Json<Vec<Value>>> {

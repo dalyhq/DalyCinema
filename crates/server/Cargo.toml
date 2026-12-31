@@ -23,6 +23,8 @@ dalycinema-plugin = { path = "../plugin" }
 dalycinema-taste = { path = "../taste" }
 dalycinema-torrents = { path = "../torrents" }
 dalycinema-upscale = { path = "../upscale" }
+# Договоры DalyHub: копия его крейта, обновляет `make hub-sync`
+dalyhub-protocol = { path = "../../vendor/dalyhub/protocol" }
 
 anyhow = "1"
 aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc"] }
@@ -66,7 +68,7 @@ wasmtime = { version = "52", default-features = false, features = ["cranelift", 
 dolby_vision = "3.5.0"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["process"] }
+rustix = { version = "1", features = ["fs", "param", "process"] }
 
 [dev-dependencies]
 wat = "1"

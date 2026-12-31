@@ -17,6 +17,7 @@ sealed class TitleModel(AppModel app, string id, DiscoverItem? seed = null) : Mo
     public int? Score { get => Read(field); private set => Write(ref field, value); }
     /// <summary>Кто из друзей смотрел: и строка о них, и средняя оценка</summary>
     public IReadOnlyList<TitleFriend> Friends { get => Read(field); private set => Write(ref field, value); } = [];
+    public Soundtrack? Soundtrack { get => Read(field); private set => Write(ref field, value); }
     /// <summary>Версия, выбранная здесь: важна, когда у двух версий одна высота</summary>
     public string? VersionId { get => Read(field); private set => Write(ref field, value); }
     /// <summary>Раздача, которую открыли из списка: играть её, а не ту, что крупнее</summary>
@@ -71,6 +72,11 @@ sealed class TitleModel(AppModel app, string id, DiscoverItem? seed = null) : Mo
         // Старый сервер о друзьях не знает: строка не обязательна
         try { Friends = await api.Get<Lossy<TitleFriend>>($"/api/titles/{Id}/friends", ct: ct); } catch (ApiError) { }
         if (Similar.Value == null) await Similar.Load(async (a, c) => [.. await a.Get<Lossy<TitleCard>>($"/api/titles/{Id}/similar", ct: c)], ct);
+    }
+    /// <summary>Страницу не задерживает. Не ответили — кнопки просто нет</summary>
+    public async Task LoadSoundtrack(CancellationToken ct) {
+        if (Soundtrack != null || Value == null || app.Api is not { } api) return;
+        try { Soundtrack = (await api.Get<Soundtrack.Answer>($"/api/titles/{Id}/soundtrack", ct: ct)).Soundtrack; } catch (ApiError) { }
     }
     /// <summary>Озвучку или другой выбор поменяли, возможно на другом устройстве</summary>
     public Task Refresh(CancellationToken ct) => Value == null ? Task.CompletedTask : Detail.Load(Fetch, ct);

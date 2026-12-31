@@ -150,6 +150,8 @@ struct UserSettings: Codable, Hashable, Sendable {
     var autoplayNext: Bool
     /// Друзья видят, что я смотрю; старый сервер об этом не знает
     var friendsSee: Bool?
+    /// Пока включена, друзья не видят, что я смотрю сейчас. Нет поля — сервер о ней не знает
+    var privateSession: Bool?
     /// «Сообщить о проблеме» уходит и разработчикам; старый сервер об этом не знает
     var shareProblems: Bool?
     /// Прятать кадр, название и описание неначатых серий
