@@ -10,4 +10,9 @@ for lang, body in re.findall(r"^## (en|ru|uk)\n(.*?)(?=^## |\Z)", Path(__file__)
         size = len(parts[key].encode()) if key == "keywords" else len(parts[key])
         print(f"{'✓' if size <= most else '✗'} {lang} {key}: {size} из {most}")
         bad += size > most
+# Заметка для проверки: у Vision Pro к общей добавляется своя (publish.py)
+here = Path(__file__).parent
+notes = here.joinpath("review-notes.md").read_text().split("\n---\n", 1)[1].strip() + re.search(r'VISION = """(.*?)"""', here.joinpath("publish.py").read_text(), re.S)[1]
+print(f"{'✓' if len(notes) <= 4000 else '✗'} заметка для проверки: {len(notes)} из 4000")
+bad += len(notes) > 4000
 sys.exit(bad > 0)
