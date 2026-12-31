@@ -482,6 +482,7 @@ fn tell(st: &AppState, seen: &Seen, lang: Lang) -> Manifest {
         health: seen.health.iter().map(part).collect(),
         disks: seen.disks.iter().zip(&seen.own).map(disk).collect(),
         load: Some(Load { uptime_ms: Some(st.started.elapsed().as_millis() as u64), ..seen.load }),
+        abilities: vec![],
     }
 }
 /// То же без цифр, которые меняются каждую минуту: по нему видно, что Хабу пора спросить заново.

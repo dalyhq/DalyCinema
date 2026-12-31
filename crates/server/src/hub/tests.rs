@@ -935,7 +935,7 @@ fn news_reach_the_hub() {
             l.pair(&admin).await;
             let hub = l.hub_url();
             let mira = l.person(n(20), "Мира", &hub, n(201), "viewer").await;
-            l.person(n(21), "Лев", &hub, n(202), "viewer").await;
+            let lev = l.person(n(21), "Лев", &hub, n(202), "viewer").await;
             l.sql(&format!("INSERT INTO friendships (user_id, friend_id) VALUES ('{0}','{1}'),('{1}','{0}')", n(20), n(21))).await;
             l.library().await;
             l.title(n(50), "movie", "Причал", 12).await;
@@ -980,6 +980,15 @@ fn news_reach_the_hub() {
                 (asked[0]["title"].as_str(), asked[0]["originalTitle"].as_str(), asked[0]["year"].as_str()),
                 ("Причал", "Salt Причал", "2021")
             );
+
+            // Музыка открыта не всем: про каждого спрашиваем отдельно, а кого Хаб не знает — тому кнопки нет
+            let path = format!("/api/titles/{}/soundtrack", n(50));
+            lock(&l.hub).soundtrack = Value::Null;
+            assert_eq!(l.get(&path, &lev).await, json!({"soundtrack": null}));
+            assert_eq!(l.get(&path, &mira).await["soundtrack"]["id"], json!("a1"), "ответ Льву ей не достался");
+            assert_eq!(l.get(&path, &admin).await, json!({"soundtrack": null}));
+            let subs: Vec<Option<String>> = lock(&l.hub).asked.iter().map(|q| q.get("sub").cloned()).collect();
+            assert_eq!(subs, [Some(n(201).to_string()), Some(n(202).to_string())]);
         })
     });
 }

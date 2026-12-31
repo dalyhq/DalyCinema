@@ -479,6 +479,7 @@ pub async fn introduce(db: &PgPool, config: &Config) -> sqlx::Result<Manifest> {
         health: vec![],
         disks: vec![],
         load: None,
+        abilities: vec![],
     })
 }
 

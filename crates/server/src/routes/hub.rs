@@ -32,9 +32,8 @@ use crate::{
     oidc::OidcError,
 };
 
-const HOUR: Duration = Duration::from_secs(3600);
-/// Альбом могли и добавить: пустой ответ забываем раньше
-const EMPTY: Duration = Duration::from_secs(600);
+/// Сам альбом Хаб помнит у себя, а доступ к музыке человеку могли открыть или закрыть только что
+const KNOWN: Duration = Duration::from_secs(60);
 const SILENT: Duration = Duration::from_secs(30);
 
 pub fn routes() -> Router<AppState> {
@@ -156,34 +155,38 @@ async fn computer(State(st): State<AppState>, AnyUser(u): AnyUser, Body(b): Body
 
 // ─── Саундтрек ───
 
-/// Что Хаб уже ответил о саундтреках: страницу кино открывают чаще, чем в музыке появляются альбомы.
+/// Что Хаб уже ответил о саундтреках, по кино и человеку: музыка дома открыта не всем.
 #[derive(Default)]
-pub struct Soundtracks(Mutex<HashMap<Uuid, (Instant, Option<Value>)>>);
+pub struct Soundtracks(Mutex<Answers>);
+type Answers = HashMap<(Uuid, Uuid), (Instant, Option<Value>)>;
 impl Soundtracks {
-    fn all(&self) -> MutexGuard<'_, HashMap<Uuid, (Instant, Option<Value>)>> {
+    fn all(&self) -> MutexGuard<'_, Answers> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
     pub fn clear(&self) {
         self.all().clear();
     }
-    fn get(&self, id: Uuid) -> Option<Option<Value>> {
-        self.all().get(&id).filter(|(until, _)| *until > Instant::now()).map(|(_, v)| v.clone())
+    fn get(&self, whose: (Uuid, Uuid)) -> Option<Option<Value>> {
+        self.all().get(&whose).filter(|(until, _)| *until > Instant::now()).map(|(_, v)| v.clone())
     }
-    fn put(&self, id: Uuid, v: Option<Value>, for_: Duration) {
+    fn put(&self, whose: (Uuid, Uuid), v: Option<Value>, for_: Duration) {
         let mut all = self.all();
         all.retain(|_, (until, _)| *until > Instant::now());
-        all.insert(id, (Instant::now() + for_, v));
+        all.insert(whose, (Instant::now() + for_, v));
     }
 }
 async fn soundtrack(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<Uuid>) -> AppResult<Json<Value>> {
     access::title(&st.db, &u, id).await?;
     let Some(link) = st.hub.link() else { return Ok(Json(json!({"soundtrack": null}))) };
-    if let Some(known) = st.hub.soundtracks.get(id) {
+    // Без аккаунта в Хабе не узнать, открыта ли человеку музыка: кнопка вела бы к закрытой двери
+    let Some(sub) = hub::sub(&st.db, &link, u.id).await? else { return Ok(Json(json!({"soundtrack": null}))) };
+    if let Some(known) = st.hub.soundtracks.get((id, sub)) {
         return Ok(Json(json!({"soundtrack": known})));
     }
     let title: String = sqlx::query_scalar("SELECT title FROM titles WHERE id = $1").bind(id).fetch_one(&st.db).await?;
     let w = works(&st, &[id]).await?.remove(&id).unwrap_or_default();
     let query: Vec<(&str, String)> = [
+        ("sub", Some(sub.to_string())),
         ("titleId", Some(id.to_string())),
         ("title", Some(title)),
         ("originalTitle", w.original_title),
@@ -209,14 +212,14 @@ async fn soundtrack(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Pat
                 "id": s.id, "playlist": s.playlist, "title": s.title, "artist": s.artist, "year": s.year, "trackCount": s.track_count,
                 "appUrl": app, "webUrl": s.open.web_url,
             });
-            (web.then_some(found), HOUR)
+            (web.then_some(found), KNOWN)
         }
-        Ok(Found { soundtrack: None }) => (None, EMPTY),
+        Ok(Found { soundtrack: None }) => (None, KNOWN),
         Err(e) => {
             tracing::debug!(error = %e, "no word about the soundtrack");
             (None, SILENT)
         }
     };
-    st.hub.soundtracks.put(id, found.clone(), keep);
+    st.hub.soundtracks.put((id, sub), found.clone(), keep);
     Ok(Json(json!({"soundtrack": found})))
 }
