@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const auth = useAuth()
+const problem = useProblem()
 const moving = ref(false)
 const fmt = useFmt()
 const seen = computed(() => auth.me?.privacy?.adminsSeeHistory)
@@ -11,6 +12,7 @@ const seen = computed(() => auth.me?.privacy?.adminsSeeHistory)
   <section v-if="auth.me!.privacy" id="set-privacy" class="sect"><h2 class="sect__title">{{ $t('settings.privacy') }}</h2>
     <ul class="lines"><li class="line"><Ic :n="seen ? 'ph:eye' : 'ph:eye-slash'" class="line__ic" /><span class="line__main"><span class="line__name">{{ $t(seen ? 'settings.historySeen' : 'settings.historyHidden') }}</span><span class="line__meta whitespace-normal">{{ $t(seen ? 'settings.historySeenNote' : 'settings.historyHiddenNote') }}</span></span></li></ul></section>
   <section id="set-lists" class="sect"><div class="lines"><button type="button" class="line line--btn" @click="moving = true"><Ic n="ph:arrows-left-right" class="line__ic" /><span class="line__main"><span class="line__name">{{ $t('lists.title') }}</span></span><Ic n="ph:caret-right" class="line__ic text-base!" /></button></div><ListsDialog v-model:open="moving" /></section>
+  <section v-if="problem.can" id="set-problem" class="sect"><div class="lines"><button type="button" class="line line--btn" @click="problem.open = true"><Ic n="ph:bug" class="line__ic" /><span class="line__main"><span class="line__name">{{ $t('problem.act') }}</span></span><Ic n="ph:caret-right" class="line__ic text-base!" /></button></div></section>
   <section class="sect"><NuxtLink class="btn btn--ghost" to="/activity"><Ic n="ph:chart-bar" /><span>{{ $t('nav.activity') }}</span></NuxtLink></section>
   <SetLeave />
   <LegalLinks class="sect" />

@@ -12,7 +12,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   { id: 'plugins', icon: 'ph:puzzle-piece', pages: [page('plugins'), page('catalog', '/admin/plugins/catalog'), page('providers', '/admin/plugins/providers')] },
   { id: 'advice', icon: 'ph:thumbs-up', pages: [page('advice', '/admin/taste')] },
   { id: 'settings', icon: 'ph:sliders-horizontal', pages: [page('general', '/admin/settings/general'), page('info', '/admin/settings/info'), page('playback', '/admin/settings/playback'), page('downloads', '/admin/settings/downloads'), page('webhooks'), page('push')] },
-  { id: 'server', icon: 'ph:hard-drives', pages: [page('system'), page('jobs'), page('schedule'), page('flow'), page('logs'), page('audit'), page('keys'), page('backup')] },
+  { id: 'server', icon: 'ph:hard-drives', pages: [page('system'), page('problems'), page('jobs'), page('schedule'), page('flow'), page('logs'), page('audit'), page('keys'), page('backup')] },
 ]
 
 /** Страницы модуля загрузок. Домашний агент нужен и плагинам описаний, поэтому без загрузок он просто переезжает к серверу */

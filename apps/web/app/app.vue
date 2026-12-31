@@ -23,5 +23,6 @@ useArrows()
   <ToastHost />
   <MenuHost />
   <ScoreHost />
+  <ProblemHost v-if="auth.me?.problems" />
   <SafetyHost v-if="auth.me?.safety" />
 </template>

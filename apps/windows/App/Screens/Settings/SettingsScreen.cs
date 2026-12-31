@@ -135,6 +135,7 @@ static class SettingsScreen {
                 }),
                 Live(() => lists.Value, on => on ? FormRow(L("Импорт и\u00A0экспорт"), () => stack.Open(new Route.Lists())) : null),
                 Live(() => app.Me?.Safety == true, on => on ? FormRow(L("Заблокированные"), () => stack.Open(new Route.Blocked())) : null),
+                Live(() => app.Me?.Problems != null, on => on ? FormRow(L("Сообщить о\u00A0проблеме"), () => stack.Open(new Route.Problem())) : null),
                 // Прежний сервер своей страницы не имеет
                 FormRow(L("Политика конфиденциальности"), () => OpenPage(app.Me?.CanDelete == null ? ProjectPolicy : app.Api?.Resolve("/privacy")?.AbsoluteUri ?? ProjectPolicy), arrow: false, trailing: Sign(Ic.external, 15, Ink.Text4)),
                 FormFact(L("Версия"), Built.Version)).Margin(top: 28),

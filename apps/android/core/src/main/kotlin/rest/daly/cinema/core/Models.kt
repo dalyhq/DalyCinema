@@ -84,6 +84,8 @@ typealias Date = @Serializable(InstantSerializer::class) Instant
     val canDelete: Boolean? = null,
     /** Сервер принимает жалобы и умеет блокировать */
     val safety: Boolean? = null,
+    /** Кто прочтёт «Сообщить о проблеме»: server — администратор, developers — ещё и разработчики. Нет — сообщать некуда */
+    val problems: String? = null,
 ) {
     /** 0 — просить нельзя */
     @Serializable data class Limits(val requestsPerWeek: Int? = null)

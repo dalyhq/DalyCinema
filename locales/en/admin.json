@@ -52,7 +52,8 @@
       "logs": "Server log",
       "audit": "Change log",
       "keys": "API keys",
-      "backup": "Backup and transfer"
+      "backup": "Backup and transfer",
+      "problems": "Problems"
     },
     "words": {
       "overview": "dashboard home now playing",
@@ -86,7 +87,8 @@
       "logs": "logs errors",
       "audit": "audit history of changes",
       "keys": "token access programs",
-      "backup": "export import restore settings"
+      "backup": "export import restore settings",
+      "problems": "bug error broken not working feedback issue github"
     },
     "found": {
       "pages": "Go to",
@@ -1193,5 +1195,13 @@
   "source": {
     "changed": "This source stopped finding releases",
     "changedNote": "The same searches used to return results. The site has probably changed: update the plugin or the rules."
+  },
+  "prob": {
+    "none": "No reports",
+    "noneText": "When someone uses “Report a problem”, it appears here.",
+    "sent": "sent to the developers",
+    "waiting": "waiting to be sent",
+    "issue": "Open an issue",
+    "done": "Problem resolved"
   }
 }

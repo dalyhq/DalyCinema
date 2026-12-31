@@ -12,6 +12,7 @@ enum Route: Hashable, Sendable {
     case settings
     case part(SettingsPart)
     case blocked
+    case problem
     case studios
     /// Своя полка целиком и все свои полки
     case own(OwnShelf)
@@ -698,7 +699,7 @@ final class AppModel {
         case "screen" where p[1] == "shelves": debugRoute = .shelves
         #endif
         case "screen" where p[1] == "settings": debugRoute = .settings
-        case "settings": debugRoute = ["watching": .part(.watching), "sound": .part(.sound), "devices": .part(.devices), "account": .part(.account), "blocked": .blocked][p[1]]
+        case "settings": debugRoute = ["watching": .part(.watching), "sound": .part(.sound), "devices": .part(.devices), "account": .part(.account), "blocked": .blocked, "problem": .problem][p[1]]
         case "screen": debugRoute = p[1] == "studios" ? .studios : p[1] == "plugins" ? .plugins : p[1] == "plugin-catalog" ? .pluginCatalog : p[1] == "requests" ? .requests : p[1] == "friends" ? .friends : p[1] == "computers" ? .computers : .notices
         case "join": Task { await join(room: p[1]) }
         case "room":

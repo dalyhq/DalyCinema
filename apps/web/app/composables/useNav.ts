@@ -5,6 +5,7 @@ export function useNav() {
   const ui = useUi()
   const inbox = useInbox()
   const apps = useApps()
+  const problem = useProblem()
   const doors = usePluginPages()
   const sections = computed(() => [
     { to: '/', label: t('nav.home') },
@@ -28,6 +29,7 @@ export function useNav() {
       { icon: 'ph:sliders-horizontal', label: t('nav.settings'), act: () => navigateTo('/settings') },
       ...(auth.isAdmin ? [{ icon: 'ph:hard-drives', label: t('nav.admin'), act: () => navigateTo('/admin') }] : []),
       ...doors.value.map(d => ({ icon: 'ph:browser', plugin: { icon: d.icon ?? null, ability: 'pages' }, label: d.title, act: () => navigateTo(`/plugin/${d.pluginId}`) })),
+      ...(problem.can ? [{ icon: 'ph:bug', label: t('problem.act'), act: () => { problem.open = true } }] : []),
       { icon: 'ph:sign-out', label: t('nav.logout'), act: () => auth.logout() },
     ], el)
   }

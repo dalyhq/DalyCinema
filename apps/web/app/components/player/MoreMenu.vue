@@ -10,6 +10,7 @@ defineEmits<{ together: [], remote: [], keys: [] }>()
 const fit = defineModel<Fit>('fit', { required: true })
 const stats = defineModel<boolean>('stats', { required: true })
 const queue = useQueue()
+const problem = useProblem()
 const markers = defineModel<Marker[]>('markers', { required: true })
 const { t } = useI18n()
 const auth = useAuth()
@@ -90,6 +91,7 @@ const saveMarkers = () => run(async () => {
       <button v-if="!p.lead.value && !s.extra" type="button" class="pset__row" @click="$emit('together')">{{ $t('room.act') }}</button>
       <button v-if="!s.extra" type="button" class="pset__row" @click="$emit('remote')">{{ $t('remote.on') }}</button>
       <button v-if="!stacked" type="button" class="pset__row only-desktop" @click="$emit('keys')">{{ $t('player.keys') }}</button>
+      <button v-if="problem.can" type="button" class="pset__row" @click="problem.open = true">{{ $t('problem.act') }}</button>
     </template>
     <template v-else>
       <button type="button" class="pset__row pset__back" :aria-label="$t('act.back')" @click="page = null"><Ic n="ph:caret-left" /><span>{{ names[page] }}</span></button>

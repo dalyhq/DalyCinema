@@ -1,7 +1,8 @@
 // Мок: части сервера, вход без провайдера, жалобы и блокировка.
 // `?parts=off` — загрузки и заявки выключены, `?ways=demo|local|both` — чем входят (вместе с `?role=guest`),
-// `?last=1` — единственный администратор, `?temp=1` — вошёл гость, `?reports=none` — жалоб нет
-import type { AuthMethods, Blocked, Me, Report } from '../types'
+// `?last=1` — единственный администратор, `?temp=1` — вошёл гость, `?reports=none` — жалоб нет,
+// `?problems=server` — сообщения о проблемах остаются на сервере
+import type { AuthMethods, Blocked, Me, Problem, Report } from '../types'
 import { ApiFailure } from '../client'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- тело запроса в моке любое
@@ -13,7 +14,7 @@ export function storeMock({ flags, me, name, part }: Ctx) {
   const ways = flags.get('ways')
   const temp = flags.has('temp')
   Object.assign(me, {
-    features: { downloads: !off, requests: !off, catalogs: !off, anime: !off }, canDelete: !flags.has('last'), safety: true, guest: temp,
+    features: { downloads: !off, requests: !off, catalogs: !off, anime: !off }, canDelete: !flags.has('last'), safety: true, problems: temp ? null : flags.get('problems') === 'server' ? 'server' : 'developers', guest: temp,
     ...(off && { roles: me.roles.filter(r => r !== 'finder' && r !== 'downloader') }),
     ...((ways === 'own' || ways === 'new') && { email: null, login: 'мира' }),
     ...(temp && { name: 'Гость 4821', email: null, roles: ['viewer'], accessUntil: new Date(Date.now() + 20 * 3_600_000).toISOString() }),
@@ -28,6 +29,12 @@ export function storeMock({ flags, me, name, part }: Ctx) {
         { id: 'c1', by: { id: 'u2', name: 'Лев' }, about: { id: 'u6', name: 'Оскар', avatarUrl: null, blocked: false }, reason: 'abuse', text: 'Да кто вообще выбирает такое кино, выключайте уже', note: 'Пишет так второй вечер подряд', at: ago(2), resolvedAt: null, resolvedBy: null },
         { id: 'c2', by: { id: 'u5', name: 'Вера' }, about: { id: 'u9', name: 'Савва', avatarUrl: null, blocked: true }, reason: 'spam', text: null, note: null, at: ago(70), resolvedAt: ago(60), resolvedBy: me.name },
       ]
+  const sent = flags.get('problems') !== 'server'
+  const problem = (id: string, by: string, text: string, hours: number, more: Partial<Problem> = {}): Problem => ({ id, by: { id: 'u5', name: by }, text, outgoing: text, screen: 'player', platform: 'web', app: '1.2.0', system: 'Safari, Mac', server: '1.2.0', at: ago(hours), sentAt: sent ? ago(hours) : null, waiting: false, resolvedAt: null, ...more })
+  const problems = [
+    problem('p1', 'Вера', 'Во весь экран не открывается окно с настройками комнаты: приходится выходить, менять и возвращаться.', 1),
+    problem('p2', 'Лев', 'После паузы звук отстаёт на пару секунд', 5, { platform: 'ios', system: 'iOS 27.2', ...(sent && { sentAt: null, waiting: true }) }),
+  ]
   /** Модуля нет — нет и его адресов */
   const gone = () => { throw new ApiFailure(404, 'not_found', 'Не найдено') }
   const closed = [/^\/(?:releases|downloads|missing|requests|me\/agents)(?:\/|$)/, /^\/admin\/(?:indexers|profiles|blocklist|history)(?:\/|$)/, /^\/titles\/[^/]+\/(?:releases|follow)(?:\/|$)/]
@@ -43,6 +50,9 @@ export function storeMock({ flags, me, name, part }: Ctx) {
     ['PUT', /^\/blocks\/(.+)$/, (m) => { blocks = [...blocks.filter(b => b.id !== m[1]), { id: m[1]!, name: name(m[1]!), avatarUrl: null }]; part(m[1]!) }],
     ['DELETE', /^\/blocks\/(.+)$/, (m) => { blocks = blocks.filter(b => b.id !== m[1]) }],
     ['POST', /^\/reports$/, (_, __, b) => { reports.unshift({ id: `c${Date.now()}`, by: { id: me.id, name: me.name }, about: { id: b.userId, name: name(b.userId), avatarUrl: null, blocked: false }, reason: b.reason, text: b.text ?? null, note: b.note ?? null, at: ago(0), resolvedAt: null, resolvedBy: null }) }],
+    ['POST', /^\/problems$/, (_, __, b) => { problems.unshift(problem(`p${Date.now()}`, me.name, b.text, 0, { screen: b.screen ?? null })) }],
+    ['GET', /^\/admin\/problems$/, (_, q) => ({ items: problems.filter(p => q.get('all') || !p.resolvedAt), repository: 'dalyhq/DalyCinema' })],
+    ['POST', /^\/admin\/problems\/([^/]+)\/resolve$/, (m) => { problems.find(p => p.id === m[1])!.resolvedAt = ago(0) }],
     ['GET', /^\/admin\/reports$/, (_, q) => reports.filter(r => q.get('all') || !r.resolvedAt)],
     ['POST', /^\/admin\/reports\/([^/]+)\/resolve$/, (m) => { Object.assign(reports.find(r => r.id === m[1])!, { resolvedAt: ago(0), resolvedBy: me.name }) }],
   ]

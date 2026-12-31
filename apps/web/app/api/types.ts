@@ -1358,7 +1358,7 @@ export interface NowPlaying {
   platform: string, device: string | null, positionMs: number, durationMs: number, paused: boolean
   video: 'direct' | 'copy' | 'transcode', audio: 'direct' | 'copy' | 'transcode', /** почему перекодируется */ why: string | null, height: number | null, bitrate: number | null
 }
-export interface Attention { key: string, level: 'info' | 'warn' | 'error', kind: 'people' | 'requests' | 'jobs' | 'sources' | 'changed' | 'plugins' | 'agent' | 'files' | 'space' | 'follow' | 'backup' | 'tmdb' | 'model' | 'reports', count: number, text: string, link: string, /** дело плагина: его значок */ icon?: string | null }
+export interface Attention { key: string, level: 'info' | 'warn' | 'error', kind: 'people' | 'requests' | 'jobs' | 'sources' | 'changed' | 'plugins' | 'agent' | 'files' | 'space' | 'follow' | 'backup' | 'tmdb' | 'model' | 'reports' | 'problems', count: number, text: string, link: string, /** дело плагина: его значок */ icon?: string | null }
 export interface SetupStep { key: 'library' | 'tmdb' | 'source' | 'people' | 'model', done: boolean, optional: boolean }
 /** GET /api/admin/overview */
 export interface Overview {
@@ -1875,6 +1875,8 @@ export interface Me {
   canDelete?: boolean
   /** Есть жалобы и блокировка */
   safety?: boolean
+  /** Можно «Сообщить о проблеме», и кто это прочтёт: администратор сервера или ещё и разработчики. Гостю — null */
+  problems?: 'server' | 'developers' | null
   /** Временный гость: до accessUntil */
   guest?: boolean
 }
@@ -1897,6 +1899,28 @@ export interface Report {
   resolvedAt: string | null
   resolvedBy: string | null
 }
+/** POST /api/problems → 204. Приложения шлют ещё версию и систему; screen — вид экрана, а не адрес */
+export interface ProblemBody { text: string, screen?: string, app?: string, system?: string }
+/** outgoing — текст без людей, адресов и названий: только он покидает сервер */
+export interface Problem {
+  id: string
+  by: { id: string, name: string }
+  text: string
+  outgoing: string
+  screen: string | null
+  platform: string
+  app: string
+  system: string | null
+  server: string
+  at: string
+  /** Ушло разработчикам */
+  sentAt: string | null
+  /** Ещё уйдёт само */
+  waiting: boolean
+  resolvedAt: string | null
+}
+/** GET /api/admin/problems?all=true; POST /api/admin/problems/{id}/resolve → 204 */
+export interface Problems { items: Problem[], /** «владелец/репозиторий» для issue */ repository: string | null }
 /** Слова, которые в чате комнат закрываются звёздочками, по одному в строке; пусто — ничего не закрываем */
 export interface ServerSettings { chatWords?: string }
 

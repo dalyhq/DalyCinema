@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
             "plugin" -> Route.Plugin(at, "", "")
             "account" -> Route.Account(at, "")
             "friend" -> Route.Friend(at, "")
-            "settings" -> if (at == "blocked") Route.Blocked else SettingsPart.entries.firstOrNull { it.name.equals(at, true) }?.let(Route::Part)
+            "settings" -> if (at == "blocked") Route.Blocked else if (at == "problem") Route.Problem else SettingsPart.entries.firstOrNull { it.name.equals(at, true) }?.let(Route::Part)
             "screen" -> mapOf(
                 "settings" to Route.Settings, "studios" to Route.Studios, "plugins" to Route.Plugins, "plugin-catalog" to Route.PluginCatalog, "requests" to Route.Requests, "friends" to Route.Friends,
                 "computers" to Route.Computers, "notices" to Route.Notices, "push" to Route.Push, "downloads" to Route.Downloads, "lists" to Route.Lists, "shelves" to Route.Shelves,

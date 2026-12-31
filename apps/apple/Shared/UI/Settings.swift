@@ -321,6 +321,7 @@ struct SettingsPartScreen: View {
             if lists { SettingsRow(L("Импорт и\u{00A0}экспорт")) { open(.lists) } }
             #endif
             if me.safety == true { SettingsRow(L("Заблокированные")) { open(.blocked) } }
+            if me.problems != nil { SettingsRow(L("Сообщить о\u{00A0}проблеме")) { open(.problem) } }
             PolicyButton(url: policy(me))
             #if os(macOS)
                 .buttonStyle(.plain)

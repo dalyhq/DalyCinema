@@ -553,6 +553,7 @@ struct Section_<Root: View>: View {
                 case .settings: SettingsScreen()
                 case .part(let p): SettingsPartScreen(part: p)
                 case .blocked: BlockedScreen()
+                case .problem: ProblemScreen()
                 case .studios: StudiosScreen()
                 case .own(let s): OwnShelfScreen(shelf: s)
                 #if !os(tvOS)

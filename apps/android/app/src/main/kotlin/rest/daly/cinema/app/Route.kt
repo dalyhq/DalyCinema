@@ -18,6 +18,7 @@ sealed interface Route {
     data object Settings : Route
     data class Part(val part: SettingsPart) : Route
     data object Blocked : Route
+    data object Problem : Route
     data object Studios : Route
     /** Своя полка целиком и все свои полки */
     data class Own(val shelf: OwnShelf) : Route

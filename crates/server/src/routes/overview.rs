@@ -56,6 +56,7 @@ type Collector = for<'a> fn(&'a AppState, Lang) -> BoxFuture<'a, Found>;
 const COLLECTORS: &[Collector] = &[
     |st, l| waiting(st, l).boxed(),
     |st, l| reports(st, l).boxed(),
+    |st, l| problems(st, l).boxed(),
     |st, l| requests(st, l).boxed(),
     |st, l| space(st, l).boxed(),
     |st, l| jobs(st, l).boxed(),
@@ -85,6 +86,10 @@ async fn waiting(st: &AppState, l: Lang) -> Found {
 async fn reports(st: &AppState, l: Lang) -> Found {
     let n = count(st, "SELECT count(*) FROM reports WHERE resolved_at IS NULL").await?;
     Ok(some("warn", "reports", n, l.fill("attention.reports", &[("n", &n)]), "/admin/reports"))
+}
+async fn problems(st: &AppState, l: Lang) -> Found {
+    let n = count(st, "SELECT count(*) FROM problems WHERE resolved_at IS NULL").await?;
+    Ok(some("info", "problems", n, l.fill("attention.problems", &[("n", &n)]), "/admin/problems"))
 }
 async fn requests(st: &AppState, l: Lang) -> Found {
     if !st.config.requests {

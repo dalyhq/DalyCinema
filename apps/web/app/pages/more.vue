@@ -2,6 +2,7 @@
 const auth = useAuth()
 const inbox = useInbox()
 const apps = useApps()
+const problem = useProblem()
 const { t } = useI18n()
 const doors = usePluginPages()
 useHead({ title: t('nav.more') })
@@ -25,6 +26,7 @@ const links = computed(() => [
     <div class="lines">
       <NuxtLink v-for="l in links" :key="l.to" class="line line--btn" :to="l.to"><Ic class="line__ic" :n="l.icon" /><span class="line__main"><span class="line__name">{{ l.label }}</span></span><span v-if="'count' in l && l.count" class="count">{{ l.count }}</span><Ic n="ph:caret-right" class="text-fg-4" /></NuxtLink>
       <NuxtLink v-for="d in doors" :key="d.pluginId" class="line line--btn" :to="`/plugin/${d.pluginId}`"><PluginIcon :icon="d.icon" ability="pages" :size="20" /><span class="line__main"><span class="line__name">{{ d.title }}</span></span><Ic n="ph:caret-right" class="text-fg-4" /></NuxtLink>
+      <button v-if="problem.can" class="line line--btn" type="button" @click="problem.open = true"><Ic class="line__ic" n="ph:bug" /><span class="line__main"><span class="line__name">{{ $t('problem.act') }}</span></span></button>
       <button class="line line--btn" type="button" @click="auth.logout()"><Ic class="line__ic" n="ph:sign-out" /><span class="line__main"><span class="line__name">{{ $t('nav.logout') }}</span></span></button>
     </div>
   </div>
