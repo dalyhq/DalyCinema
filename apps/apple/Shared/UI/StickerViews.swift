@@ -160,6 +160,7 @@ struct StickerTray: View {
     @State private var trouble: String?
     /// Кому выбираем звук; nil — выбираем картинку
     @State private var voiced: Sticker?
+    @State private var cut: SoundCut?
     @State private var gifs = GifSearch()
 
     var body: some View {
@@ -175,7 +176,9 @@ struct StickerTray: View {
                     .buttonStyle(PlainPress()).foregroundStyle(Color.text1).accessibilityLabel(L("Вернуться к чату")).help(L("Вернуться к чату"))
             }
             if gifs.access != nil { kinds }
-            if t.hand != nil {
+            if let c = cut {
+                SoundCutter(cut: c, busy: busy) { from in act { changed(try await Self.voice(c.sticker, c.data, from: from, $0)); cut = nil } } cancel: { cut = nil }.id(c.id)
+            } else if t.hand != nil {
                 HStack(spacing: 10) {
                     Image(systemName: "photo").font(.system(size: 12))
                     Slider(value: $t.handSize, in: Sticker.sizes).tint(Color.text1).accessibilityLabel(L("Размер стикера"))
@@ -205,9 +208,13 @@ struct StickerTray: View {
                 let open = url.startAccessingSecurityScopedResource()
                 defer { if open { url.stopAccessingSecurityScopedResource() } }
                 let data = try Data(contentsOf: url)
-                if let to { changed(try await $0.upload("/api/stickers/\(to.id)/sound", data)) } else { try await send(data, name: url.deletingPathExtension().lastPathComponent, $0) }
+                if let to {
+                    // Чего не разобрал проигрыватель, то ещё может разобрать сервер
+                    if let p = try? AVAudioPlayer(data: data), p.duration > Sticker.soundLong + 0.2 { cut = SoundCut(sticker: to, data: data, player: p) } else { changed(try await Self.voice(to, data, from: 0, $0)) }
+                } else { try await send(data, name: url.deletingPathExtension().lastPathComponent, $0) }
             }
         }
+        .onChange(of: t.hand) { if let c = cut, !Self.throwsAtOnce, $1?.id != c.sticker.id { cut = nil } }
         .onDisappear { t.hand = nil }
     }
 
@@ -286,6 +293,8 @@ struct StickerTray: View {
     }
     @ViewBuilder private func memeItems(_ s: Sticker) -> some View {
         if s.soundUrl == nil { Button(L("Добавить звук"), systemImage: "music.note") { voiced = s; picking = true } } else {
+            Button(L("Послушать"), systemImage: "play") { Task { await StickerStore.shared.play(s.soundUrl, volume: 1, app.api) } }
+            Button(L("Заменить звук"), systemImage: "music.note") { voiced = s; picking = true }
             Button(L("Убрать звук"), systemImage: "speaker.slash") { act { changed(try await $0.send("DELETE", "/api/stickers/\(s.id)/sound")) } }
         }
         Button(L("Удалить стикер"), systemImage: "trash", role: .destructive) { act { try await $0.call("DELETE", "/api/stickers/\(s.id)"); own.removeAll { $0.id == s.id }; together.hand = nil } }
@@ -306,6 +315,9 @@ struct StickerTray: View {
         own.insert(s, at: 0)
         if !Self.throwsAtOnce { together.hand = s }
     }
+    private static func voice(_ s: Sticker, _ data: Data, from: Double, _ api: APIClient) async throws -> Sticker {
+        try await api.upload("/api/stickers/\(s.id)/sound", data, ["from": String(Int(from * 1000))])
+    }
     private func changed(_ s: Sticker) {
         own = own.map { $0.id == s.id ? s : $0 }
         if together.hand?.id == s.id { together.hand = s }
@@ -318,6 +330,55 @@ struct StickerTray: View {
             // Плеер закрывает весь экран, поэтому об ошибке говорим здесь же
             do { try await work(api) } catch { trouble = error.localizedDescription }
             busy = false
+        }
+    }
+}
+
+/// Звук длиннее нужного: ждём, пока человек выберет место.
+struct SoundCut: Identifiable {
+    let id = UUID()
+    let sticker: Sticker
+    let data: Data
+    let player: AVAudioPlayer
+}
+/// Какие шесть секунд взять: подвинул — сразу услышал.
+private struct SoundCutter: View {
+    let cut: SoundCut
+    let busy: Bool
+    let save: (Double) -> Void
+    let cancel: () -> Void
+    @State private var from = 0.0
+    @State private var hearing: Task<Void, Never>?
+    private func clock(_ s: Double) -> String { Format.clock(Int(s * 1000)) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(L("Выберите до\u{00A0}6\u{00A0}секунд")).foregroundStyle(Color.text2)
+                Spacer(minLength: 8)
+                Text(verbatim: "\(clock(from)) – \(clock(from + Sticker.soundLong))").monospacedDigit().foregroundStyle(Color.text1)
+            }
+            .font(.onest(13, relativeTo: .footnote))
+            Slider(value: $from, in: 0...(cut.player.duration - Sticker.soundLong)) { if $0 { hush() } else { hear() } }
+                .tint(Color.amber).frame(minHeight: 44).accessibilityLabel(L("Выберите до\u{00A0}6\u{00A0}секунд")).accessibilityValue(clock(from))
+            HStack(spacing: 18) {
+                Button(hearing == nil ? L("Послушать") : L("Остановить")) { if hearing == nil { hear() } else { hush() } }
+                Button(L("Отмена"), action: cancel)
+                Spacer(minLength: 0)
+                Button(L("Сохранить")) { hush(); save(from) }.foregroundStyle(Color.amber).disabled(busy)
+            }
+            .font(.onest(14, .semibold)).lineLimit(1).foregroundStyle(Color.text1).buttonStyle(PlainPress()).frame(minHeight: 44)
+        }
+        .onDisappear { hush() }
+    }
+    private func hush() { hearing?.cancel(); hearing = nil; cut.player.pause() }
+    private func hear() {
+        hush()
+        cut.player.currentTime = from
+        cut.player.play()
+        hearing = Task {
+            try? await Task.sleep(for: .seconds(Sticker.soundLong))
+            if !Task.isCancelled { hush() }
         }
     }
 }

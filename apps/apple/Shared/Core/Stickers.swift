@@ -29,6 +29,8 @@ struct Sticker: Codable, Hashable, Sendable, Identifiable {
     static let emoji = ["💀", "🤡", "🗿", "🍅", "💩", "🍿", "😱", "🤯", "👀", "💅", "🐸", "🥶"].map { Sticker(id: $0, name: $0) }
     static let sizes = 0.08...0.7, startSize = 0.24
     static let stick: Duration = .seconds(5)
+    /// Столько секунд звука оставляет сервер
+    static let soundLong = 6.0
 }
 
 enum GifKind: String, Codable, Sendable { case gifs, stickers }

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioAttributes
 import android.media.MediaDataSource
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -77,6 +78,7 @@ import rest.daly.cinema.app.LocalApp
 import rest.daly.cinema.app.words
 import rest.daly.cinema.core.Api
 import rest.daly.cinema.core.ApiError
+import rest.daly.cinema.core.Format
 import rest.daly.cinema.core.GifKind
 import rest.daly.cinema.core.L
 import rest.daly.cinema.core.Picture as Frame
@@ -198,11 +200,18 @@ internal fun StickerTray(model: PlayerModel, t: Together, modifier: Modifier) {
     }
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let { u -> send(u, L("Мем")) } }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { u -> send(u, null) } }
+    /** Звук длиннее нужного: ждём, пока человек выберет место */
+    var cut by remember { mutableStateOf<SoundCut?>(null) }
+    LaunchedEffect(t.hand?.id) { if (t.hand?.id != cut?.sticker?.id) cut = null }
     /** Кому выбираем звук */
     var voiced by remember { mutableStateOf<Sticker?>(null) }
     val sound = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
         val to = voiced
-        if (u != null && to != null) act { api -> changed(api.upload("/api/stickers/${to.id}/sound", withContext(Dispatchers.IO) { read(context, u) })) }
+        if (u != null && to != null) act { api ->
+            val (data, long) = withContext(Dispatchers.IO) { read(context, u) to length(context, u) }
+            // Длину не узнали — остаётся начало, как решит сервер
+            if (long > SOUND_LONG + 200) cut = SoundCut(to, u, data, long) else changed(api.upload("/api/stickers/${to.id}/sound", data))
+        }
     }
 
     Column(modifier, Arrangement.spacedBy(4.dp)) {
@@ -213,9 +222,11 @@ internal fun StickerTray(model: PlayerModel, t: Together, modifier: Modifier) {
                 var open by remember { mutableStateOf(false) }
                 Box {
                     SignButton(Ic.more, L("Мем: %@", s.name), { open = true }, side = 48.dp, enabled = !busy)
-                    Menu(open, { open = false }, listOf(
+                    Menu(open, { open = false }, listOfNotNull(
                         if (s.soundUrl == null) Item(L("Добавить звук"), Ic.music) { voiced = s; model.stepsOut = true; sound.launch(arrayOf("audio/*", "video/mp4")) }
-                        else Item(L("Убрать звук"), Ic.mute) { act { changed(it.send("DELETE", "/api/stickers/${s.id}/sound")) } },
+                        else Item(L("Послушать"), Ic.play) { scope.launch { StickerStore.play(app, s.soundUrl, 1f) } },
+                        if (s.soundUrl == null) null else Item(L("Заменить звук"), Ic.music) { voiced = s; model.stepsOut = true; sound.launch(arrayOf("audio/*", "video/mp4")) },
+                        if (s.soundUrl == null) null else Item(L("Убрать звук"), Ic.mute) { act { changed(it.send("DELETE", "/api/stickers/${s.id}/sound")) } },
                         Item(L("Удалить стикер"), Ic.trash, danger = true) { act { it.call("DELETE", "/api/stickers/${s.id}"); own = own.filter { x -> x.id != s.id }; t.hand = null } },
                     ))
                 }
@@ -231,7 +242,9 @@ internal fun StickerTray(model: PlayerModel, t: Together, modifier: Modifier) {
                 }
             }
         }
-        if (t.hand != null) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        val c = cut
+        if (c != null) key(c) { SoundCutter(c, busy, { cut = null }) { from -> act { api -> changed(api.upload("/api/stickers/${c.sticker.id}/sound", c.data, "from" to from)); cut = null } } }
+        else if (t.hand != null) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Sign(Ic.image, 14.dp, color = Color.text3)
             Slider(t.handSize.toFloat(), { t.handSize = it.toDouble() }, Modifier.weight(1f).height(48.dp).semantics { contentDescription = L("Размер стикера") }, valueRange = Sticker.sizes.start.toFloat()..Sticker.sizes.endInclusive.toFloat(), colors = SliderDefaults.colors(Color.text1, Color.text1, inactiveTrackColor = Color.fill3))
             Sign(Ic.image, 22.dp, color = Color.text3)
@@ -277,6 +290,43 @@ private fun Tile(s: Sticker, on: Boolean, pick: () -> Unit) = Press(pick, Modifi
     Box(Modifier.fillMaxWidth().height(side).background(if (on) Color.fill2 else Color.fill1).then(if (on) Modifier.border(2.dp, Color.amber, RoundedCornerShape(10.dp)) else Modifier), Alignment.Center) {
         StickerFace(s, 44.dp, true, Modifier.fillMaxSize().padding(if (s.gif == null) 8.dp else 2.dp))
         if (s.soundUrl != null) Sign(Ic.speaker, 12.dp, Modifier.align(Alignment.BottomEnd).padding(4.dp), Color.text2)
+    }
+}
+
+/** Столько миллисекунд звука оставляет сервер */
+private const val SOUND_LONG = 6000
+private class SoundCut(val sticker: Sticker, val uri: Uri, val data: ByteArray, val long: Int)
+private fun length(c: Context, u: Uri): Int {
+    val m = MediaMetadataRetriever()
+    return try { m.setDataSource(c, u); m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull() ?: 0 } catch (_: RuntimeException) { 0 } finally { m.release() }
+}
+/** Какие шесть секунд взять: подвинул — сразу услышал */
+@Composable
+private fun SoundCutter(c: SoundCut, busy: Boolean, cancel: () -> Unit, save: (Int) -> Unit) {
+    val context = LocalContext.current
+    var from by remember { mutableStateOf(0f) }
+    /** Каждое прослушивание — новое; null — тишина */
+    var turn by remember { mutableStateOf<Any?>(null) }
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    LaunchedEffect(c) { player = withContext(Dispatchers.IO) { MediaPlayer().let { p -> try { p.setDataSource(context, c.uri); p.prepare(); p } catch (_: Exception) { p.release(); null } } } }
+    DisposableEffect(player) { onDispose { player?.release() } }
+    LaunchedEffect(turn) {
+        val p = player ?: return@LaunchedEffect
+        if (turn == null) return@LaunchedEffect
+        try { p.seekTo(from.toLong(), MediaPlayer.SEEK_CLOSEST); p.start(); delay(SOUND_LONG.toLong()); turn = null } finally { try { p.pause() } catch (_: IllegalStateException) {} }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Txt(L("Выберите до\u00A06\u00A0секунд"), 13, color = Color.text2, lines = 1)
+            Txt("${Format.clock(from.toInt())} – ${Format.clock(from.toInt() + SOUND_LONG)}", 13, lines = 1)
+        }
+        Slider(from, { from = it; turn = null }, Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = L("Выберите до\u00A06\u00A0секунд") }, valueRange = 0f..(c.long - SOUND_LONG).toFloat(), onValueChangeFinished = { turn = Any() }, colors = SliderDefaults.colors(Color.amber, Color.amber, inactiveTrackColor = Color.fill3))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(if (turn == null) L("Послушать") else L("Остановить"), { turn = if (turn == null) Any() else null }, quiet = true)
+            TextButton(L("Отмена"), cancel, quiet = true)
+            Box(Modifier.weight(1f))
+            TextButton(L("Сохранить"), { turn = null; save(from.toInt()) }, enabled = !busy)
+        }
     }
 }
 

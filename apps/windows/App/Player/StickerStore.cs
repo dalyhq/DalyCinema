@@ -54,7 +54,7 @@ static class StickerStore {
     }
     public static void Hush() { foreach (var p in playing.ToArray()) p.Dispose(); playing.Clear(); }
     /// <summary>Сервер вида звука не говорит: узнаём по первым байтам</summary>
-    private static string Kind(byte[] d) => d.AsSpan() switch { [0x4F, 0x67, 0x67, 0x53, ..] => "audio/ogg", [0x52, 0x49, 0x46, 0x46, ..] => "audio/wav", [0x66, 0x4C, 0x61, 0x43, ..] => "audio/flac", [_, _, _, _, 0x66, 0x74, 0x79, 0x70, ..] => "audio/mp4", _ => "audio/mpeg" };
+    public static string Kind(byte[] d) => d.AsSpan() switch { [0x4F, 0x67, 0x67, 0x53, ..] => "audio/ogg", [0x52, 0x49, 0x46, 0x46, ..] => "audio/wav", [0x66, 0x4C, 0x61, 0x43, ..] => "audio/flac", [_, _, _, _, 0x66, 0x74, 0x79, 0x70, ..] => "audio/mp4", _ => "audio/mpeg" };
 
     public static async Task<InMemoryRandomAccessStream> Streamed(byte[] data) {
         var s = new InMemoryRandomAccessStream();

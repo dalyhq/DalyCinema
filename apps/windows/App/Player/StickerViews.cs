@@ -100,6 +100,7 @@ sealed class StickerTray {
     private readonly State<bool> busy = new();
     private readonly State<string?> trouble = new();
     private readonly GifSearch gifs = new();
+    private readonly State<SoundCut?> cut = new();
 
     public static FrameworkElement Make(Together t) => new StickerTray(t).View();
     private StickerTray(Together t) => this.t = t;
@@ -108,13 +109,15 @@ sealed class StickerTray {
         Launch(ct => gifs.Allow(app.Api, ct));
         Launch(() => (gifs.Asked, gifs.Access != null), (k, ct) => gifs.Look(ct));
         Launch(async ct => { try { if (app.Api is { } api) own.Set(await api.Get<Lossy<Sticker>>("/api/stickers", ct: ct)); } catch (ApiError) { } });
-        OnGone(() => t.Hand = null);
-        var g = new Grid { RowSpacing = 8, RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto }, new() { Height = new(1, GridUnitType.Star) } } };
+        OnGone(() => { t.Hand = null; Drop(); });
+        Effect(() => t.Hand?.Id, id => { if (Quiet(() => cut.Value) is { } c && c.Sticker.Id != id) Drop(); });
+        var g = new Grid { RowSpacing = 8, RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto }, new() { Height = new(1, GridUnitType.Star) } } };
         FrameworkElement[] all = [
             Row(4, Txt(() => trouble.Value ?? (t.Hand == null ? L("Выберите стикер и\u00A0ткните в\u00A0кадр") : L("Теперь ткните в\u00A0кадр")), 13, color: Ink.Text2).Grow(), Spin(16).ShowIf(() => busy.Value),
                 Live(() => t.Hand is { Mine: true } s ? s : null, s => s == null ? null : Own(s)), SignButton(Ic.keyboard, L("Вернуться к\u00A0чату"), () => t.TrayOpen = false)),
             Kinds().ShowIf(() => gifs.Access != null),
-            Row(10, Sign(Ic.sticker, 14, Ink.Text3), PlayerScreen.Slim(Sticker.Smallest, Sticker.Biggest, () => t.HandSize, v => t.HandSize = v, L("Размер стикера")).Grow(), Sign(Ic.sticker, 24, Ink.Text3)).ShowIf(() => t.Hand != null),
+            Row(10, Sign(Ic.sticker, 14, Ink.Text3), PlayerScreen.Slim(Sticker.Smallest, Sticker.Biggest, () => t.HandSize, v => t.HandSize = v, L("Размер стикера")).Grow(), Sign(Ic.sticker, 24, Ink.Text3)).ShowIf(() => t.Hand != null && cut.Value == null),
+            Live(() => cut.Value, c => c == null ? null : Cutter(c)),
             Live(() => gifs.Kind != null, search => search ? Found() : Scroll(Lazy.Grid<Sticker, string>(() => [plus, .. own, .. Sticker.Drawings, .. Sticker.Emoji], s => s.Id, s => s == plus ? Add() : Tile(s), 64, 1, 0, 8, 8))),
         ];
         for (var i = 0; i < all.Length; i++) { Grid.SetRow(all[i], i); g.Children.Add(all[i]); }
@@ -150,11 +153,32 @@ sealed class StickerTray {
     /// <summary>Свой мем в руке: звук и удаление</summary>
     private UIElement Own(Sticker s) {
         Press b = null!;
+        void Voice() => Pick([".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac", ".mp4"], async (api, data, _) => {
+            // Чего не разобрал проигрыватель, то ещё может разобрать сервер
+            if (await SoundCut.Open(s, data) is { } c) { Drop(); cut.Value = c; } else Changed(await api.Upload<Sticker>($"/api/stickers/{s.Id}/sound", data));
+        });
         return b = SignButton(Ic.more, L("Мем: %@", s.Name), () => Menu(b, [
-            s.SoundUrl == null ? new Item(L("Добавить звук"), () => Pick([".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac", ".mp4"], async (api, data, _) => Changed(await api.Upload<Sticker>($"/api/stickers/{s.Id}/sound", data))), Ic.music)
-                : new Item(L("Убрать звук"), () => Act(async api => Changed(await api.Send<Sticker>("DELETE", $"/api/stickers/{s.Id}/sound"))), Ic.mute),
+            .. s.SoundUrl == null ? new[] { new Item(L("Добавить звук"), Voice, Ic.music) } : [
+                new Item(L("Послушать"), () => _ = StickerStore.Play(s.SoundUrl, 1, app.Api!), Ic.play),
+                new Item(L("Заменить звук"), Voice, Ic.music),
+                new Item(L("Убрать звук"), () => Act(async api => Changed(await api.Send<Sticker>("DELETE", $"/api/stickers/{s.Id}/sound"))), Ic.mute)],
             new Item(L("Удалить стикер"), () => Act(async api => { await api.Call("DELETE", $"/api/stickers/{s.Id}"); own.RemoveAll(x => x.Id == s.Id); t.Hand = null; }), Ic.trash) { Danger = true },
         ], end: true));
+    }
+    private void Drop() { Quiet(() => cut.Value)?.Dispose(); cut.Value = null; }
+
+    /// <summary>Какие шесть секунд взять: подвинул — сразу услышал</summary>
+    private FrameworkElement Cutter(SoundCut c) {
+        string Clock(double s) => Format.Clock((int)(s * 1000));
+        return Column(4,
+            Row(8, Txt(L("Выберите до\u00A06\u00A0секунд"), 13, color: Ink.Text2, lines: 1).Grow(), Txt(() => $"{Clock(c.From.Value)} – {Clock(c.From.Value + SoundCut.Long)}", 13)),
+            PlayerScreen.Slim(0, c.Whole - SoundCut.Long, () => c.From.Value, c.Move, L("Выберите до\u00A06\u00A0секунд")),
+            Row(4, Live(() => c.Playing.Value, on => TextButton(on ? L("Остановить") : L("Послушать"), on ? c.Hush : c.Hear, quiet: true)), TextButton(L("Отмена"), Drop, quiet: true).Grow(),
+                TextButton(L("Сохранить"), () => Act(async api => {
+                    c.Hush();
+                    Changed(await api.Upload<Sticker>($"/api/stickers/{c.Sticker.Id}/sound", c.Data, [("from", (int)(c.From.Value * 1000))]));
+                    Drop();
+                })).When(() => !busy.Value)));
     }
     private void Changed(Sticker s) {
         own.Set(own.Select(x => x.Id == s.Id ? s : x));
