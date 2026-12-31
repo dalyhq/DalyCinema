@@ -799,6 +799,9 @@ export interface FriendPage { friend: Friend, open: boolean, recent: TitleCard[]
 export interface TitleFriend { id: string, name: string, avatarUrl?: string | null, state: 'watched' | 'watching' | 'planned', last?: { season: number, number: number } | null, liked: number, /** 1–10 */ score?: number | null }
 /** Показывать друзьям, что я в сети, что смотрю и что посмотрел; по умолчанию да */
 export interface Settings { friendsSee?: boolean }
+/** «Сообщить о проблеме» уходит и разработчикам, а не только администратору. Старый сервер этого не отдаёт */
+export interface Settings { shareProblems?: boolean }
+export interface ServerSettings { /** То же для всех на сервере */ problemsToDevelopers?: boolean }
 
 // ─── Уведомления ───
 

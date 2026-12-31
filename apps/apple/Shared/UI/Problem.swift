@@ -18,7 +18,7 @@ struct ProblemScreen: View {
                 TextField(L("Что случилось"), text: $text, prompt: Text(L("Что вы\u{00A0}делали и\u{00A0}что пошло не\u{00A0}так")), axis: .vertical).lineLimit(5...12)
                     .textFieldStyle(.plain).labelsHidden().accessibilityLabel(L("Что случилось")).inputBox()
                 #endif
-                Text(app.me?.problems == "developers"
+                Text(app.me?.problems == "developers" && app.settings?.shareProblems != false
                     ? L("Сообщение увидят администратор и\u{00A0}разработчики. Версия добавится сама. Имена, адреса и\u{00A0}названия фильмов мы\u{00A0}вырезаем, но\u{00A0}лучше их\u{00A0}не\u{00A0}писать.")
                     : L("Сообщение увидит администратор сервера."))
                     .font(.onest(13, relativeTo: .footnote)).foregroundStyle(Color.text3)

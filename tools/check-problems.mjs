@@ -42,6 +42,26 @@ try {
   need(got.filter(g => g.event_id === got[0].event_id).length === 2 && !(await mine()).waiting, 'повтор — с тем же номером, и больше не ждёт')
   need(!got.find(g => message(g) === 'Не ищется').tags.screen, 'адрес вместо вида экрана не берём')
 
+  const vera = person('Вера', 'viewer')
+  const count = got.length
+  const theirs = async who => (await api('GET', '/api/admin/problems')).json.items.find(p => p.by.id === who.id)
+  await vera('PATCH', '/api/me/settings', { shareProblems: false })
+  await vera('POST', '/api/problems', { text: 'Только администратору' })
+  need(!(await theirs(vera)).waiting, 'человек выключил отправку — сообщение видит только администратор')
+  await vera('PATCH', '/api/me/settings', { shareProblems: true })
+  status = 503
+  await vera('POST', '/api/problems', { text: 'Ждёт отправки' })
+  await until(() => got.length === count + 1, 10000, 'попытка отправить')
+  status = 200
+  undo.push(() => api('PATCH', '/api/admin/settings', { problemsToDevelopers: true }))
+  await api('PATCH', '/api/admin/settings', { problemsToDevelopers: false })
+  need((await vera('GET', '/api/me')).json.problems === 'server', 'администратор выключил отправку — приложения об этом знают')
+  sql(`UPDATE problems SET send_at = now() WHERE user_id = :'id' AND send_at IS NOT NULL;`, { id: vera.id })
+  await vera('POST', '/api/problems', { text: 'И это тоже' })
+  await until(async () => !(await api('GET', '/api/admin/problems')).json.items.some(p => p.by.id === vera.id && p.waiting), 10000, 'очередь очищена')
+  need(got.length === count + 1, 'и то, что ждало, уже не уйдёт')
+  await api('PATCH', '/api/admin/settings', { problemsToDevelopers: true })
+
   need((await boris('GET', '/api/admin/problems')).status === 403, 'чужие сообщения видит только администратор')
   need((await api('GET', '/api/admin/overview')).json.attention.some(a => a.kind === 'problems' && a.link === '/admin/problems'), 'обзор о них напоминает')
   await api('POST', `/api/admin/problems/${(await mine()).id}/resolve`)

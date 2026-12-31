@@ -41,7 +41,7 @@ fun ProblemScreen() {
             Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(18.dp)) {
                 InputField(text, { text = it }, L("Что случилось"), hint = L("Что вы\u00A0делали и\u00A0что пошло не\u00A0так"), limit = 2000, lines = 8)
                 Txt(
-                    if (app.me?.problems == "developers") L("Сообщение увидят администратор и\u00A0разработчики. Версия добавится сама. Имена, адреса и\u00A0названия фильмов мы\u00A0вырезаем, но\u00A0лучше их\u00A0не\u00A0писать.")
+                    if (app.me?.problems == "developers" && app.settings?.shareProblems != false) L("Сообщение увидят администратор и\u00A0разработчики. Версия добавится сама. Имена, адреса и\u00A0названия фильмов мы\u00A0вырезаем, но\u00A0лучше их\u00A0не\u00A0писать.")
                     else L("Сообщение увидит администратор сервера."),
                     13, color = Color.text3,
                 )

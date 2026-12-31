@@ -20,7 +20,7 @@ export const useProblem = defineStore('problem', () => {
   /** Недописанное не пропадает, если окно закрыли случайно */
   const text = ref('')
   const can = computed(() => !!auth.me?.problems)
-  const outside = computed(() => auth.me?.problems === 'developers')
+  const outside = computed(() => auth.me?.problems === 'developers' && auth.me.settings.shareProblems !== false)
   const send = () => act(async () => {
     await api.post('/problems', { text: text.value.trim(), screen: screenOf(route.path) } satisfies ProblemBody)
     open.value = false

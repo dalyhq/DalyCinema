@@ -2278,7 +2278,7 @@
       "none": {
         "name": "No ads, no tracking",
         "p1": "DalyCinema has no advertising, analytics, counters or hidden reports to the developers. The software passes data about you only to the services named below, and only for the purposes stated there.",
-        "p2": "If you use “Report a problem”, the text is kept on the server. When the window says the developers will see it, they receive, through the Sentry service, the text, the version, the kind of device and the kind of screen, without your name or the server address."
+        "p2": "If you use “Report a problem”, the text is kept on the server. When the window says the developers will see it, they receive, through the Sentry service, the text, the version, the kind of device and the kind of screen, without your name or the server address. You can turn off sending to the developers in the settings, and the administrator can turn it off for the whole server."
       },
       "kept": {
         "name": "What the server keeps",
@@ -2502,6 +2502,8 @@
     "hint": "What you were doing and what went wrong",
     "toAdmin": "The server administrator will see your message.",
     "toDevelopers": "The administrator and the developers will see your message. The version and the kind of screen are added automatically. We remove names, addresses and movie titles, but it is better not to write them.",
+    "share": "Send reports to the developers",
+    "shareNote": "Turn this off and only the server administrator will see your problem reports.",
     "send": "Send",
     "sent": "Thank you, your message has been sent"
   }

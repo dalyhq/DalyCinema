@@ -218,6 +218,14 @@ async fn post(st: &AppState, dsn: &Dsn, p: &Parcel) -> reqwest::Result<(u16, boo
 pub async fn send(st: &AppState) -> anyhow::Result<()> {
     let Some(dsn) = &st.config.problems else { return Ok(()) };
     loop {
+        // Отправку выключили — ждавшее не уйдёт и тогда, когда её включат снова
+        sqlx::query(
+            "UPDATE problems SET send_at = NULL WHERE send_at IS NOT NULL AND (NOT $1 OR EXISTS (
+                 SELECT 1 FROM users u WHERE u.id = user_id AND (u.settings->>'shareProblems')::boolean IS FALSE))",
+        )
+        .bind(st.settings().await?.problems_to_developers)
+        .execute(&st.db)
+        .await?;
         // Следующую попытку назначаем до отправки: оборвётся сервер — сообщение не застрянет и не уйдёт дважды разом
         let next: Option<Parcel> = sqlx::query_as(
             "UPDATE problems SET tries = tries + 1, send_at = CASE WHEN tries + 1 < $1 THEN now() + make_interval(mins => 5 * (1 << tries)) END

@@ -76,7 +76,7 @@ async fn tell(State(st): State<AppState>, Viewer(u): Viewer, headers: HeaderMap,
     .bind(app)
     .bind(system)
     .bind(env!("CARGO_PKG_VERSION"))
-    .bind(st.config.problems.is_some())
+    .bind(st.config.problems.is_some() && st.settings().await?.problems_to_developers && u.settings().share_problems)
     .execute(&st.db)
     .await?;
     st.live.poke();
