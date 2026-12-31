@@ -108,6 +108,8 @@ public sealed record UserSettings(
     bool AutoplayNext = false,
     // Друзья видят, что я смотрю; старый сервер об этом не знает
     bool? FriendsSee = null,
+    // «Сообщить о проблеме» уходит и разработчикам; старый сервер об этом не знает
+    bool? ShareProblems = null,
     // Прятать кадр, название и описание неначатых серий
     bool? NoSpoilers = null,
     // Плагины ходят только через свой компьютер, без запасного пути

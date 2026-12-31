@@ -212,6 +212,9 @@ private fun LazyListScope.account(app: AppModel, me: Me, model: PartModel) {
     if (model.lists) item { val open = LocalOpen.current; FormRow(L("Импорт и\u00A0экспорт"), { open(Route.Lists) }) }
     if (me.safety == true) item { val open = LocalOpen.current; FormRow(L("Заблокированные"), { open(Route.Blocked) }) }
     if (me.problems != null) item { val open = LocalOpen.current; FormRow(L("Сообщить о\u00A0проблеме"), { open(Route.Problem) }) }
+    if (me.problems == "developers") item {
+        Toggle(L("Отправлять сообщения разработчикам"), me.settings.shareProblems ?: true, L("Выключите, и\u00A0сообщения о\u00A0проблемах увидит только администратор сервера.")) { app.updateSettings(body("shareProblems" to it)) }
+    }
     // Прежний сервер своей страницы не имеет
     item { PolicyButton(if (me.canDelete == null) PROJECT_POLICY else app.api?.resolve("/privacy")?.toString() ?: PROJECT_POLICY) { name, run -> FormRow(name, run) } }
     item { FactRow(L("Версия"), value = BuildConfig.VERSION_NAME) }

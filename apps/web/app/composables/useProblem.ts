@@ -1,14 +1,6 @@
 import type { ProblemBody } from '~/api/types'
 import { api } from '~/api/client'
 
-/** Вид экрана для сообщения о проблеме: первое слово адреса без номеров и названий */
-export const screenOf = (path: string) => {
-  const [, first = '', second = ''] = path.split('/')
-  if (!first) return 'home'
-  if (first === 'watch') return 'player'
-  return ((first === 'admin' || first === 'settings') && /^[a-z]+$/.test(second) ? `${first}-${second}` : first).replace(/[^a-z-]/g, '')
-}
-
 /** «Сообщить о проблеме»: окно одно на весь сайт (ProblemHost) */
 export const useProblem = defineStore('problem', () => {
   const { t } = useNuxtApp().$i18n
@@ -19,13 +11,20 @@ export const useProblem = defineStore('problem', () => {
   const open = ref(false)
   /** Недописанное не пропадает, если окно закрыли случайно */
   const text = ref('')
+  /** Снимок экрана в base64 */
+  const shot = ref('')
+  const attach = (file?: Blob | null) => file && act(async () => {
+    try { shot.value = await shotOf(file) }
+    catch { ui.toast(t('problem.badShot')) }
+  })
   const can = computed(() => !!auth.me?.problems)
-  const outside = computed(() => auth.me?.problems === 'developers')
+  const outside = computed(() => auth.me?.problems === 'developers' && auth.me.settings.shareProblems !== false)
   const send = () => act(async () => {
-    await api.post('/problems', { text: text.value.trim(), screen: screenOf(route.path) } satisfies ProblemBody)
+    await api.post('/problems', { text: text.value.trim(), screen: screenOf(route.path), app: __VERSION__, trail: trail(), ...(shot.value && { shot: shot.value }) } satisfies ProblemBody)
     open.value = false
     text.value = ''
+    shot.value = ''
     ui.toast(t('problem.sent'))
   })
-  return { open, text, can, outside, busy, send }
+  return { open, text, shot, attach, can, outside, busy, send }
 })

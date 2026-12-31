@@ -9,7 +9,16 @@ COPY apps/web/package.json apps/web/bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY apps/web ./
 COPY locales /src/locales
-RUN bunx nuxt prepare && bun run build
+# Версия сайта — из общего Cargo.toml
+COPY Cargo.toml /src/
+RUN bunx nuxt prepare && bun run build \
+ && mkdir /maps && cp -r .output/public/_nuxt /maps/ \
+ && find .output/public -name '*.map*' -delete \
+ && find /maps -type f ! -name '*.js' ! -name '*.js.map' -delete
+
+# Карты кода сайта: по ним Sentry показывает строку исходника. В образ не входят, забирает .github/workflows/images.yml
+FROM scratch AS maps
+COPY --from=web /maps /
 
 FROM rust:1.100-slim-trixie AS server
 WORKDIR /src

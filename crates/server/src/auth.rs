@@ -378,6 +378,8 @@ pub struct Settings {
     pub notify: crate::push::Notify,
     /// Его запросы идут только через его компьютер: нет на связи — лучше никак, чем другим адресом
     pub only_own_agent: bool,
+    /// Его «Сообщить о проблеме» уходит и разработчикам, а не только администратору
+    pub share_problems: bool,
     /// За какой год уже видел итоги: больше не зовём
     pub recap_seen: i32,
 }
@@ -405,6 +407,7 @@ impl Default for Settings {
             no_spoilers: false,
             notify: crate::push::Notify::default(),
             only_own_agent: false,
+            share_problems: true,
             recap_seen: 0,
         }
     }
@@ -728,7 +731,7 @@ async fn me(State(st): State<AppState>, AnyUser(u): AnyUser) -> AppResult<Json<V
     merge(
         &mut v,
         json!({"accessUntil": u.access_until, "limits": limits, "ownAgent": u.may_own_agent(), "ownPlugins": own_plugins, "offline": u.can_offline(), "privacy": {"adminsSeeHistory": s.admins_see_history},
-            "features": {"downloads": st.config.downloads, "requests": st.config.requests, "catalogs": st.config.catalogs, "anime": anime}, "canDelete": can_delete, "safety": true, "problems": (!u.guest).then_some(if st.config.problems.is_some() { "developers" } else { "server" }), "guest": u.guest, "language": s.metadata_lang,
+            "features": {"downloads": st.config.downloads, "requests": st.config.requests, "catalogs": st.config.catalogs, "anime": anime}, "canDelete": can_delete, "safety": true, "problems": (!u.guest).then_some(if st.config.problems.is_some() && s.problems_to_developers { "developers" } else { "server" }), "errors": !u.guest && st.config.problems.is_some() && s.errors_to_developers, "guest": u.guest, "language": s.metadata_lang,
             "login": if st.config.accounts { accounts::login_of(&st.db, u.id).await? } else { None }}),
     );
     Ok(Json(v))

@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import { languages } from './i18n/languages.mjs'
+import { version } from './version.mjs'
 
 // i18n.config.ts читают и браузер, и сборка страниц
 const known = { __LANGUAGES__: JSON.stringify(languages().map(l => l.code)) }
@@ -40,8 +41,10 @@ export default defineNuxtConfig({
   hooks: { 'prerender:routes': ({ routes }) => { for (const r of routes) if (r !== '/' && !r.endsWith('.html')) routes.delete(r) } },
   // Ролик и кадры для моков — только в разработке, в сборку не попадают
   $development: { nitro: { publicAssets: [{ dir: new URL('./mock-media', import.meta.url).pathname, baseURL: '/_mock', maxAge: 0 }] } },
+  // Карты кода посетителям не отдаём: infra/Dockerfile уносит их из сборки в Sentry
+  sourcemap: { client: 'hidden', server: false },
   vite: {
-    define: known,
+    define: { ...known, __VERSION__: JSON.stringify(version) },
     plugins: [tailwindcss()],
     // Заплатка под GPL внутри jassub: вместо неё своя
     resolve: { alias: { 'rvfc-polyfill': decodeURIComponent(new URL('./app/utils/videoFrames.ts', import.meta.url).pathname) } },

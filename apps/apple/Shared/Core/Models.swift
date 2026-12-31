@@ -148,6 +148,8 @@ struct UserSettings: Codable, Hashable, Sendable {
     var autoplayNext: Bool
     /// Друзья видят, что я смотрю; старый сервер об этом не знает
     var friendsSee: Bool?
+    /// «Сообщить о проблеме» уходит и разработчикам; старый сервер об этом не знает
+    var shareProblems: Bool?
     /// Прятать кадр, название и описание неначатых серий
     var noSpoilers: Bool?
     /// Плагины ходят только через свой компьютер, без запасного пути

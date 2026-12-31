@@ -183,8 +183,8 @@ fn app_store(v: String) -> anyhow::Result<String> {
     Ok(u.context("DALYCINEMA_APP_STORE_URL must look like https://apps.apple.com/app/id0000000000")?.into())
 }
 
-/// Проект Sentry для «Сообщить о проблеме». Пусто — проекта ещё нет, сообщения остаются администратору
-const PROBLEMS_DSN: &str = "";
+/// Проект Sentry для «Сообщить о проблеме». Адрес открытый: по нему можно только прислать. Завалят спамом — заменить
+const PROBLEMS_DSN: &str = "https://68c9362ef31ff08a4fdfc5836c10a501@o4507549996220416.ingest.de.sentry.io/4512693894119504";
 
 fn problems(v: Option<String>) -> anyhow::Result<Option<crate::problems::Dsn>> {
     match v.as_deref().unwrap_or(PROBLEMS_DSN) {

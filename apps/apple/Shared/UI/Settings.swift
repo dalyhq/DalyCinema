@@ -322,6 +322,15 @@ struct SettingsPartScreen: View {
             #endif
             if me.safety == true { SettingsRow(L("Заблокированные")) { open(.blocked) } }
             if me.problems != nil { SettingsRow(L("Сообщить о\u{00A0}проблеме")) { open(.problem) } }
+            if me.problems == "developers" {
+                Toggle(isOn: bind(me.settings.shareProblems ?? true) { ["shareProblems": .bool($0)] }) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L("Отправлять сообщения разработчикам"))
+                        Text(L("Выключите, и\u{00A0}сообщения о\u{00A0}проблемах увидит только администратор сервера.")).font(.onest(13, relativeTo: .footnote)).foregroundStyle(Color.text3)
+                    }
+                }
+                .tint(.amber)
+            }
             PolicyButton(url: policy(me))
             #if os(macOS)
                 .buttonStyle(.plain)

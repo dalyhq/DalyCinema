@@ -890,5 +890,6 @@
   "слишком длинно": "the text is too long",
   "видео — не больше 50 МБ": "videos can be up to 50 MB",
   "не получилось прочитать видео: подойдёт mp4, mov или webm": "could not read the video: mp4, mov or webm will do",
-  "у видео уже есть свой звук": "the video already has its own sound"
+  "у видео уже есть свой звук": "the video already has its own sound",
+  "не получилось прочитать картинку": "could not read the image"
 }

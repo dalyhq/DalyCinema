@@ -71,6 +71,8 @@ export const SETTINGS: SettingDef[] = [
   set('general', 'server', 'branding.loginText', 'long'),
   set('general', 'server', 'branding.accentLogo', 'switch'),
   set('general', 'privacy', 'adminsSeeHistory', 'switch'),
+  set('general', 'privacy', 'problemsToDevelopers', 'switch'),
+  set('general', 'privacy', 'errorsToDevelopers', 'switch'),
   set('general', 'rooms', 'chatWords', 'long'),
   set('general', 'rooms', 'gifKey', 'secret'),
   set('general', 'look', 'branding.css', 'long'),

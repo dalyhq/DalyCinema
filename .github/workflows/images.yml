@@ -57,6 +57,24 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,scope=${{ matrix.arch }},mode=max
           provenance: false
+      # Их ждёт ops/release.sh sentry. Стадия уже собрана: здесь она только выгружается
+      - name: Карты кода сайта
+        if: github.ref_type == 'tag'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Dockerfile
+          target: maps
+          outputs: type=local,dest=${{ runner.temp }}/maps
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          provenance: false
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: maps-${{ matrix.arch }}
+          path: ${{ runner.temp }}/maps
+          if-no-files-found: error
+          retention-days: 30
       - name: Digest
         run: |
           mkdir -p "$RUNNER_TEMP/digests"

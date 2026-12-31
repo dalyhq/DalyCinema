@@ -2275,8 +2275,9 @@
       "lead": "DalyCinema is software for a cinema of your own. The app and the website show what is stored on the server you have chosen. Everything described below is kept on that server and is controlled by its owner. The software has no shared database for everyone.",
       "none": {
         "name": "No ads, no tracking",
-        "p1": "DalyCinema has no advertising, analytics, counters or hidden reports to the developers. The software passes data about you only to the services named below, and only for the purposes stated there.",
-        "p2": "If you use “Report a problem”, the text is kept on the server. When the window says the developers will see it, they receive, through the Sentry service, the text, the version, the kind of device and the kind of screen, without your name or the server address."
+        "p1": "DalyCinema has no advertising, analytics or counters. What goes to the developers is described below. The software passes data about you only to the services named below, and only for the purposes stated there.",
+        "p2": "If you use “Report a problem”, the text is kept on the server. When the window says the developers will see it, they receive, through the Sentry service, the text, the app and server versions, the kind of device, the kinds of screens you opened just before, and a screenshot if you attached one. Names, addresses and titles from the library are removed, but the screenshot is sent as is. You can turn off sending to the developers in the settings, and the administrator can turn it off for the whole server.",
+        "p3": "If the administrator has turned this on, app errors also go to the developers through Sentry automatically: what broke and where in the code, the versions, the kind of device and the last kinds of screens, without names, addresses or titles. This is off by default, and the switch in your settings covers errors too."
       },
       "kept": {
         "name": "What the server keeps",
@@ -2499,8 +2500,16 @@
     "what": "What happened",
     "hint": "What you were doing and what went wrong",
     "toAdmin": "The server administrator will see your message.",
-    "toDevelopers": "The administrator and the developers will see your message. The version and the kind of screen are added automatically. We remove names, addresses and movie titles, but it is better not to write them.",
+    "toDevelopers": "The administrator and the developers will see your message. The version and your last steps are added automatically. We remove names, addresses and movie titles, but it is better not to write them.",
+    "share": "Send reports to the developers",
+    "shareNote": "Turn this off and only the server administrator will see your problem reports.",
     "send": "Send",
-    "sent": "Thank you, your message has been sent"
+    "sent": "Thank you, your message has been sent",
+    "shareErrors": "Without names, addresses or titles. This includes app errors. Turn this off and the developers will receive nothing.",
+    "addShot": "Attach a screenshot",
+    "shot": "Screenshot",
+    "noShot": "Remove",
+    "shotNote": "The screenshot is sent as is: check that it shows nothing private.",
+    "badShot": "Could not open the image"
   }
 }

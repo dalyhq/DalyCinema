@@ -800,6 +800,9 @@ export interface FriendPage { friend: Friend, open: boolean, recent: TitleCard[]
 export interface TitleFriend { id: string, name: string, avatarUrl?: string | null, state: 'watched' | 'watching' | 'planned', last?: { season: number, number: number } | null, liked: number, /** 1–10 */ score?: number | null }
 /** Показывать друзьям, что я в сети, что смотрю и что посмотрел; по умолчанию да */
 export interface Settings { friendsSee?: boolean }
+/** «Сообщить о проблеме» уходит и разработчикам, а не только администратору. Старый сервер этого не отдаёт */
+export interface Settings { shareProblems?: boolean }
+export interface ServerSettings { /** То же для всех на сервере */ problemsToDevelopers?: boolean, /** Ошибки программы уходят разработчикам сами */ errorsToDevelopers?: boolean }
 
 // ─── Уведомления ───
 
@@ -1878,6 +1881,8 @@ export interface Me {
   safety?: boolean
   /** Можно «Сообщить о проблеме», и кто это прочтёт: администратор сервера или ещё и разработчики. Гостю — null */
   problems?: 'server' | 'developers' | null
+  /** Ошибки приложения отправлять через POST /api/errors: включил администратор. Действует, пока человек не выключил shareProblems */
+  errors?: boolean
   /** Временный гость: до accessUntil */
   guest?: boolean
 }
@@ -1900,8 +1905,16 @@ export interface Report {
   resolvedAt: string | null
   resolvedBy: string | null
 }
-/** POST /api/problems → 204. Приложения шлют ещё версию и систему; screen — вид экрана, а не адрес */
-export interface ProblemBody { text: string, screen?: string, app?: string, system?: string }
+/** Шаг перед проблемой: вид экрана (`player`) или ответ сервера с ошибкой (`GET /api/titles/42 502`; 0 — нет связи). ago — секунд назад */
+export interface Step { ago: number, kind: 'screen' | 'api', what: string }
+/** Где случилось: screen — вид экрана, а не адрес; app — версия приложения, систему сайт не шлёт */
+export interface ProblemPlace { screen?: string, app?: string, system?: string, trail?: Step[] }
+/** POST /api/problems → 204. shot — снимок экрана в base64, если человек его приложил */
+export interface ProblemBody extends ProblemPlace { text: string, shot?: string }
+/** Строка стека: первой — где упало. file — `_nuxt/x.js` или `Player.kt`, module — класс */
+export interface FailureFrame { file?: string, module?: string, function?: string, line?: number, column?: number }
+/** POST /api/errors → 204: ошибка приложения. Выключено — сервер её забудет */
+export interface FailureBody extends ProblemPlace { kind: string, message?: string, frames?: FailureFrame[] }
 /** outgoing — текст без людей, адресов и названий: только он покидает сервер */
 export interface Problem {
   id: string
@@ -1913,6 +1926,9 @@ export interface Problem {
   app: string
   system: string | null
   server: string
+  trail: Step[]
+  /** Есть снимок: GET /api/admin/problems/{id}/shot */
+  shot: boolean
   at: string
   /** Ушло разработчикам */
   sentAt: string | null

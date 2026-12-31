@@ -121,6 +121,8 @@ typealias Date = @Serializable(InstantSerializer::class) Instant
     val autoplayNext: Boolean = false,
     /** Друзья видят, что я смотрю; старый сервер об этом не знает */
     val friendsSee: Boolean? = null,
+    /** «Сообщить о проблеме» уходит и разработчикам; старый сервер об этом не знает */
+    val shareProblems: Boolean? = null,
     /** Прятать кадр, название и описание неначатых серий */
     val noSpoilers: Boolean? = null,
     /** Плагины ходят только через свой компьютер, без запасного пути */

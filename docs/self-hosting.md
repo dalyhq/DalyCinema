@@ -297,7 +297,9 @@ If you don't want the server to contact GitHub, set `DALYCINEMA_RELEASES=off`. I
 
 People can use “Report a problem” in the settings and in the player. You see the messages in Manage → Server → Problems and can open a GitHub
 issue from there. If the server has a Sentry project address (`DALYCINEMA_PROBLEMS_DSN`), messages also go there straight from your
-server, with names, addresses and titles from your library removed. Put your own project there, or `off` to keep everything on the server.
+server, with names, addresses and titles from your library removed. Put your own project there, or `off` to keep everything on the server. The same
+switch for the whole server is in Manage → Settings → General, and each person has their own in the settings.
+The General page also lets you send app errors automatically; this is off by default.
 
 ### Your own builds
 
