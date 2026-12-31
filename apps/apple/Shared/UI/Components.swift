@@ -579,6 +579,7 @@ struct Section_<Root: View>: View {
                 case .agent: AgentScreen()
                 #endif
                 } }
+                .onAppear { Trail.screen(r.kind) }
                 // На Mac вложенный экран не видит окружения всего стека, и переход глубже молча терялся
                 .environment(\.open, OpenRoute { path.append($0) })
                 // Крупный заголовок остаётся разделам; у вложенных он наезжал на строки

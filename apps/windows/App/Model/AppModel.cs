@@ -155,6 +155,7 @@ sealed class AppModel : Model {
             Now = Admitted(me) ? new Phase.Ready(me) : new Phase.Waiting(me);
             Downloads.Connected(me);
             Agents.Connected(me);
+            App.Now.Crashes.Send(this);
             if (unsent is { } change) { unsent = null; await UpdateSettings(change); }
         } catch (ApiError.Unauthorized) { ForgetToken(); await ShowLogin(); } catch (ApiError e) { Now = new Phase.Offline(e.Message); } finally { hurry.Cancel(); }
     }
@@ -413,6 +414,7 @@ sealed class AppModel : Model {
         var old = Player;
         var p = new PlayerModel(this, api, request);
         Player = p;
+        Steps.Screen("player");
         Go(async () => { if (old != null) await old.Close(); await p.Start(room, at); });
     }
     public void Play(PlayTarget t) => Play(new PlaybackRequest(t.TitleId, t.EpisodeId));

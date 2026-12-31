@@ -111,6 +111,7 @@ private struct Tabs: View {
             Tab(L("Настройки"), systemImage: "gearshape", value: Item.settings) { Section_ { SettingsScreen() } }.badge(news).hidden(compact)
             Tab(L("Поиск"), systemImage: "magnifyingglass", value: Item.search, role: .search) { Section_ { SearchScreen() } }
         }
+        .onChange(of: shown, initial: true) { Trail.screen(shown.rawValue) }
         .tabViewStyle(.sidebarAdaptable)
         #if os(macOS)
         .background(SidebarWidth(least: 190))

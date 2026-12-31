@@ -66,6 +66,7 @@ private struct Tabs: View {
             }
             Tab(L("Поиск"), systemImage: "magnifyingglass", value: Item.search, role: .search) { Section_ { SearchScreen() }.toolbar(bar, for: .tabBar) }
         }
+        .onChange(of: item, initial: true) { Trail.screen(item.rawValue) }
         .onChange(of: app.jump) { if app.jump != nil { item = .home } }
         .onAppear {
             #if DEBUG

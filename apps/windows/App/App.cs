@@ -38,13 +38,15 @@ sealed partial class App : Application, IXamlMetadataProvider {
     public AppModel Model { get; private set; } = null!;
     public MainWindow Window { get; private set; } = null!;
     public Sheets Sheets { get; private set; } = null!;
+    public Crashes Crashes { get; } = new();
     private Tray? tray;
 
     public App(Args args) {
         (Now, Args) = (this, args);
         RequestedTheme = ApplicationTheme.Dark;
-        UnhandledException += (_, e) => { Log(e.Exception); e.Handled = true; };
-        TaskScheduler.UnobservedTaskException += (_, e) => { Log(e.Exception); e.SetObserved(); };
+        UnhandledException += (_, e) => { Crashes.Hear(e.Exception); Log(e.Exception); e.Handled = true; };
+        TaskScheduler.UnobservedTaskException += (_, e) => { Crashes.Hear(e.Exception); Log(e.Exception); e.SetObserved(); };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception x) { Crashes.Fall(x); Log(x); } };
     }
     public IXamlType GetXamlType(Type type) => types.GetXamlType(type);
     public IXamlType GetXamlType(string fullName) => types.GetXamlType(fullName);
@@ -55,7 +57,7 @@ sealed partial class App : Application, IXamlMetadataProvider {
 
     protected override void OnLaunched(LaunchActivatedEventArgs args) {
         // Не открылось — говорим и выходим: невидимый процесс мешал бы и новому запуску, и удалению
-        try { Start(); } catch (Exception e) { Log(e); if (Args["tray"] == null && Args["steps"] == null) MessageBox(IntPtr.Zero, e.Message, "DalyCinema", 0x10); Environment.Exit(1); }
+        try { Start(); } catch (Exception e) { Crashes.Fall(e); Log(e); if (Args["tray"] == null && Args["steps"] == null) MessageBox(IntPtr.Zero, e.Message, "DalyCinema", 0x10); Environment.Exit(1); }
     }
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern int MessageBox(IntPtr window, string text, string title, uint kind);
     private void Start() {

@@ -110,6 +110,8 @@ struct Me: Codable, Hashable, Sendable, Identifiable {
     var safety: Bool?
     /// Кто прочтёт «Сообщить о проблеме»: `server` — администратор, `developers` — ещё и разработчики. Нет — сообщать некуда
     var problems: String?
+    /// Сбои приложения отправлять разработчикам: включил администратор
+    var errors: Bool?
     /// Модули сервера. Всё, что от них зависит, спрашивает права ниже, а не сами модули
     func has(_ f: KeyPath<Features, Bool>) -> Bool { features?[keyPath: f] ?? true }
     func has(_ f: KeyPath<Features, Bool?>) -> Bool { features?[keyPath: f] ?? true }

@@ -58,8 +58,15 @@ sealed class Stack : Model {
         places.Add(p);
         View.Children.Add(p.View);
         Depth = places.Count - 1;
+        Mark();
     }
+    private void Mark() { if (places[^1].Route is { } r) Steps.Screen(r.Kind); }
     public bool Back() {
+        if (!Leave()) return false;
+        Mark();
+        return true;
+    }
+    private bool Leave() {
         if (places.Count < 2) return false;
         var gone = places[^1];
         places.RemoveAt(places.Count - 1);
@@ -73,5 +80,5 @@ sealed class Stack : Model {
         Depth = places.Count - 1;
         return true;
     }
-    public void Home() { while (Back()) { } }
+    public void Home() { while (Leave()) { } }
 }

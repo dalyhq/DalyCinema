@@ -108,6 +108,8 @@ pub struct ServerSettings {
     pub problems_to_developers: bool,
     /// Ошибки программы уходят разработчикам сами. Человек об этом не просил, поэтому включает администратор
     pub errors_to_developers: bool,
+    /// К сообщениям и ошибкам добавляется адрес сервера. Он говорит, чей это сервер, поэтому — только с согласия администратора
+    pub address_to_developers: bool,
     /// Слова, которые в чате комнаты заменяются звёздочками: по одному в строке. Пусто — чат не трогаем
     pub chat_words: String,
     /// Первые шаги в обзоре спрятаны
@@ -138,6 +140,7 @@ impl Default for ServerSettings {
             admins_see_history: false,
             problems_to_developers: true,
             errors_to_developers: false,
+            address_to_developers: false,
             chat_words: crate::words::DEFAULT.trim().into(),
             setup_hidden: false,
             meaning: None,

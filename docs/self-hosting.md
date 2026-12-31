@@ -300,6 +300,8 @@ issue from there. If the server has a Sentry project address (`DALYCINEMA_PROBLE
 server, with names, addresses and titles from your library removed. Put your own project there, or `off` to keep everything on the server. The same
 switch for the whole server is in Manage → Settings → General, and each person has their own in the settings.
 The General page also lets you send app errors automatically; this is off by default.
+Each message carries a random installation number, so the developers can tell servers apart without knowing whose they are. If you want
+them to know, turn on “Developers see the server address” on the same page: it is off by default too.
 
 ### Your own builds
 

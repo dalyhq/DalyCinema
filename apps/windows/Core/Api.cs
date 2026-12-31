@@ -153,8 +153,15 @@ public sealed partial class Api(Uri @base, string? token = null, Features? featu
             // Свой срок — на весь ответ; без него терпим любой длинный, лишь бы шёл
             for (int n; (n = await from.ReadAsync(part, watch.Token).ConfigureAwait(false)) > 0; to.Write(part, 0, n)) if (timeout == null) watch.CancelAfter(Quiet);
             var data = to.ToArray();
-            return a.IsSuccessStatusCode ? data : throw ApiError.Refusal((int)a.StatusCode, path, data);
-        } catch (Exception e) when (e is not ApiError) { throw ApiError.Lost(e, ct); }
+            if (a.IsSuccessStatusCode) return data;
+            Steps.Api(method, path, (int)a.StatusCode);
+            throw ApiError.Refusal((int)a.StatusCode, path, data);
+        } catch (Exception e) when (e is not ApiError) {
+            var why = ApiError.Lost(e, ct);
+            // Отменили сами — это не отказ
+            if (why is ApiError) Steps.Api(method, path, 0);
+            throw why;
+        }
     }
 
     /// <summary>Живой ответ (SSE): имя события и его JSON. Перестали слушать — сервер бросает работу</summary>

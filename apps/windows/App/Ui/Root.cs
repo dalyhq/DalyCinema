@@ -52,6 +52,7 @@ sealed class Root {
         var body = new Grid();
         foreach (var t in Enum.GetValues<Tab>()) { var s = new Stack(() => Section(t)); stacks[t] = s; body.Children.Add(s.View); }
         Effect(() => tab.Value, now => {
+            Steps.Screen(Steps.Word(now.ToString()));
             foreach (var (t, s) in stacks) { if (t == now) s.Begin(); s.View.Visibility = t == now ? Visibility.Visible : Visibility.Collapsed; s.Front = t == now; }
         });
         // Плеер закрывает всё: под ним ничего не перечитывается и Tab туда не ходит

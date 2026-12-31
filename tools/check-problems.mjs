@@ -2,7 +2,7 @@
 // Сервер запущен с DALYCINEMA_PROBLEMS_DSN=http://test@127.0.0.1:<порт сервера + 7>/1 — вместо Sentry отвечает сама проверка.
 //   node tools/check-problems.mjs http://localhost:8500
 import { createServer } from 'node:http'
-import { client, need, people, sql, until } from './lab.mjs'
+import { client, env, need, people, sql, until } from './lab.mjs'
 
 const base = process.argv[2] ?? 'http://localhost:8500'
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
@@ -35,6 +35,7 @@ try {
   need(!/Аглая|Проверкина|парус|example/i.test(wire) && !wire.includes(anna.id), 'и во всей посылке тоже')
   need(got[0].release === 'dalycinema@9.9.9' && got[0].tags['server.version'], 'релиз — версия приложения, версия сервера — отдельно')
   need(got[0].contexts.steps.before === '-9s title\n-4s GET /api/titles/{id} 502', 'шаги без номеров и названий')
+  need(/^[0-9a-f-]{36}$/.test(got[0].tags['server.id']) && !got[0].tags['server.url'], 'номер установки есть, адреса сервера нет')
   need(JSON.stringify(got[0].user) === '{"geo":{}}', 'город по адресу сервера Sentry не допишет')
   need(got[0].raw.includes('"filename":"screenshot.jpg"'), 'снимок приложен')
   const mine = async (all = '') => (await api('GET', `/api/admin/problems${all}`)).json.items.find(p => p.by.id === anna.id)
@@ -75,7 +76,8 @@ try {
   const errors = () => got.filter(g => g.type === 'event')
   need(!(await anna('GET', '/api/me')).json.errors && (await anna('POST', '/api/errors', fault)).status === 204, 'ошибки сами не уходят, пока админ не включил')
   undo.push(() => api('PATCH', '/api/admin/settings', { errorsToDevelopers: false }))
-  await api('PATCH', '/api/admin/settings', { errorsToDevelopers: true })
+  undo.push(() => api('PATCH', '/api/admin/settings', { addressToDevelopers: false }))
+  await api('PATCH', '/api/admin/settings', { errorsToDevelopers: true, addressToDevelopers: true })
   need((await anna('GET', '/api/me')).json.errors, 'включил — приложения об этом знают')
   await vera('PATCH', '/api/me/settings', { shareProblems: false })
   await vera('POST', '/api/errors', fault)
@@ -83,6 +85,7 @@ try {
   await until(() => errors().length > 0, 10000, 'ошибка в Sentry')
   const [e] = errors()
   need(errors().length === 1 && e.release === 'dalycinema@1.1.0' && e.exception.values[0].stacktrace.frames[0].filename === 'app:///_nuxt/a.js', 'ошибка с версией и строкой, у выключившего — нет')
+  need(e.tags['server.id'] === got[0].tags['server.id'] && e.tags['server.url'] === new URL(env.DALYCINEMA_PUBLIC_URL).origin, 'админ разрешил — виден и адрес сервера')
   need(!/парус|example/i.test(JSON.stringify(e)), `в ошибке нет личного: ${e.exception.values[0].value}`)
 
   need((await boris('GET', '/api/admin/problems')).status === 403, 'чужие сообщения видит только администратор')

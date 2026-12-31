@@ -2,7 +2,7 @@
 # Выпуск на GitHub: приложения, их подписи и файлы для установки сервера. Собирается здесь: ключи подписи Mac не покидают.
 #   ops/release.sh build пользователь@компьютер-с-Windows   — собрать всё в build/release/<версия>
 #   ops/release.sh draft                                    — отправить тег и сделать черновик выпуска
-#   ops/release.sh sentry                                   — после публикации: выпуск и карты кода в Sentry
+#   ops/release.sh sentry                                   — после публикации: выпуск, карты кода и имена функций приложений в Sentry
 # Черновик публикуют на GitHub руками, когда «Образы» в Actions позеленеют: сразу после этого серверы увидят новую версию.
 # Версию ставит tools/version.py, что нового — раздел в CHANGELOG.md и его переводах. Собрать часть: ONLY="android quest" ops/release.sh build …
 set -euo pipefail
@@ -58,6 +58,24 @@ draft() {
   echo "Черновик готов. Дождитесь образов и опубликуйте: https://github.com/$repo/releases"
 }
 
+# Имена функций для сбоев приложений: таблицы R8 и символы Apple с этого Mac, исходники не уходят. Чего нет, то пропускается с предупреждением
+symbols() {
+  local project=$1 kept="build/apps/symbols/$version" flavor id archive plist found=
+  for flavor in handset quest; do
+    [ -f "$kept/$flavor.txt" ] || { echo "нет таблицы имён $flavor: сбои этой сборки Android останутся без имён"; continue; }
+    # Тот же номер считает сервер (problems.rs, mapping)
+    id="$(python3 -c 'import sys, uuid; print(uuid.uuid5(uuid.NAMESPACE_DNS, sys.argv[1]))' "dalycinema-$flavor-$version")"
+    sentry debug-files proguard upload "$project" "$kept/$flavor.txt" --uuid "$id"
+  done
+  if [ -d "$kept/mac.dSYM" ]; then sentry debug-files upload "$project" "$kept/mac.dSYM"; else echo "нет символов приложения для Mac"; fi
+  for archive in apps/apple/build/appstore/*/DalyCinema.xcarchive; do
+    plist="$archive/Info.plist"
+    [ -f "$plist" ] && [ "$(plutil -extract ApplicationProperties.CFBundleShortVersionString raw "$plist" 2>/dev/null)" = "$version" ] || continue
+    found=1; sentry debug-files upload "$project" "$archive/dSYMs"
+  done
+  [ -n "$found" ] || echo "нет архивов App Store для $version: сбои на iPhone, iPad и Vision Pro останутся без имён"
+}
+
 # Ключ — вход программы sentry на этом Mac (sentry auth login): в репозитории и на GitHub его нет
 sentry_release() {
   local project="dalynkaa/dalycinema" name="dalycinema@$version" maps run
@@ -70,6 +88,7 @@ sentry_release() {
   sentry release view "dalynkaa/$name" > /dev/null 2>&1 || sentry release create "dalynkaa/$name" --project dalycinema --url "https://github.com/$repo/releases/tag/v$version"
   # Сайт собран отдельно для каждой архитектуры, имена файлов могут различаться
   for arch in "$maps"/maps-*; do sentry sourcemap upload "$project" "$arch" --release "$name" --url-prefix 'app:///' --no-rewrite --wait; done
+  symbols "$project"
   sentry release finalize "dalynkaa/$name"
 }
 

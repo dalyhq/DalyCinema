@@ -75,7 +75,9 @@ public sealed record Me(
     // Сервер принимает жалобы и умеет блокировать
     bool? Safety = null,
     // Кто прочтёт «Сообщить о проблеме»: server — администратор, developers — ещё и разработчики. Нет — сообщать некуда
-    string? Problems = null) {
+    string? Problems = null,
+    // Ошибки приложения отправлять разработчикам: включил администратор
+    bool? Errors = null) {
     /// <summary>Модули сервера: `me.Has(f => f.Downloads)`. Всё, что от них зависит, спрашивает права ниже, а не сами модули</summary>
     public bool Has(Func<Features, bool?> f) => (Features is { } x ? f(x) : null) ?? true;
     /// <summary>Оставлять раздачи на сервере, следить за тайтлами</summary>

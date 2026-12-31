@@ -203,9 +203,16 @@ pub struct Failure {
     /// Стек: первой — строка, где упало
     #[serde(default)]
     frames: Vec<Frame>,
+    /// Приложение закрылось само, а не показало ошибку
+    #[serde(default)]
+    crash: bool,
 }
 #[derive(Deserialize)]
 struct Frame {
+    /// Адрес в памяти: у Apple вместо имён, их Sentry находит по dSYM
+    address: Option<u64>,
+    /// Чей это код: у Apple
+    image: Option<Image>,
     /// Файл сборки (`_nuxt/x.js`) или исходника (`Player.kt`)
     file: Option<String>,
     /// Класс: у Kotlin и C#
@@ -213,6 +220,14 @@ struct Frame {
     function: Option<String>,
     line: Option<u32>,
     column: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct Image {
+    name: String,
+    uuid: Uuid,
+    /// Куда загружен
+    base: u64,
 }
 
 /// Где случилось.
@@ -253,11 +268,45 @@ fn release(app: &str) -> String {
     format!("dalycinema@{}", app.split([' ', '(']).next().unwrap_or(app))
 }
 
-fn tags(screen: Option<&str>, platform: &str, app: &str, system: Option<&str>, server: &str) -> serde_json::Map<String, serde_json::Value> {
-    [("screen", screen), ("client", Some(platform)), ("client.version", Some(app)), ("system", system), ("server.version", Some(server))]
-        .into_iter()
-        .filter_map(|(k, v)| Some((k.to_string(), v?.into())))
-        .collect()
+/// Чей это сервер: случайный номер — всегда, адрес — только если администратор разрешил.
+struct Home {
+    id: Uuid,
+    url: Option<String>,
+}
+
+async fn home(st: &AppState) -> anyhow::Result<Home> {
+    let id = sqlx::query_scalar("SELECT installation FROM server_settings").fetch_one(&st.db).await?;
+    let url = if st.settings().await?.address_to_developers { origin(&st.config.public_url) } else { None };
+    Ok(Home { id, url })
+}
+
+/// Без пути, имени и пароля: в адресе прокси они бывают.
+fn origin(url: &str) -> Option<String> {
+    let o = url::Url::parse(url).ok()?.origin();
+    o.is_tuple().then(|| o.ascii_serialization())
+}
+
+fn tags(
+    screen: Option<&str>,
+    platform: &str,
+    app: &str,
+    system: Option<&str>,
+    server: &str,
+    home: &Home,
+) -> serde_json::Map<String, serde_json::Value> {
+    let id = home.id.to_string();
+    [
+        ("screen", screen),
+        ("client", Some(platform)),
+        ("client.version", Some(app)),
+        ("system", system),
+        ("server.version", Some(server)),
+        ("server.id", Some(&id)),
+        ("server.url", home.url.as_deref()),
+    ]
+    .into_iter()
+    .filter_map(|(k, v)| Some((k.to_string(), v?.into())))
+    .collect()
 }
 
 fn crumbs(trail: &[Step], at: DateTime<Utc>) -> serde_json::Value {
@@ -287,7 +336,7 @@ fn nobody() -> serde_json::Value {
 }
 
 /// Отзыв в формате Sentry. Ни человека, ни сервера здесь нет; по `event_id` видно, что это повтор.
-fn envelope(p: &Parcel) -> Vec<u8> {
+fn envelope(p: &Parcel, home: &Home) -> Vec<u8> {
     let id = p.id.simple().to_string();
     let event = json!({
         "event_id": id,
@@ -296,7 +345,7 @@ fn envelope(p: &Parcel) -> Vec<u8> {
         "release": release(&p.app),
         "timestamp": p.at.timestamp(),
         "contexts": { "feedback": { "message": p.text, "source": "dalycinema" }, "steps": { "before": story(&p.trail) } },
-        "tags": tags(p.screen.as_deref(), &p.platform, &p.app, p.system.as_deref(), &p.server),
+        "tags": tags(p.screen.as_deref(), &p.platform, &p.app, p.system.as_deref(), &p.server, home),
         "breadcrumbs": crumbs(&p.trail, p.at),
         "user": nobody(),
         "sdk": { "name": "dalycinema", "version": p.server, "settings": { "infer_ip": "never" } },
@@ -316,16 +365,49 @@ fn code(s: Option<String>) -> Option<String> {
     s.filter(|s| !s.is_empty() && s.len() <= 200 && s.chars().all(|c| c.is_ascii_alphanumeric() || "._$/<>-`+[] ".contains(c)))
 }
 
+const FRAMES: usize = 100;
+
+/// Номер таблицы имён R8: Android собирает две сборки, и у каждой версии таблица своя. Тот же считает `ops/release.sh`
+fn mapping(platform: &str, app: &str) -> Uuid {
+    let build = if platform == "quest" { "quest" } else { "handset" };
+    Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("dalycinema-{build}-{}", app.split([' ', '(']).next().unwrap_or(app)).as_bytes())
+}
+
 /// Ошибка в формате Sentry: `message` уже очищен.
-fn failure_event(f: Failure, message: &str, p: &Place) -> serde_json::Value {
+fn failure_event(f: Failure, message: &str, p: &Place, home: &Home) -> serde_json::Value {
     let web = p.platform == "web";
+    let kind = match p.platform.as_str() {
+        "web" => "javascript",
+        "android" | "androidtv" | "quest" => "java",
+        "windows" => "csharp",
+        _ => "cocoa",
+    };
+    let mut images: Vec<serde_json::Value> = vec![];
+    if kind == "java" {
+        images.push(json!({ "type": "proguard", "uuid": mapping(&p.platform, &p.app) }));
+    }
+    for i in f.frames.iter().take(FRAMES).filter_map(|x| x.image.as_ref()) {
+        let image =
+            json!({ "type": "macho", "debug_id": i.uuid, "code_file": code(Some(i.name.clone())), "image_addr": format!("{:#x}", i.base) });
+        if !images.contains(&image) {
+            images.push(image);
+        }
+    }
     let frames: Vec<_> = f
         .frames
         .into_iter()
-        .take(50)
+        .take(FRAMES)
         .map(|x| {
             let file = code(x.file).map(|n| if web { format!("app:///{}", n.trim_start_matches('/')) } else { n });
-            json!({ "filename": file, "abs_path": file, "module": code(x.module), "function": code(x.function), "lineno": x.line, "colno": x.column, "in_app": true })
+            let package = x.image.and_then(|i| code(Some(i.name)));
+            // У Android имена сжаты: свой ли код, Sentry решит сам, когда их вернёт
+            let own = match kind {
+                "cocoa" => Some(package.as_deref() == Some("DalyCinema")),
+                "csharp" => Some(x.module.as_deref().is_some_and(|m| m.starts_with("DalyCinema"))),
+                "java" => None,
+                _ => Some(true),
+            };
+            json!({ "instruction_addr": x.address.map(|a| format!("{a:#x}")), "package": package, "filename": file, "abs_path": file, "module": code(x.module), "function": code(x.function), "lineno": x.line, "colno": x.column, "in_app": own })
         })
         // Sentry ждёт место падения последним
         .rev()
@@ -334,11 +416,12 @@ fn failure_event(f: Failure, message: &str, p: &Place) -> serde_json::Value {
     json!({
         "event_id": Uuid::new_v4().simple().to_string(),
         "timestamp": now.timestamp(),
-        "platform": match p.platform.as_str() { "web" => "javascript", "android" | "androidtv" | "quest" => "java", "windows" => "csharp", _ => "other" },
-        "level": "error",
+        "platform": kind,
+        "level": if f.crash { "fatal" } else { "error" },
+        "debug_meta": { "images": images },
         "release": release(&p.app),
-        "exception": { "values": [{ "type": code(Some(f.kind)).unwrap_or_else(|| "Error".into()), "value": message, "stacktrace": (!frames.is_empty()).then(|| json!({ "frames": frames })) }] },
-        "tags": tags(p.screen.as_deref(), &p.platform, &p.app, p.system.as_deref(), SERVER),
+        "exception": { "values": [{ "type": code(Some(f.kind)).unwrap_or_else(|| "Error".into()), "value": message, "mechanism": { "type": "app", "handled": !f.crash }, "stacktrace": (!frames.is_empty()).then(|| json!({ "frames": frames })) }] },
+        "tags": tags(p.screen.as_deref(), &p.platform, &p.app, p.system.as_deref(), SERVER, home),
         "breadcrumbs": crumbs(&p.trail, now),
         "user": nobody(),
         "sdk": { "name": "dalycinema", "version": SERVER, "settings": { "infer_ip": "never" } },
@@ -349,7 +432,7 @@ fn failure_event(f: Failure, message: &str, p: &Place) -> serde_json::Value {
 pub async fn failure(st: &AppState, dsn: &Dsn, f: Failure, place: Place) -> anyhow::Result<()> {
     let short: String = f.message.chars().take(500).collect();
     let message = outgoing(&st.db, &short).await?;
-    let event = failure_event(f, &message, &place);
+    let event = failure_event(f, &message, &place, &home(st).await?);
     let body = format!("{}\n{}\n{event}\n", json!({ "event_id": event["event_id"] }), json!({ "type": "event" }));
     let (status, _) = post(st, dsn, body.into_bytes()).await?;
     anyhow::ensure!((200..300).contains(&status), "sentry said {status}");
@@ -383,6 +466,7 @@ async fn post(st: &AppState, dsn: &Dsn, body: Vec<u8>) -> reqwest::Result<(u16, 
 /// Отправляет всё, чему пора.
 pub async fn send(st: &AppState) -> anyhow::Result<()> {
     let Some(dsn) = &st.config.problems else { return Ok(()) };
+    let home = home(st).await?;
     loop {
         // Отправку выключили — ждавшее не уйдёт и тогда, когда её включат снова
         sqlx::query(
@@ -402,7 +486,7 @@ pub async fn send(st: &AppState) -> anyhow::Result<()> {
         .fetch_optional(&st.db)
         .await?;
         let Some(parcel) = next else { return Ok(()) };
-        match post(st, dsn, envelope(&parcel)).await {
+        match post(st, dsn, envelope(&parcel, &home)).await {
             Ok((200..=299, false)) => {
                 sqlx::query("UPDATE problems SET sent_at = now(), send_at = NULL WHERE id = $1").bind(parcel.id).execute(&st.db).await?;
             }
@@ -506,6 +590,22 @@ mod tests {
         );
     }
 
+    fn somewhere() -> Home {
+        Home { id: Uuid::nil(), url: None }
+    }
+
+    #[test]
+    fn the_address_goes_without_its_secrets() {
+        assert_eq!(origin("https://user:secret@kino.example.org:8443/cinema?x=1").as_deref(), Some("https://kino.example.org:8443"));
+        let place = Place { screen: None, platform: "web".into(), app: "1.1.0".into(), system: None, trail: vec![] };
+        let f = |url| {
+            let f = serde_json::from_value(json!({ "kind": "Error" })).unwrap();
+            failure_event(f, "", &place, &Home { id: Uuid::nil(), url })["tags"].clone()
+        };
+        assert_eq!((&f(None)["server.id"], f(None).get("server.url")), (&json!(Uuid::nil()), None));
+        assert_eq!(f(Some("https://kino.example.org".into()))["server.url"], json!("https://kino.example.org"));
+    }
+
     #[test]
     fn a_failure_keeps_the_app_version_and_the_place() {
         let f: Failure = serde_json::from_value(json!({ "kind": "TypeError", "frames": [
@@ -514,12 +614,38 @@ mod tests {
         ] }))
         .unwrap();
         let place = Place { screen: Some("player".into()), platform: "web".into(), app: "1.1.0 (7)".into(), system: None, trail: vec![] };
-        let e = failure_event(f, "x is null", &place);
+        let e = failure_event(f, "x is null", &place, &somewhere());
         assert_eq!((&e["release"], &e["tags"]["server.version"]), (&json!("dalycinema@1.1.0"), &json!(SERVER)));
         let frames = e["exception"]["values"][0]["stacktrace"]["frames"].as_array().unwrap();
         assert_eq!((&frames[1]["filename"], &frames[1]["colno"]), (&json!("app:///_nuxt/a.js"), &json!(42)));
         assert_eq!(e["user"], json!({ "geo": {} }));
         assert!(!e.to_string().contains("example") && !e.to_string().contains("парус"));
+    }
+
+    #[test]
+    fn an_apple_crash_has_addresses_and_their_images() {
+        let id = "0a1b2c3d-0000-4000-8000-000000000001";
+        let own = json!({ "name": "DalyCinema", "uuid": id, "base": 4096 });
+        let f: Failure = serde_json::from_value(json!({ "kind": "SIGTRAP", "crash": true, "frames": [
+            { "address": 4660, "image": own }, { "address": 4700, "image": own },
+            { "address": 9000, "image": { "name": "SwiftUI", "uuid": "0a1b2c3d-0000-4000-8000-000000000002", "base": 8192 } },
+        ] }))
+        .unwrap();
+        let place = Place { screen: None, platform: "ios".into(), app: "1.3.0 (5)".into(), system: None, trail: vec![] };
+        let e = failure_event(f, "", &place, &somewhere());
+        let frames = &e["exception"]["values"][0]["stacktrace"]["frames"];
+        assert_eq!(
+            (&frames[2]["instruction_addr"], &frames[2]["in_app"], &frames[0]["in_app"]),
+            (&json!("0x1234"), &json!(true), &json!(false))
+        );
+        assert_eq!(e["debug_meta"]["images"].as_array().unwrap().len(), 2);
+        assert_eq!((&e["level"], &e["platform"]), (&json!("fatal"), &json!("cocoa")));
+    }
+
+    #[test]
+    fn the_mapping_id_is_the_one_the_release_script_uploads() {
+        // python3 -c 'import uuid; print(uuid.uuid5(uuid.NAMESPACE_DNS, "dalycinema-handset-1.3.0"))'
+        assert_eq!(mapping("androidtv", "1.3.0 (202612310000)").to_string(), "9e2f4195-d6c2-5ea7-bc50-7c67578d55f1");
     }
 
     #[test]

@@ -42,6 +42,12 @@ enum Route: Hashable, Sendable {
     #if os(macOS)
     case agent
     #endif
+
+    /// Вид экрана без номеров и названий: для сообщения о проблеме
+    var kind: String {
+        if case .part(let p) = self { return "settings-" + Trail.word("\(p)") }
+        return Trail.word(Mirror(reflecting: self).children.first?.label ?? "\(self)")
+    }
 }
 
 /// Состояние приложения: сервер, вход, человек, что сейчас играет.
@@ -273,6 +279,7 @@ final class AppModel {
             settle(me.language)
             phase = me.enters ? .ready(me) : .waiting(me)
             fresh = true
+            Crashes.start(self)
             sharePass(me)
             #if os(macOS)
             for a in agents { a.check(me) }
@@ -613,6 +620,7 @@ final class AppModel {
         let p = PlayerModel(api: api, request: request)
         p.app = self
         player = p
+        Trail.screen("player")
         playerVisible = true
         Task { await old?.close(); await p.start(room: room, at: at) }
     }
