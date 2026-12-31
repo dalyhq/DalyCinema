@@ -14,21 +14,25 @@ sealed class Root {
     private readonly AppModel app;
     private readonly State<Tab> tab = new();
     private Dictionary<Tab, Stack> stacks = [];
+    /// <summary>Окно хоть раз показывали. Запустила сама Windows — экранов нет, пока их не попросят: значку у часов они ни к чему</summary>
+    private readonly State<bool> built = new();
+    public void Build() => built.Value = true;
 
     public Root(AppModel app, Sheets sheets) {
         this.app = app;
         _ = new Owner(null, () => {
             // Сменился язык или человек — всё строится заново
-            Effect(() => (app.Me?.Id, app.Language), k => {
+            Effect(() => (app.Me?.Id, app.Language, Built: built.Value), k => {
                 View.Children.Clear();
                 stacks = [];
+                if (!k.Built) return;
                 View.Children.Add(k.Id == null ? Gate.Make() : Tabs());
                 View.Children.Add(Live(() => app.Player, p => p == null ? null : PlayerScreen.Make(p), fade: true));
             });
             Launch(() => (app.Me?.Id, App.Now.Window.Front), async (k, ct) => {
                 while (k.Id != null && k.Front) { await app.Inbox.Refresh(app); await Task.Delay(60_000, ct); }
             });
-            Effect(() => app.Jump, r => { if (r == null) return; app.Jump = null; Go(Tab.Home); Open(r); }, first: false);
+            Effect(() => built.Value ? app.Jump : null, r => { if (r == null) return; app.Jump = null; Go(Tab.Home); Open(r); }, first: false);
         });
         Toast = new Owner().Do(() => Live(() => app.Toast is { } t ? Plate(Txt(t, 14, Weight.Medium), Ink.Ink3, 10, Pads(18, 11), Ink.Line).Center().Bottom().Margin(24, 0, 24, 40).Also(p => { p.IsHitTestVisible = false; AutomationProperties.SetLiveSetting((TextBlock)p.Child, AutomationLiveSetting.Polite); }).FadeIn(160, 8) : null));
     }

@@ -59,6 +59,7 @@ sealed partial class MainWindow : Window {
     /// <summary>Содержимое — отдельным шагом: экраны сразу спрашивают App.Now.Window, а внутри конструктора его ещё нет</summary>
     public void Fill() {
         Root = new Root(app, sheets);
+        if (Open) Root.Build();
         var view = Box(Root.View, sheets.View, Root.Toast, Strip);
         view.Background = Ink.Night;
         Content = view;
@@ -86,9 +87,21 @@ sealed partial class MainWindow : Window {
             Vanish();
         };
     }
-    public void Vanish() { AppWindow.Hide(); front.Value = open.Value = Active = false; left = Environment.TickCount64; }
+    public void Vanish() { AppWindow.Hide(); front.Value = open.Value = Active = false; left = Environment.TickCount64; Rest(); }
+    private CancellationTokenSource? rest;
+    /// <summary>Окно убрали к часам: немного ждём — вдруг сразу позовут обратно — и отдаём память. Экраны остаются как были</summary>
+    public async void Rest() {
+        rest?.Cancel();
+        var ct = (rest = new()).Token;
+        try {
+            await Task.Delay(5000, ct);
+            // Плеер ещё прощается с сервером
+            while (app.Player != null) await Task.Delay(1000, ct);
+            Slim.Down();
+        } catch (OperationCanceledException) { }
+    }
     /// <summary>Показать окно, где бы оно ни было: из-под других, свёрнутое или спрятанное к часам</summary>
-    public void Summon() { if (App.Now.Args["steps"] != null) { Under(); return; } AppWindow.Show(); if (widen) { widen = false; (AppWindow.Presenter as OverlappedPresenter)?.Maximize(); } if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore(); front.Value = open.Value = true; Activate(); SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)); }
+    public void Summon() { rest?.Cancel(); Root.Build(); if (App.Now.Args["steps"] != null) { Under(); return; } AppWindow.Show(); if (widen) { widen = false; (AppWindow.Presenter as OverlappedPresenter)?.Maximize(); } if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore(); front.Value = open.Value = true; Activate(); SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)); }
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     /// <summary>Проверка не отбирает у человека клавиатуру и встаёт под его окна</summary>
     public void Under() {

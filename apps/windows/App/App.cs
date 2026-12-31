@@ -70,7 +70,7 @@ sealed partial class App : Application, IXamlMetadataProvider {
         var quiet = Args["tray"] != null;
         Window = new MainWindow(Model, Sheets, quiet);
         Window.Fill();
-        if (Args["steps"] != null) { if (!quiet) Window.Under(); } else if (!quiet) Window.Activate();
+        if (quiet) Window.Rest(); else if (Args["steps"] != null) Window.Under(); else Window.Activate();
         _ = Pictures.Tidy();
         Model.Go(() => Model.Launch(Args["server"] is { Length: > 0 } s ? (s, Args["token"] is { Length: > 0 } t ? t : null) : null));
         Model.Agents.Follow();
