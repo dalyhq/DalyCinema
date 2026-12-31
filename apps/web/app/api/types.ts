@@ -732,9 +732,9 @@ export type RoomSay =
   | { type: 'rate', rate: number }
   | { type: 'chat', text: string }
   | { type: 'react', emoji: string }
-  | { type: 'sticker', sticker: string, x: number, y: number, size: number }
+  | { type: 'sticker', sticker: string, x: number, y: number, size: number, /** поворот по часовой, градусы; нет — человек не поворачивал */ angle?: number }
   /** Гифка: адрес картинки ровно такой, каким его дал KLIPY; чужие адреса сервер не передаёт */
-  | { type: 'gif', gif: { url: string, name: string, width: number, height: number, /** клип: адрес видео */ clip?: string }, x: number, y: number, size: number }
+  | { type: 'gif', gif: { url: string, name: string, width: number, height: number, /** клип: адрес видео */ clip?: string, /** звук поверх гифки: id мема, чей он */ voice?: string }, x: number, y: number, size: number, angle?: number }
   | { type: 'ping', t: number }
 /** Сообщение чата комнаты: до 500 символов, нигде не хранится, вошедший видит последние сто */
 export interface RoomLine { id: string, by: string, name: string, avatarUrl?: string | null, text: string, at: string }
@@ -749,15 +749,16 @@ export type RoomHear =
 
 // ─── Стикеры на экран ───
 
-/** Стикер: встроенный рисунок (id — имя, картинка /stickers/{id}.png), эмодзи (id — он сам, картинки нет) свой мем (id — uuid)
+/** Мем: встроенный рисунок (id — имя, картинка /stickers/{id}.png), эмодзи (id — он сам, картинки нет), свой (id — uuid)
  *  или гифка (id и imageUrl — адрес у KLIPY, грузится прямо оттуда, без входа).
- *  GET /api/stickers — свои и друзей; POST /api/stickers?name= с картинкой в теле (png, jpg, webp, gif до 4 МБ) → Sticker;
+ *  GET /api/stickers — свои и друзей, со звуком впереди; POST /api/stickers?name=&from= — картинка (png, jpg, webp, gif до 4 МБ)
+ *  или видео (mp4, mov, webm до 50 МБ: остаются десять секунд, начиная с from миллисекунд) в теле → Sticker;
  *  POST и DELETE /api/stickers/{id}/sound — звук в теле (до 20 МБ), остаются шесть секунд, начиная с ?from= миллисекунд, &icon=&color= — значок;
- *  ?like={id} — взять готовый звук вместо тела. POST /api/sounds?name=&from=&icon=&color= — звук сам по себе (bare): вместо картинки рисуют значок.
+ *  ?like={id} — взять готовый звук вместо тела. Вместо id — имя встроенного рисунка: получится новый свой мем (&name=).
  *  PATCH /api/stickers/{id} {name?, icon?, color?}; DELETE /api/stickers/{id} — свой */
-export interface Sticker { id: string, name: string, imageUrl?: string | null, soundUrl?: string | null, soundIcon?: string | null, soundColor?: string | null, bare?: boolean, /** клип KLIPY: видео со звуком, imageUrl — его немая картинка */ clipUrl?: string | null, width: number, height: number, mine: boolean, by?: string | null }
-/** Брошенный стикер. x, y — его середина, size — ширина; всё в долях картинки фильма. Не чаще шести за шесть секунд */
-export interface StickerThrow { /** сколько висеть, мс: считает сам клиент */ life?: number, id: string, by: string, name: string, sticker: Sticker, x: number, y: number, size: number }
+export interface Sticker { id: string, name: string, imageUrl?: string | null, soundUrl?: string | null, soundIcon?: string | null, soundColor?: string | null, /** видео со звуком: клип KLIPY или своё, открывается без входа; imageUrl — его немая картинка */ clipUrl?: string | null, width: number, height: number, mine: boolean, by?: string | null }
+/** Брошенный мем. x, y — его середина, size — ширина; всё в долях картинки фильма. angle нет — клиент наклоняет чуть-чуть сам. Не чаще шести за шесть секунд */
+export interface StickerThrow { /** сколько висеть, мс: считает сам клиент */ life?: number, id: string, by: string, name: string, sticker: Sticker, x: number, y: number, size: number, angle?: number }
 
 /** GET /api/gifs — где искать гифки, null — ключа KLIPY нет. Ищет и показывает их сам клиент: так требует служба.
  *  {api}/{gifs|stickers|clips}/{search?q=|trending}?page=&per_page=&customer_id={who}&content_filter={filter}; POST {api}/{gifs|stickers|clips}/share/{slug} — когда бросили */

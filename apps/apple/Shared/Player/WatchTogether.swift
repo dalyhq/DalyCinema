@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Network
 import Observation
@@ -257,32 +258,56 @@ final class Together {
     // MARK: Стикеры
 
     private(set) var stuck: [StickerThrow] = []
-    /// Что держим в руке: следующее касание кадра приклеит его туда
-    var hand: Sticker?
-    var handSize = Sticker.startSize
+    /// Что держим в руке: на кадре виден предпросмотр, касание приклеит его туда
+    var hand: Sticker? { didSet { if hand?.id != oldValue?.id { turn = nil }; sent = false } }
+    /// Видео крупнее: у каждого вида свой размер
+    var handSize: Double {
+        get { sizes[hand?.clipUrl == nil ? 0 : 1] }
+        set { sizes[hand?.clipUrl == nil ? 0 : 1] = min(Sticker.sizes.upperBound, max(Sticker.sizes.lowerBound, newValue)); sent = false }
+    }
+    private var sizes = [Sticker.startSize, Sticker.clipSize]
+    /// Куда прилетит, в долях картинки
+    var spot = CGPoint(x: 0.5, y: 0.42) { didSet { sent = false } }
+    /// nil — человек не поворачивал: тогда мем чуть наклонится сам
+    var turn: Double? { didSet { sent = false } }
+    /// Только что бросили: предпросмотр не закрывает прилетевшее, пока его снова не тронут
+    private(set) var sent = false
     /// Вместо ленты чата открыт выбор стикеров
     var trayOpen = false { didSet { if !trayOpen { hand = nil } } }
     @ObservationIgnored private var throttle = Throttle()
 
     private func stick(_ s: StickerThrow) {
         guard player?.app?.settings?.together?.stickers ?? true else { return }
-        guard s.sticker.foreign else { return show(s) }
         // Гифку сначала загружаем: пустое место никого не насмешит. Опоздала на весь срок — уже не к месту
         let since = ContinuousClock.now
+        if let film = s.sticker.clipUrl.flatMap({ player?.api.resolve($0) }) {
+            Task { [weak self] in
+                let long = try? await AVURLAsset(url: film).load(.duration).seconds
+                guard since.duration(to: .now) < Sticker.stick else { return }
+                var s = s
+                // Видео не открылось — останется немая картинка
+                guard let long, long.isFinite, long > 0 else { s.sticker.clipUrl = nil; self?.show(s); return }
+                self?.show(s, for: .seconds(min(Sticker.clipLong, long) + 0.3))
+            }
+            return
+        }
+        guard s.sticker.foreign else { return show(s) }
         Task { [weak self] in
             guard await StickerStore.shared.clip(s.sticker, nil) != nil, since.duration(to: .now) < Sticker.stick else { return }
             self?.show(s)
         }
     }
-    private func show(_ s: StickerThrow) {
+    private func show(_ s: StickerThrow, for time: Duration = Sticker.stick) {
         stuck = (stuck + [s]).suffix(10)
-        Task { [weak self] in try? await Task.sleep(for: Sticker.stick); self?.stuck.removeAll { $0.id == s.id } }
+        Task { [weak self] in try? await Task.sleep(for: time); self?.stuck.removeAll { $0.id == s.id } }
     }
-    func hurl(x: Double, y: Double) {
+    func hurl() {
         guard let hand, linked else { return }
         guard throttle.allows(local) else { player?.tell(L("Слишком часто, подождите пару секунд")); return }
-        guard hand.gif != nil else { return say(.sticker(hand.id, x: x, y: y, size: handSize)) }
-        say(.gif(hand, x: x, y: y, size: handSize))
+        sent = true
+        let at = RoomSay.Spot(x: spot.x, y: spot.y, size: handSize, angle: turn?.rounded())
+        guard hand.gif != nil else { return say(.sticker(hand.id, at)) }
+        say(.gif(hand, at))
         if let api = player?.api { Task { await GifSearch.shared(hand, api) } }
     }
 

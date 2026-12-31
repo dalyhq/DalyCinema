@@ -34,8 +34,42 @@ static class StickerStore {
 
     // Звук мема. У остальных — тишина: на кадре их и так видно
 
+    private static MediaPlayer? heard;
+    /// <summary>Послушать самому: следующее прослушивание обрывает прошлое</summary>
+    public static async Task Hear(Sticker s, Api api) {
+        Unhear();
+        if (s.ClipUrl is not { } film) { await Play(s.SoundUrl, 1, api, p => heard = p); return; }
+        if (api.Resolve(film) is not { } url) return;
+        heard = new() { AudioCategory = MediaPlayerAudioCategory.SoundEffects };
+        heard.CommandManager.IsEnabled = false;
+        heard.Source = MediaSource.CreateFromUri(url);
+        heard.Play();
+    }
+    public static void Unhear() { var p = heard; heard = null; if (p == null) return; if (playing.Contains(p)) p.Pause(); else p.Dispose(); }
+
+    // Клипы: видео открываем заранее, чтобы на кадр оно попало готовым
+
+    private static readonly Dictionary<string, MediaPlayer> films = [];
+    /// <summary>Сколько секунд идёт клип; 0 — не открылся</summary>
+    public static async Task<double> Prepare(string id, Uri? url) {
+        if (url == null) return 0;
+        var p = new MediaPlayer { AudioCategory = MediaPlayerAudioCategory.SoundEffects };
+        p.CommandManager.IsEnabled = false;
+        var ready = new TaskCompletionSource<double>(TaskCreationOptions.RunContinuationsAsynchronously);
+        p.MediaOpened += (x, _) => ready.TrySetResult(x.PlaybackSession.NaturalDuration.TotalSeconds);
+        p.MediaFailed += (_, _) => ready.TrySetResult(0);
+        if (films.Remove(id, out var old)) old.Dispose();
+        films[id] = p;
+        p.Source = MediaSource.CreateFromUri(url);
+        var whole = await Task.WhenAny(ready.Task, Task.Delay(Sticker.Stick)) == ready.Task ? await ready.Task : 0;
+        if (whole <= 0) Forget(id);
+        return whole;
+    }
+    public static MediaPlayer? Film(string id) => films.GetValueOrDefault(id);
+    public static void Forget(string id) { if (films.Remove(id, out var p)) p.Dispose(); }
+
     private static readonly List<MediaPlayer> playing = [];
-    public static async Task Play(string? path, double volume, Api api) {
+    public static async Task Play(string? path, double volume, Api api, Action<MediaPlayer>? taken = null) {
         if (path == null || volume <= 0) return;
         try {
             if (!kept.TryGetValue(path, out var data)) data = Keep(path, await api.Data(path));
@@ -44,7 +78,8 @@ static class StickerStore {
             // Карточка Windows остаётся у кино
             p.CommandManager.IsEnabled = false;
             var stream = await Streamed(data);
-            void Over() => App.Later(() => { if (playing.Remove(p)) { p.Dispose(); stream.Dispose(); } });
+            taken?.Invoke(p);
+            void Over() => App.Later(() => { if (heard == p) heard = null; if (playing.Remove(p)) { p.Dispose(); stream.Dispose(); } });
             p.MediaEnded += (_, _) => Over();
             p.MediaFailed += (_, _) => Over();
             playing.Add(p);

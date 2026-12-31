@@ -95,8 +95,8 @@ public class TogetherTests {
         Says("""{"type":"audio","audioTrackId":"x"}""", new RoomSay.Audio("x"));
         Says("""{"type":"chat","text":"да"}""", new RoomSay.Chat("да"));
         Says("""{"type":"react","emoji":"🔥"}""", new RoomSay.React("🔥"));
-        Says("""{"type":"sticker","sticker":"boom","x":0.5,"y":0.25,"size":0.2}""", new RoomSay.Sticker("boom", 0.5, 0.25, 0.2));
-        Says("""{"type":"gif","gif":{"url":"https://gifs.example.org/a.gif","name":"а","width":2.5,"height":1.5},"x":0.5,"y":0.25,"size":0.2}""", new RoomSay.Gif(new("a", "а", "https://gifs.example.org/a.gif", Width: 2.5, Height: 1.5), 0.5, 0.25, 0.2));
+        Says("""{"type":"sticker","sticker":"boom","x":0.5,"y":0.25,"size":0.2}""", new RoomSay.Sticker("boom", new(0.5, 0.25, 0.2)));
+        Says("""{"type":"gif","gif":{"url":"https://gifs.example.org/a.gif","name":"а","width":2.5,"height":1.5},"x":0.5,"y":0.25,"size":0.2}""", new RoomSay.Gif(new("a", "а", "https://gifs.example.org/a.gif", Width: 2.5, Height: 1.5), new(0.5, 0.25, 0.2)));
     }
     [Fact] public void MessagesWeHear() {
         Assert.Equal(new RoomHear.Pong(5, new(zero + 250)), Read<RoomHear>("""{"type":"pong","t":5,"now":"2026-01-01T00:00:00.250Z"}"""));

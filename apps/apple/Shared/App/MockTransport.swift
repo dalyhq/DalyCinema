@@ -19,6 +19,12 @@ import UniformTypeIdentifiers
 /// `-staff YES` — вошёл администратор, и в базе остались прежние слежения и заявки;
 /// `-mock agent` — администратор с домашним агентом (Mac, состояние — `-agentState`).
 actor MockTransport: Transport {
+    /// Одна картинка с разными звуками и видео
+    nonisolated(unsafe) static let samples: [[String: Any]] = [("m1", "Бум", "💥", "orange", "boom"), ("m2", "Плак", "😭", "blue", "tears"), ("m3", "Ква", "🐸", "green", "crown"), ("m4", "Барабаны", "🥁", "red", "crown")].map {
+        ["id": $0.0, "name": $0.1, "imageUrl": "/stickers/\($0.4).png", "soundUrl": "/api/stickers/\($0.0)/sound/1", "soundIcon": $0.2, "soundColor": $0.3, "width": 1, "height": 1, "mine": true, "by": "Лев"]
+    }
+    private var memes = MockTransport.samples
+    static var stickers: [Sticker] { (try? JSONSerialization.data(withJSONObject: samples)).flatMap { try? APIClient.decoder.decode([Sticker].self, from: $0) } ?? [] }
     static let base = URL(string: UserDefaults.standard.string(forKey: "mockBase") ?? "http://127.0.0.1:4699")!
     private let scenario: String
     private var inList: Set<String> = ["ash-desert", "bridge-aoi", "savanna"]
@@ -106,24 +112,27 @@ actor MockTransport: Transport {
             Task { try? await Task.sleep(for: .seconds(1.5)); talk("t", "Тимур", "Ага, тоже это вижу"); shout(["type": "react", "by": "t", "emoji": "😂"]) }
             return
         }
-        if m["type"] as? String == "sticker", let id = m["sticker"] as? String, let s = (Sticker.drawings + Sticker.emoji).first(where: { $0.id == id }) {
-            throwSticker("u", "Мира", s, m["x"] as? Double ?? 0.5, m["y"] as? Double ?? 0.5, m["size"] as? Double ?? 0.2)
+        if m["type"] as? String == "sticker", let id = m["sticker"] as? String, let s = (Sticker.drawings + Sticker.emoji + MockTransport.stickers).first(where: { $0.id == id }) {
+            throwSticker("u", "Мира", s, m["x"] as? Double ?? 0.5, m["y"] as? Double ?? 0.5, m["size"] as? Double ?? 0.2, m["angle"] as? Double)
             Task { try? await Task.sleep(for: .seconds(1)); throwSticker("t", "Тимур", Sticker.emoji[0], 0.75, 0.4, 0.14) }
             return
         }
         if m["type"] as? String == "gif", let g = m["gif"] as? [String: Any], let url = g["url"] as? String {
-            throwSticker("u", "Мира", Sticker(id: url, name: g["name"] as? String ?? "", imageUrl: url, width: g["width"] as? Double ?? 1, height: g["height"] as? Double ?? 1), m["x"] as? Double ?? 0.5, m["y"] as? Double ?? 0.5, m["size"] as? Double ?? 0.2)
+            throwSticker("u", "Мира", Sticker(id: url, name: g["name"] as? String ?? "", imageUrl: url, clipUrl: g["clip"] as? String, width: g["width"] as? Double ?? 1, height: g["height"] as? Double ?? 1), m["x"] as? Double ?? 0.5, m["y"] as? Double ?? 0.5, m["size"] as? Double ?? 0.2, m["angle"] as? Double)
             return
         }
         if m["type"] as? String == "react" { return shout(["type": "react", "by": "u", "emoji": m["emoji"] ?? ""]) }
         tellRoom()
     }
     private var thrown = 0
-    private func throwSticker(_ by: String, _ name: String, _ s: Sticker, _ x: Double, _ y: Double, _ size: Double) {
+    private func throwSticker(_ by: String, _ name: String, _ s: Sticker, _ x: Double, _ y: Double, _ size: Double, _ angle: Double? = nil) {
         thrown += 1
         var o: [String: Any] = ["id": s.id, "name": s.name, "width": s.width, "height": s.height, "mine": false]
         o["imageUrl"] = s.imageUrl
-        shout(["type": "sticker", "id": String(format: "%06x", thrown * 37), "by": by, "name": name, "sticker": o, "x": x, "y": y, "size": size])
+        (o["clipUrl"], o["soundIcon"], o["soundColor"]) = (s.clipUrl, s.soundIcon, s.soundColor)
+        var m: [String: Any] = ["type": "sticker", "id": String(format: "%06x", thrown * 37), "by": by, "name": name, "sticker": o, "x": x, "y": y, "size": size]
+        m["angle"] = angle
+        shout(m)
     }
     private var talks: [[String: Any]] = []
     private func shout(_ m: [String: Any]) { if let d = try? JSONSerialization.data(withJSONObject: m) { line?.yield(String(decoding: d, as: UTF8.self)) } }
@@ -373,7 +382,11 @@ actor MockTransport: Transport {
         if scenario == "old", path.hasPrefix("/api/shelves") { return 404 }
         switch (method, p.dropFirst().joined(separator: "/")) {
         case (_, let s) where p.count > 1 && p[1] == "offline" && !s.isEmpty: return copies.answer(method, Array(p.dropFirst(2)), b) { self.playback($0) }
-        case ("GET", "stickers"): return [[String: Any]]()
+        case ("GET", "stickers"): return memes
+        case ("PATCH", let s) where s.hasPrefix("stickers/"):
+            guard let i = memes.firstIndex(where: { "stickers/\($0["id"] ?? "")" == s }) else { return 404 }
+            (memes[i]["name"], memes[i]["soundIcon"], memes[i]["soundColor"]) = (b["name"], b["icon"], b["color"])
+            return memes[i]
         case ("GET", "gifs"): return UserDefaults.standard.string(forKey: "gifs").map { ["api": $0, "who": "demo", "filter": "medium"] as [String: Any] } ?? NSNull() as Any
         case ("GET", "rooms"): return roomJSON().map { [$0] } ?? [[String: Any]]()
         case ("POST", "rooms"):

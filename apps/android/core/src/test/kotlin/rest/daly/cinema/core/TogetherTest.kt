@@ -112,9 +112,9 @@ class TogetherTest {
         says("""{"type":"audio","audioTrackId":"x"}""", RoomSay.Audio("x"))
         says("""{"type":"chat","text":"да"}""", RoomSay.Chat("да"))
         says("""{"type":"react","emoji":"🔥"}""", RoomSay.React("🔥"))
-        says("""{"type":"sticker","sticker":"boom","x":0.5,"y":0.25,"size":0.2}""", RoomSay.Sticker("boom", 0.5, 0.25, 0.2))
+        says("""{"type":"sticker","sticker":"boom","x":0.5,"y":0.25,"size":0.2}""", RoomSay.Sticker("boom", RoomSay.Spot(0.5, 0.25, 0.2)))
         says("""{"type":"gif","gif":{"url":"https://gifs.example.org/a.gif","name":"а","width":2.5,"height":1.5},"x":0.5,"y":0.25,"size":0.2}""",
-            RoomSay.Gif(Sticker(id = "a", name = "а", imageUrl = "https://gifs.example.org/a.gif", width = 2.5, height = 1.5), 0.5, 0.25, 0.2))
+            RoomSay.Gif(Sticker(id = "a", name = "а", imageUrl = "https://gifs.example.org/a.gif", width = 2.5, height = 1.5), RoomSay.Spot(0.5, 0.25, 0.2)))
     }
     @Test fun messagesWeHear() {
         assertEquals(RoomHear.Pong(5.0, ServerTime(zero + 250)), hear("""{"type":"pong","t":5,"now":"2026-01-01T00:00:00.250Z"}"""))

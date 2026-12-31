@@ -1612,23 +1612,18 @@
   },
   "stick": {
     "title": "Stickers",
-    "pick": "Pick a sticker, then click the picture",
-    "aim": "Now click where it should land",
+    "pick": "Pick a meme",
+    "aim": "Click where it should land, or press the meme again",
     "add": "Your meme",
     "voice": "Add sound",
     "sound": "Sound",
     "hear": "Listen",
     "stop": "Stop",
     "replace": "Replace sound",
-    "cut": "Pick up to 6 seconds",
+    "cut": "Pick up to {n} seconds",
     "heavy": "The sound can be up to 20 MB",
-    "try": "Tap to listen",
-    "again": "Tap again and everyone hears it",
-    "mine": "Your sound",
     "file": "From a file",
     "icon": "Icon",
-    "erase": "Delete sound",
-    "gone": "Sound deleted",
     "name": "Name",
     "color": "Colour",
     "colors": {
@@ -1642,15 +1637,14 @@
       "pink": "Pink"
     },
     "mute": "Remove sound",
-    "remove": "Delete sticker",
-    "removed": "Sticker deleted",
+    "remove": "Delete meme",
+    "removed": "Meme deleted",
     "smaller": "Smaller",
     "bigger": "Bigger",
     "on": "Stickers on screen",
     "loud": "Sticker sounds",
     "tab": {
-      "own": "Stickers",
-      "sounds": "Sounds",
+      "own": "Memes",
       "gifs": "GIFs",
       "clips": "Clips",
       "stickers": "Cut-outs"
@@ -1674,7 +1668,11 @@
       "hearts": "Heart eyes",
       "steam": "Steaming ears",
       "boom": "Boom"
-    }
+    },
+    "big": "The video can be up to 50 MB",
+    "first": "First add a sound to any picture in the Memes tab",
+    "left": "Rotate left",
+    "right": "Rotate right"
   },
   "friends": {
     "title": "Friends",

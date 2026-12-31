@@ -158,18 +158,46 @@ async fn close(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<Uui
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", rename_all_fields = "camelCase")]
 enum Ask {
-    Play { position_ms: i64 },
-    Pause { position_ms: i64 },
-    Seek { position_ms: i64 },
-    Ready { ready: bool },
-    Episode { episode_id: Uuid },
-    Audio { audio_track_id: Uuid },
-    Rate { rate: f64 },
-    Chat { text: String },
-    React { emoji: String },
-    Sticker { sticker: String, x: f64, y: f64, size: f64 },
-    Gif { gif: stickers::Gif, x: f64, y: f64, size: f64 },
-    Ping { t: Value },
+    Play {
+        position_ms: i64,
+    },
+    Pause {
+        position_ms: i64,
+    },
+    Seek {
+        position_ms: i64,
+    },
+    Ready {
+        ready: bool,
+    },
+    Episode {
+        episode_id: Uuid,
+    },
+    Audio {
+        audio_track_id: Uuid,
+    },
+    Rate {
+        rate: f64,
+    },
+    Chat {
+        text: String,
+    },
+    React {
+        emoji: String,
+    },
+    Sticker {
+        sticker: String,
+        #[serde(flatten)]
+        at: crate::rooms::Spot,
+    },
+    Gif {
+        gif: stickers::Gif,
+        #[serde(flatten)]
+        at: crate::rooms::Spot,
+    },
+    Ping {
+        t: Value,
+    },
 }
 
 async fn live(
@@ -252,18 +280,18 @@ async fn talk(st: &AppState, mut u: User, seat: &Joined, mut socket: WebSocket) 
                                     room.react(u.id, &emoji);
                                 }
                             }
-                            Ok(Ask::Sticker { sticker, x, y, size }) => {
+                            Ok(Ask::Sticker { sticker, at }) => {
                                 if throws.take(now_ms())
                                     && let Some(s) = stickers::known(st, &u, &sticker).await?
                                 {
-                                    room.throw(&u, s, (x, y, size));
+                                    room.throw(&u, s, at);
                                 }
                             }
-                            Ok(Ask::Gif { gif, x, y, size }) => {
+                            Ok(Ask::Gif { gif, at }) => {
                                 if throws.take(now_ms())
-                                    && let Some(s) = stickers::gif(st, gif).await?
+                                    && let Some(s) = stickers::gif(st, &u, gif).await?
                                 {
-                                    room.throw(&u, s, (x, y, size));
+                                    room.throw(&u, s, at);
                                 }
                             }
                             Ok(ask) => answer(st, &u, seat, &mut socket, ask).await?,

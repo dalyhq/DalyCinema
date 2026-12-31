@@ -28,6 +28,17 @@ class StickerTest {
         assertEquals((255 % 21 - 10).toDouble(), s.copy(sticker = Sticker.emoji[0]).tilt, 0.0)
         assertNull(Sticker("1", "Мем", "/api/stickers/1/image").drawing)
     }
+    @Test fun soundsAndClips() {
+        val s = read<Sticker>("""{"id":"1","name":"Бам","imageUrl":"/stickers/crown.png","soundUrl":"/s","soundIcon":"💥","soundColor":"red","width":1,"height":1,"mine":true}""")
+        assertTrue(s.loud && s.voiceable && s.soundIcon == "💥" && Sticker.drawings[0].voiceable && !Sticker.emoji[0].voiceable)
+        val t = StickerThrow("ff", "a", "Лев", s, 0.0, 0.0, 0.2, 180.0)
+        assertTrue(t.tilt == 180.0 && "\"angle\":-90" in RoomSay.Sticker("1", RoomSay.Spot(0.5, 0.5, 0.3, -90.0)).text && "angle" !in RoomSay.Sticker("1", RoomSay.Spot(0.5, 0.5, 0.3)).text)
+        val p = read<KlipyPage>("""{"result":true,"data":{"data":[{"slug":"boat","title":"Лодка","file":{"mp4":"https://static.klipy.com/a.mp4","webp":"https://static.klipy.com/a.webp"},"file_meta":{"mp4":{"width":1280,"height":592}}},{"slug":"mute","file":{"gif":"https://static.klipy.com/b.gif"}}],"has_next":false}}""")
+        val g = p.gifs(GifKind.clips, "лодка").single()
+        assertTrue(g.clipUrl == "https://static.klipy.com/a.mp4" && g.id == "https://static.klipy.com/a.webp" && g.width == 1280.0)
+        assertTrue(!g.voiceable)
+        assertTrue("a.mp4" in RoomSay.Gif(g, RoomSay.Spot(0.5, 0.5, 0.3)).text)
+    }
     @Test fun notTooOften() {
         val t = Throttle()
         assertEquals(List(6) { true } + false, List(7) { t.allows(it * 100.0) })

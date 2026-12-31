@@ -177,8 +177,12 @@ sealed interface RoomSay {
     data class Chat(val s: String) : RoomSay
     data class React(val emoji: String) : RoomSay
     data class Ping(val t: Double) : RoomSay
-    data class Sticker(val id: String, val x: Double, val y: Double, val size: Double) : RoomSay
-    data class Gif(val sticker: rest.daly.cinema.core.Sticker, val x: Double, val y: Double, val size: Double) : RoomSay
+    /** Середина, ширина и поворот. Поворота нет — человек не поворачивал */
+    data class Spot(val x: Double, val y: Double, val size: Double, val angle: Double? = null) {
+        internal val fields get() = listOfNotNull("x" to x, "y" to y, "size" to size, angle?.let { "angle" to it }).toTypedArray()
+    }
+    data class Sticker(val id: String, val at: Spot) : RoomSay
+    data class Gif(val sticker: rest.daly.cinema.core.Sticker, val at: Spot) : RoomSay
 
     val json: JsonObject get() = when (this) {
         // Сервер ждёт целые миллисекунды
@@ -192,8 +196,8 @@ sealed interface RoomSay {
         is Chat -> body("type" to "chat", "text" to s)
         is React -> body("type" to "react", "emoji" to emoji)
         is Ping -> body("type" to "ping", "t" to t.roundToLong())
-        is Sticker -> body("type" to "sticker", "sticker" to id, "x" to x, "y" to y, "size" to size)
-        is Gif -> body("type" to "gif", "gif" to mapOf("url" to (sticker.imageUrl ?: ""), "name" to sticker.name, "width" to sticker.width, "height" to sticker.height), "x" to x, "y" to y, "size" to size)
+        is Sticker -> body("type" to "sticker", "sticker" to id, *at.fields)
+        is Gif -> body("type" to "gif", "gif" to listOfNotNull("url" to (sticker.imageUrl ?: ""), "name" to sticker.name, "width" to sticker.width, "height" to sticker.height, sticker.clipUrl?.let { "clip" to it }, sticker.voice?.let { "voice" to it }).toMap(), *at.fields)
     }
     /** То, что уходит в сокет */
     val text: String get() = json.toString()

@@ -1,11 +1,11 @@
-//! Свои стикеры и звуки: завести, озвучить, убрать. Видны автору и его друзьям, в комнате — всем, кто в ней.
+//! Свои мемы: завести картинку или видео, озвучить, убрать. Видны автору и его друзьям, в комнате — всем, кто в ней.
 //! И гифки из KLIPY: по условиям службы ищут и показывают их сами сайт и приложения, сервер лишь даёт ключ и пускает бросок.
 
 use axum::{
     Json, Router,
-    body::{Body, Bytes},
-    extract::{DefaultBodyLimit, Path, Query, State, rejection::BytesRejection},
-    http::{StatusCode, header},
+    body::Body,
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{delete, get, post},
 };
@@ -20,7 +20,7 @@ use crate::{
     auth::{User, Viewer},
     config::KLIPY,
     error::{AppError, AppResult, bad},
-    stickers::{self, MAX_IMAGE, MAX_SOUND},
+    stickers::{self, MAX_CLIP, MAX_IMAGE, MAX_SOUND},
 };
 
 const MAX_OWN: i64 = 60;
@@ -29,15 +29,16 @@ const NAME: usize = 40;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/gifs", get(gifs))
-        .route("/api/stickers", get(list).post(add).layer(DefaultBodyLimit::max(MAX_IMAGE)))
+        .route("/api/stickers", get(list))
         .route("/api/stickers/{id}", delete(remove).patch(edit))
         .route("/api/stickers/{id}/image", get(image))
         .route("/api/stickers/{id}/sound/{sound}", get(sound))
+        .route("/api/stickers/{id}/clip/{clip}", get(clip))
 }
 
-/// Отдельно: песня больше общего предела на запрос, а свой предел стоит в самом приёме.
-pub fn sounds() -> Router<AppState> {
-    Router::new().route("/api/sounds", post(add_sound)).route("/api/stickers/{id}/sound", post(set_sound).delete(drop_sound))
+/// Отдельно: песня и видео больше общего предела на запрос, а свой предел стоит в самом приёме.
+pub fn uploads() -> Router<AppState> {
+    Router::new().route("/api/stickers", post(add)).route("/api/stickers/{id}/sound", post(set_sound).delete(drop_sound))
 }
 
 #[derive(sqlx::FromRow)]
@@ -49,7 +50,8 @@ struct Row {
     sound_id: Option<Uuid>,
     sound_icon: Option<String>,
     sound_color: Option<String>,
-    bare: bool,
+    drawing: Option<String>,
+    clip_id: Option<Uuid>,
     user_id: Uuid,
     by: String,
 }
@@ -63,9 +65,7 @@ pub struct Sticker {
     /// Значок звука: смайлик и цвет. У звуков, добавленных раньше, его нет
     pub sound_icon: Option<String>,
     pub sound_color: Option<String>,
-    /// Только звук: вместо картинки рисуют значок
-    pub bare: bool,
-    /// Клип: видео со звуком. Прежним приложениям остаётся немая картинка
+    /// Видео вместо картинки: клип службы или своё. Кадр из него — image_url: видео со звуком. Прежним приложениям остаётся немая картинка
     pub clip_url: Option<String>,
     pub width: i32,
     pub height: i32,
@@ -76,13 +76,14 @@ pub struct Sticker {
 impl Row {
     fn seen_by(self, u: Uuid) -> Sticker {
         Sticker {
-            // Приложения до 1.3 значков не знают: им — общий рисунок
-            image_url: Some(if self.bare { "/stickers/sound.png".into() } else { format!("/api/stickers/{}/image", self.id) }),
+            image_url: Some(match &self.drawing {
+                Some(d) => format!("/stickers/{d}.png"),
+                None => format!("/api/stickers/{}/image", self.id),
+            }),
             sound_url: self.sound_id.map(|s| format!("/api/stickers/{}/sound/{s}", self.id)),
             sound_icon: self.sound_icon,
             sound_color: self.sound_color,
-            bare: self.bare,
-            clip_url: None,
+            clip_url: self.clip_id.map(|c| format!("/api/stickers/{}/clip/{c}", self.id)),
             id: self.id.to_string(),
             name: self.name,
             width: self.width,
@@ -92,13 +93,13 @@ impl Row {
         }
     }
 }
-/// Свои и друзей. `$1` — чьи глаза, `$2` — только этот.
+/// Свои и друзей, впереди те, что со звуком. `$1` — чьи глаза, `$2` — только этот.
 async fn rows(st: &AppState, u: Uuid, only: Option<Uuid>) -> sqlx::Result<Vec<Sticker>> {
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT s.id, s.name, s.width, s.height, s.sound_id, s.sound_icon, s.sound_color, s.image IS NULL AS bare, s.user_id, o.name AS by FROM stickers s JOIN users o ON o.id = s.user_id
+        "SELECT s.id, s.name, s.width, s.height, s.sound_id, s.sound_icon, s.sound_color, s.drawing, s.clip_id, s.user_id, o.name AS by FROM stickers s JOIN users o ON o.id = s.user_id
          WHERE (s.user_id = $1 OR EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = $1 AND f.friend_id = s.user_id AND o.blocked_at IS NULL))
            AND ($2::uuid IS NULL OR s.id = $2)
-         ORDER BY s.user_id <> $1, s.added_at DESC LIMIT 600",
+         ORDER BY s.sound_id IS NULL AND s.clip_id IS NULL, s.user_id <> $1, s.added_at DESC LIMIT 600",
     )
     .bind(u)
     .bind(only)
@@ -119,7 +120,6 @@ pub async fn known(st: &AppState, u: &User, id: &str) -> AppResult<Option<Sticke
         sound_url: None,
         sound_icon: None,
         sound_color: None,
-        bare: false,
         clip_url: None,
         width: 512,
         height: 512,
@@ -149,8 +149,10 @@ pub struct Gif {
     height: f64,
     #[serde(default)]
     clip: Option<String>,
+    /// Звук поверх гифки: от какого мема. Саму гифку в библиотеку не кладём — условие службы
+    voice: Option<Uuid>,
 }
-pub async fn gif(st: &AppState, g: Gif) -> AppResult<Option<Sticker>> {
+pub async fn gif(st: &AppState, u: &User, g: Gif) -> AppResult<Option<Sticker>> {
     let side = |n: f64| (1.0..=4096.0).contains(&n).then_some(n as i32);
     let (Some(width), Some(height), true) = (
         side(g.width),
@@ -162,15 +164,18 @@ pub async fn gif(st: &AppState, g: Gif) -> AppResult<Option<Sticker>> {
     if st.settings().await?.gif_key.is_none() {
         return Ok(None);
     }
+    let voice = match g.voice.filter(|_| g.clip.is_none()) {
+        Some(id) => rows(st, u.id, Some(id)).await?.pop(),
+        None => None,
+    };
     let name = named(&g.name);
     let sticker = Sticker {
         id: g.url.clone(),
         name,
         image_url: Some(g.url),
-        sound_url: None,
-        sound_icon: None,
-        sound_color: None,
-        bare: false,
+        sound_url: voice.as_ref().and_then(|v| v.sound_url.clone()),
+        sound_icon: voice.as_ref().and_then(|v| v.sound_icon.clone()),
+        sound_color: voice.and_then(|v| v.sound_color),
         clip_url: g.clip,
         width,
         height,
@@ -199,37 +204,52 @@ async fn list(State(st): State<AppState>, Viewer(u): Viewer) -> AppResult<Json<V
 struct Named {
     #[serde(default)]
     name: String,
+    /// С какой миллисекунды брать видео
+    #[serde(default)]
+    from: u32,
 }
-async fn add(
-    State(st): State<AppState>,
-    Viewer(u): Viewer,
-    Query(q): Query<Named>,
-    raw: Result<Bytes, BytesRejection>,
-) -> AppResult<Json<Sticker>> {
-    // Загруженное видят остальные, а гостя завтра уже не будет
+/// Место для ещё одного. Загруженное видят остальные, а гостя завтра уже не будет.
+async fn room_for_one(st: &AppState, u: &User) -> AppResult<()> {
     if u.guest {
         return Err(AppError::Forbidden("гостю свои стикеры не открыты"));
     }
+    let have: i64 = sqlx::query_scalar("SELECT count(*) FROM stickers WHERE user_id = $1").bind(u.id).fetch_one(&st.db).await?;
+    if have >= MAX_OWN { Err(bad("стикеров уже 60: уберите лишние")) } else { Ok(()) }
+}
+async fn add(State(st): State<AppState>, Viewer(u): Viewer, Query(q): Query<Named>, body: Body) -> AppResult<Json<Sticker>> {
+    room_for_one(&st, &u).await?;
     st.limiter.person(u.id, "sticker", 20)?;
-    let raw = raw.map_err(|_| bad("картинка — не больше 4 МБ"))?;
-    if have(&st, &u, false).await? >= MAX_OWN {
-        return Err(bad("стикеров уже 60: уберите лишние"));
-    }
-    let p = tokio::task::spawn_blocking(move || stickers::picture(&raw)).await.map_err(anyhow::Error::from)?.map_err(|e| {
-        tracing::info!(error = format!("{e:#}"), "cannot read a sticker");
-        bad("подойдёт картинка png, jpg, webp или gif до 2000 точек")
-    })?;
+    let raw = whole(body, MAX_CLIP).await.ok_or_else(|| bad("видео — не больше 50 МБ"))?;
+    let (p, clip) = if stickers::is_video(&raw) {
+        let (still, clip) = stickers::clip(&st, &raw, q.from).await.map_err(|e| {
+            tracing::info!(error = format!("{e:#}"), "cannot read a sticker clip");
+            bad("не получилось прочитать видео: подойдёт mp4, mov или webm")
+        })?;
+        (still, Some(clip))
+    } else {
+        if raw.len() > MAX_IMAGE {
+            return Err(bad("картинка — не больше 4 МБ"));
+        }
+        let p = tokio::task::spawn_blocking(move || stickers::picture(&raw)).await.map_err(anyhow::Error::from)?.map_err(|e| {
+            tracing::info!(error = format!("{e:#}"), "cannot read a sticker");
+            bad("подойдёт картинка png, jpg, webp или gif до 2000 точек")
+        })?;
+        (p, None)
+    };
     let name = named(&q.name);
-    let id: Uuid =
-        sqlx::query_scalar("INSERT INTO stickers (user_id, name, mime, image, width, height) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id")
-            .bind(u.id)
-            .bind(if name.is_empty() { "Мем" } else { &name })
-            .bind(p.mime)
-            .bind(p.data)
-            .bind(p.width as i32)
-            .bind(p.height as i32)
-            .fetch_one(&st.db)
-            .await?;
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO stickers (user_id, name, mime, image, width, height, clip, clip_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7::bytea IS NOT NULL THEN gen_random_uuid() END) RETURNING id",
+    )
+    .bind(u.id)
+    .bind(if name.is_empty() { "Мем" } else { &name })
+    .bind(p.mime)
+    .bind(p.data)
+    .bind(p.width as i32)
+    .bind(p.height as i32)
+    .bind(clip)
+    .fetch_one(&st.db)
+    .await?;
     one(&st, &u, id).await
 }
 async fn one(st: &AppState, u: &User, id: Uuid) -> AppResult<Json<Sticker>> {
@@ -244,15 +264,6 @@ async fn own(st: &AppState, u: &User, id: Uuid) -> AppResult<()> {
 fn named(raw: &str) -> String {
     raw.trim().chars().filter(|c| !c.is_control()).take(NAME).collect()
 }
-/// Стикеры и звуки считаются порознь.
-async fn have(st: &AppState, u: &User, bare: bool) -> sqlx::Result<i64> {
-    sqlx::query_scalar("SELECT count(*) FROM stickers WHERE user_id = $1 AND (image IS NULL) = $2")
-        .bind(u.id)
-        .bind(bare)
-        .fetch_one(&st.db)
-        .await
-}
-
 /// Значок видят и другие, поэтому он только из нашего набора.
 #[derive(Deserialize)]
 struct Icon {
@@ -292,31 +303,6 @@ async fn heard(st: &AppState, body: Body, from: u32) -> AppResult<Vec<u8>> {
         bad("не получилось прочитать звук: подойдёт mp3, m4a, ogg, wav или видео со звуком")
     })
 }
-/// Звук сам по себе: вместо картинки у него значок.
-async fn add_sound(State(st): State<AppState>, Viewer(u): Viewer, Query(cut): Query<Cut>, body: Body) -> AppResult<Json<Sticker>> {
-    if u.guest {
-        return Err(AppError::Forbidden("гостю свои звуки не открыты"));
-    }
-    st.limiter.person(u.id, "sticker-sound", 20)?;
-    let Icon { icon, color } = cut.icon()?;
-    if have(&st, &u, true).await? >= MAX_OWN {
-        return Err(bad("звуков уже 60: уберите лишние"));
-    }
-    let data = heard(&st, body, cut.from).await?;
-    let name = named(&cut.name);
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO stickers (user_id, name, width, height, sound, sound_id, sound_icon, sound_color)
-         VALUES ($1, $2, 1, 1, $3, gen_random_uuid(), $4, $5) RETURNING id",
-    )
-    .bind(u.id)
-    .bind(if name.is_empty() { "Звук" } else { &name })
-    .bind(data)
-    .bind(icon.as_deref().unwrap_or(stickers::ICONS[0]))
-    .bind(color.as_deref().unwrap_or("blue"))
-    .fetch_one(&st.db)
-    .await?;
-    one(&st, &u, id).await
-}
 #[derive(Deserialize)]
 struct Edit {
     name: Option<String>,
@@ -355,53 +341,62 @@ async fn whole(body: Body, max: usize) -> Option<Vec<u8>> {
     }
     (seen <= max).then_some(data)
 }
+/// Звук поверх картинки. Встроенный рисунок общий, поэтому со звуком он становится своим мемом.
 async fn set_sound(
     State(st): State<AppState>,
     Viewer(u): Viewer,
-    Path(id): Path<Uuid>,
+    Path(on): Path<String>,
     Query(cut): Query<Cut>,
     body: Body,
 ) -> AppResult<Json<Sticker>> {
     st.limiter.person(u.id, "sticker-sound", 20)?;
-    own(&st, &u, id).await?;
-    let Icon { icon, color } = cut.icon()?;
-    if let Some(like) = cut.like {
-        // Чужой звук берут, только если он и так виден
-        if rows(&st, u.id, Some(like)).await?.pop().is_none_or(|s| s.sound_url.is_none()) {
-            return Err(AppError::NotFound);
+    let mut icon = cut.icon()?;
+    let drawing = stickers::BUILT_IN.contains(&on.as_str());
+    let mut id = Uuid::nil();
+    if drawing {
+        room_for_one(&st, &u).await?;
+    } else {
+        id = Uuid::parse_str(&on).map_err(|_| AppError::NotFound)?;
+        own(&st, &u, id).await?;
+        let clip: bool = sqlx::query_scalar("SELECT clip_id IS NOT NULL FROM stickers WHERE id = $1").bind(id).fetch_one(&st.db).await?;
+        if clip {
+            return Err(bad("у видео уже есть свой звук"));
         }
-        sqlx::query(
-            "UPDATE stickers s SET sound = o.sound, sound_id = gen_random_uuid(), sound_icon = o.sound_icon, sound_color = o.sound_color
-             FROM stickers o WHERE s.id = $1 AND o.id = $2",
-        )
-        .bind(id)
-        .bind(like)
-        .execute(&st.db)
-        .await?;
-        return one(&st, &u, id).await;
     }
-    let data = heard(&st, body, cut.from).await?;
+    let data = if let Some(like) = cut.like {
+        // Чужой звук берут, только если он и так виден
+        let from = rows(&st, u.id, Some(like)).await?.pop().ok_or(AppError::NotFound)?;
+        icon = Icon { icon: icon.icon.or(from.sound_icon), color: icon.color.or(from.sound_color) };
+        let sound: Option<Vec<u8>> = sqlx::query_scalar("SELECT sound FROM stickers WHERE id = $1").bind(like).fetch_one(&st.db).await?;
+        sound.ok_or(AppError::NotFound)?
+    } else {
+        heard(&st, body, cut.from).await?
+    };
+    if drawing {
+        let name = named(&cut.name);
+        id = sqlx::query_scalar("INSERT INTO stickers (user_id, name, drawing, width, height) VALUES ($1, $2, $3, 512, 512) RETURNING id")
+            .bind(u.id)
+            .bind(if name.is_empty() { "Мем" } else { &name })
+            .bind(on)
+            .fetch_one(&st.db)
+            .await?;
+    }
     // Новый звук со старым значком сбивал бы с толку
     sqlx::query("UPDATE stickers SET sound = $2, sound_id = gen_random_uuid(), sound_icon = $3, sound_color = $4 WHERE id = $1")
         .bind(id)
         .bind(data)
-        .bind(icon)
-        .bind(color)
+        .bind(icon.icon)
+        .bind(icon.color)
         .execute(&st.db)
         .await?;
     one(&st, &u, id).await
 }
 async fn drop_sound(State(st): State<AppState>, Viewer(u): Viewer, Path(id): Path<Uuid>) -> AppResult<Json<Sticker>> {
     own(&st, &u, id).await?;
-    let left = sqlx::query(
-        "UPDATE stickers SET sound = NULL, sound_id = NULL, sound_icon = NULL, sound_color = NULL WHERE id = $1 AND image IS NOT NULL",
-    )
-    .bind(id)
-    .execute(&st.db)
-    .await?;
-    if left.rows_affected() == 0 {
-        return Err(bad("без звука здесь ничего не останется: удалите его целиком"));
-    }
+    sqlx::query("UPDATE stickers SET sound = NULL, sound_id = NULL, sound_icon = NULL, sound_color = NULL WHERE id = $1")
+        .bind(id)
+        .execute(&st.db)
+        .await?;
     one(&st, &u, id).await
 }
 /// Убирает автор, а чужое неуместное — администратор.
@@ -433,6 +428,38 @@ async fn sound(State(st): State<AppState>, Viewer(_): Viewer, Path((id, sound)):
         .ok_or(AppError::NotFound)?;
     Ok(file("audio/mp4".into(), data))
 }
+/// Без входа: проигрыватели телефонов ключ не передают. Адрес случайный и известен тем же, кому и сам мем.
+/// Safari и телефоны просят видео кусками и без них не играют.
+async fn clip(State(st): State<AppState>, Path((id, clip)): Path<(Uuid, Uuid)>, headers: HeaderMap) -> AppResult<Response> {
+    let data: Vec<u8> = sqlx::query_scalar("SELECT clip FROM stickers WHERE id = $1 AND clip_id = $2")
+        .bind(id)
+        .bind(clip)
+        .fetch_optional(&st.db)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let whole = data.len();
+    let Some((from, to)) = headers.get(header::RANGE).and_then(|r| r.to_str().ok()).and_then(|r| part(r, whole)) else {
+        let mut r = file("video/mp4".into(), data);
+        r.headers_mut().insert(header::ACCEPT_RANGES, header::HeaderValue::from_static("bytes"));
+        return Ok(r);
+    };
+    let mut r = file("video/mp4".into(), data[from..=to].to_vec());
+    *r.status_mut() = StatusCode::PARTIAL_CONTENT;
+    r.headers_mut().insert(header::ACCEPT_RANGES, header::HeaderValue::from_static("bytes"));
+    let said = header::HeaderValue::from_str(&format!("bytes {from}-{to}/{whole}")).map_err(anyhow::Error::from)?;
+    r.headers_mut().insert(header::CONTENT_RANGE, said);
+    Ok(r)
+}
+/// Один кусок, оба конца включительно. Непонятное — отдаём целиком.
+fn part(range: &str, whole: usize) -> Option<(usize, usize)> {
+    let (a, b) = range.strip_prefix("bytes=")?.split_once('-')?;
+    let (from, to) = match (a, b) {
+        ("", tail) => (whole.checked_sub(tail.parse().ok()?)?, whole.checked_sub(1)?),
+        (a, "") => (a.parse().ok()?, whole.checked_sub(1)?),
+        (a, b) => (a.parse().ok()?, b.parse::<usize>().ok()?.min(whole.checked_sub(1)?)),
+    };
+    (from <= to).then_some((from, to))
+}
 fn file(mime: String, data: Vec<u8>) -> Response {
     ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, "private, max-age=31536000, immutable".into())], data).into_response()
 }
@@ -441,6 +468,17 @@ fn file(mime: String, data: Vec<u8>) -> Response {
 mod tests {
     use super::*;
 
+    #[test]
+    fn film_goes_in_parts() {
+        assert_eq!(part("bytes=0-1", 10), Some((0, 1)));
+        assert_eq!(part("bytes=4-", 10), Some((4, 9)));
+        assert_eq!(part("bytes=4-99", 10), Some((4, 9)));
+        assert_eq!(part("bytes=-3", 10), Some((7, 9)));
+        for odd in ["bytes=10-", "bytes=5-4", "bytes=0-1,3-4", "bytes=-", "bytes=-11", "items=0-1"] {
+            assert_eq!(part(odd, 10), None, "{odd}");
+        }
+        assert_eq!(part("bytes=0-", 0), None);
+    }
     #[test]
     fn only_klipy_pictures_fly() {
         let ok = |u: &str| from_klipy(u, KLIPY);

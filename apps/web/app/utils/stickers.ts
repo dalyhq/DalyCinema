@@ -5,8 +5,6 @@ export const EMOJI = ['💀', '🤡', '🗿', '🍅', '💩', '🍿', '😱', '�
 /** Значки звуков: смайлик и цвет под ним. Список общий с сервером и приложениями */
 export const SOUND_ICONS = ['🔊', '🎵', '😂', '🤣', '😭', '😱', '💀', '🤡', '🗿', '😡', '🤯', '🥶', '😏', '😎', '🤨', '🤔', '😴', '🤮', '🙈', '👀', '👏', '👍', '👎', '💪', '🙏', '💩', '🔥', '💥', '💣', '🚨', '📢', '🥁', '🎺', '🎸', '🎉', '❤️', '💔', '🐸', '🐱', '🐶'] as const
 export const SOUND_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as const
-/** Звук на кадре мельче картинки: его слушают */
-export const SOUND_SIZE = 0.12
 /** Клип крупнее: у него своя картинка */
 export const CLIP_SIZE = 0.34
 /** Дольше клип не держим, даже если он не кончился */
@@ -32,4 +30,13 @@ export function pictureBox(width: number, height: number, aspect: number, fit: s
 export function onPicture(b: Frame, x: number, y: number): { x: number, y: number } | null {
   const p = { x: (x - b.left) / b.width, y: (y - b.top) / b.height }
   return p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 ? p : null
+}
+/** Поворот в пределах от −180 до 180 */
+export const turned = (a: number) => ((a + 180) % 360 + 360) % 360 - 180
+/** Как мем лежит на кадре. Сам не повернул — чуть наклоняем, как наклейку: у каждого броска по-своему, но у всех зрителей одинаково.
+ *  Примерку не наклоняем: очки должны сидеть ровно, и видео смотрят прямо */
+export function tiltOf(s: { id: string, angle?: number | null, sticker: { imageUrl?: string | null, clipUrl?: string | null } }): number {
+  if (s.angle != null) return s.angle
+  if (s.sticker.clipUrl || s.sticker.imageUrl?.startsWith('/stickers/')) return 0
+  return (Number.parseInt(s.id.slice(-2), 16) % 21) - 10 || 0
 }

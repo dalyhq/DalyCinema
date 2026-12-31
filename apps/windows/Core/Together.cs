@@ -142,8 +142,10 @@ public abstract record RoomSay {
     public sealed record Chat(string Words) : RoomSay;
     public sealed record React(string Emoji) : RoomSay;
     public sealed record Ping(double T) : RoomSay;
-    public sealed record Sticker(string Id, double X, double Y, double Size) : RoomSay;
-    public sealed record Gif(Core.Sticker Image, double X, double Y, double Size) : RoomSay;
+    public sealed record Sticker(string Id, Spot At) : RoomSay;
+    public sealed record Gif(Core.Sticker Image, Spot At) : RoomSay;
+    /// <summary>Середина, ширина и поворот. Поворота нет — человек не поворачивал</summary>
+    public readonly record struct Spot(double X, double Y, double Size, double? Angle = null);
 
     // Сервер ждёт целые миллисекунды
     private static long Whole(double ms) => (long)Math.Floor(ms + 0.5);
@@ -158,8 +160,8 @@ public abstract record RoomSay {
         Chat m => Wire.Body(("type", "chat"), ("text", m.Words)),
         React m => Wire.Body(("type", "react"), ("emoji", m.Emoji)),
         Ping m => Wire.Body(("type", "ping"), ("t", Whole(m.T))),
-        Sticker m => Wire.Body(("type", "sticker"), ("sticker", m.Id), ("x", m.X), ("y", m.Y), ("size", m.Size)),
-        Gif { Image: var i } m => Wire.Body(("type", "gif"), ("gif", Wire.Body(("url", i.ImageUrl ?? ""), ("name", i.Name), ("width", i.Width), ("height", i.Height))), ("x", m.X), ("y", m.Y), ("size", m.Size)),
+        Sticker m => Wire.Filled(("type", "sticker"), ("sticker", m.Id), ("x", m.At.X), ("y", m.At.Y), ("size", m.At.Size), ("angle", m.At.Angle)),
+        Gif { Image: var i } m => Wire.Filled(("type", "gif"), ("gif", Wire.Filled(("url", i.ImageUrl ?? ""), ("name", i.Name), ("width", i.Width), ("height", i.Height), ("clip", i.ClipUrl), ("voice", i.Voice))), ("x", m.At.X), ("y", m.At.Y), ("size", m.At.Size), ("angle", m.At.Angle)),
         _ => [],
     };
     /// <summary>То, что уходит в сокет</summary>

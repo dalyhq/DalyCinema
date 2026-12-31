@@ -33,7 +33,7 @@ sealed class GifSearch : Model {
     public async Task More() {
         var ((kind, q), own) = (Asked, run);
         // Анимированный WebP Windows сама не крутит, а GIF — да
-        if (Busy || last || Access is not { } a || kind is not { } k || KlipyPage.Url(a, k, q, page + 1, Country, "gif") is not { } url) return;
+        if (Busy || last || Access is not { } a || kind is not { } k || KlipyPage.Url(a, k, q, page + 1, Country, k == GifKind.Clips ? "mp4,webp,gif" : "gif") is not { } url) return;
         (Busy, Trouble) = (true, null);
         string? trouble = null;
         try {

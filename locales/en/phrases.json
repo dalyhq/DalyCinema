@@ -884,12 +884,11 @@
   "нынешний пароль не подошёл": "the current password is wrong",
   "ссылка больше не действует: попросите новую": "this link no longer works: ask for a new one",
   "устройство не умеет Dolby Vision": "the device doesn’t support Dolby Vision",
-  "гостю свои звуки не открыты": "guests cannot add sounds",
-  "звуков уже 60: уберите лишние": "you already have 60 sounds: remove some",
   "такого значка нет": "there is no such icon",
-  "Звук": "Sound",
-  "без звука здесь ничего не останется: удалите его целиком": "nothing would be left without the sound: delete it instead",
   "гостю это недоступно": "guests cannot do this",
   "напишите, что случилось": "describe what happened",
-  "слишком длинно": "the text is too long"
+  "слишком длинно": "the text is too long",
+  "видео — не больше 50 МБ": "videos can be up to 50 MB",
+  "не получилось прочитать видео: подойдёт mp4, mov или webm": "could not read the video: mp4, mov or webm will do",
+  "у видео уже есть свой звук": "the video already has its own sound"
 }

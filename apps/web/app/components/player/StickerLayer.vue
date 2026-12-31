@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import type { StickerThrow } from '~/api/types'
 import type { Stickers } from '~/composables/useStickers'
 import type { Together } from '~/composables/useTogether'
-// Стикеры на кадре. Пока один из них в руке, слой ловит нажатия: куда ткнули, туда у всех и прилетит
+// Стикеры на кадре. Пока один из них в руке, на кадре виден предпросмотр: куда ткнули, туда у всех и прилетит. Колесо — размер, с Shift — поворот; два пальца — и то и другое
 const props = defineProps<{ together: Together, stickers: Stickers, video: HTMLVideoElement | null, volume: number }>()
-const { armed, size, hurl, grow } = props.stickers
+const { armed, size, place, turn, sent, rotate, hurl, grow } = props.stickers
 const box = shallowRef<Frame | null>(null)
 function measure() {
   const v = props.video
@@ -16,15 +15,42 @@ useResizeObserver(() => props.video, measure)
 useEventListener(() => props.video, 'loadedmetadata', measure)
 onMounted(measure)
 
-const hand = shallowRef<{ x: number, y: number } | null>(null)
-watch(armed, (a) => { if (a) measure(); else hand.value = null })
-const at = (e: PointerEvent) => { hand.value = box.value && onPicture(box.value, e.offsetX, e.offsetY) }
-function up(e: PointerEvent) {
-  measure()
-  at(e)
-  if (hand.value) hurl(hand.value.x, hand.value.y)
-  if (e.pointerType !== 'mouse') hand.value = null
+watch(armed, (a) => { if (a) measure() })
+function at(e: PointerEvent) {
+  const p = box.value && onPicture(box.value, e.offsetX, e.offsetY)
+  if (p) place.value = p
+  return !!p
 }
+const fingers = new Map<number, { x: number, y: number }>()
+/** Вторым пальцем меняли размер и поворот — отпустил, а мем ещё в руке */
+let shaping = false
+const between = () => { const [a, b] = [...fingers.values()] as [{ x: number, y: number }, { x: number, y: number }]; return { far: Math.hypot(b.x - a.x, b.y - a.y), angle: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI } }
+function down(e: PointerEvent) {
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (fingers.size > 1) shaping = true
+  else at(e)
+}
+function move(e: PointerEvent) {
+  const f = { x: e.clientX, y: e.clientY }
+  if (fingers.size === 2 && fingers.has(e.pointerId)) {
+    const was = between()
+    fingers.set(e.pointerId, f)
+    const now = between()
+    if (was.far > 0) grow(now.far / was.far)
+    rotate(turned(now.angle - was.angle))
+    return
+  }
+  if (!shaping) at(e)
+}
+function up(e: PointerEvent) {
+  fingers.delete(e.pointerId)
+  if (shaping) { if (!fingers.size) shaping = false; return }
+  measure()
+  if (at(e)) hurl()
+}
+function lost(e: PointerEvent) { fingers.delete(e.pointerId); if (!fingers.size) shaping = false }
+// Shift превращает колесо в боковое
+function wheel(e: WheelEvent) { const by = e.deltaY || e.deltaX; if (e.shiftKey) rotate(by < 0 ? -5 : 5); else if (by) grow(by < 0 ? 1.08 : 1 / 1.08) }
 const spot = (x: number, y: number, w: number) => { const b = box.value!; return { left: `${b.left + x * b.width}px`, top: `${b.top + y * b.height}px`, width: `${w * b.width}px` } }
 
 const { play, on: loud } = useStickerSound(() => props.volume)
@@ -35,15 +61,13 @@ watch(() => props.together.stuck.value, (l) => {
 })
 /** Имя — под последним стикером каждого: рядом они бы слиплись */
 const signed = computed(() => new Set(new Map(props.together.stuck.value.map(s => [s.by, s.id])).values()))
-/** Наклон у каждого броска свой, но у всех одинаковый. Примерку не наклоняем: очки должны сидеть ровно, и клип смотрят прямо */
-const tilt = (s: StickerThrow) => (s.sticker.clipUrl || s.sticker.imageUrl?.startsWith('/stickers/') ? 0 : (Number.parseInt(s.id.slice(-2), 16) % 21) - 10 || 0)
 </script>
 
 <template>
-  <div class="throws" :class="{ 'is-armed': armed }" @pointermove="at" @pointerup="up" @pointerleave="hand = null" @wheel.prevent="grow($event.deltaY < 0 ? 1.08 : 1 / 1.08)">
+  <div class="throws" :class="{ 'is-armed': armed }" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="lost" @pointerleave="lost" @wheel.prevent="wheel">
     <template v-if="box">
-      <div v-for="s in together.stuck.value" :key="s.id" class="throws__one" :style="{ ...spot(s.x, s.y, s.size), '--tilt': `${tilt(s)}deg`, '--life': `${s.life ?? 5000}ms` }"><StickerFace :s="s.sticker" :volume="loud ? volume : 0" /><small v-if="signed.has(s.id)">{{ s.name }}</small></div>
-      <div v-if="armed && hand" class="throws__hand" :style="spot(hand.x, hand.y, size)"><StickerFace :s="armed" /></div>
+      <div v-for="s in together.stuck.value" :key="s.id" class="throws__one" :style="{ ...spot(s.x, s.y, s.size), '--tilt': `${tiltOf(s)}deg`, '--life': `${s.life ?? 5000}ms` }"><StickerFace :s="s.sticker" :volume="loud ? volume : 0" /><small v-if="signed.has(s.id)">{{ s.name }}</small></div>
+      <div v-if="armed && !sent" class="throws__hand" :style="{ ...spot(place.x, place.y, size), '--tilt': `${turn ?? 0}deg` }"><StickerFace :s="armed" /></div>
     </template>
   </div>
 </template>

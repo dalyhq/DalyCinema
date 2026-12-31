@@ -27,6 +27,17 @@ public class StickerTests {
         Assert.Equal([.. Enumerable.Repeat(true, 6), false], Enumerable.Range(0, 7).Select(n => t.Allows(n * 100)).ToArray());
         Assert.True(t.Allows(6500));
     }
+    [Fact] public void SoundsAndClips() {
+        var s = Read<Sticker>("""{"id":"1","name":"Бам","imageUrl":"/stickers/crown.png","soundUrl":"/s","soundIcon":"💥","soundColor":"red","width":1,"height":1,"mine":true}""");
+        Assert.True(s is { Loud: true, Voiceable: true, SoundIcon: "💥", SoundColor: "red" } && Sticker.Drawings[0].Voiceable && !Sticker.Emoji[0].Voiceable);
+        Assert.Equal(180, (new StickerThrow("ff", "a", "Лев", s, 0, 0, 0.2) with { Angle = 180 }).Tilt);
+        Assert.Contains("\"angle\":-90", new RoomSay.Sticker("1", new(0.5, 0.5, 0.3, -90)).Text);
+        Assert.DoesNotContain("angle", new RoomSay.Sticker("1", new(0.5, 0.5, 0.3)).Text);
+        var p = Read<KlipyPage>("""{"result":true,"data":{"data":[{"slug":"boat","title":"Лодка","file":{"mp4":"https://static.klipy.com/a.mp4","webp":"https://static.klipy.com/a.webp"},"file_meta":{"mp4":{"width":1280,"height":592}}},{"slug":"mute","file":{"gif":"https://static.klipy.com/b.gif"}}],"has_next":false}}""");
+        var g = Assert.Single(p.Gifs(GifKind.Clips, "лодка"));
+        Assert.True(g is { ClipUrl: "https://static.klipy.com/a.mp4", Id: "https://static.klipy.com/a.webp", Width: 1280 });
+        Assert.Contains("a.mp4", new RoomSay.Gif(g, new(0.5, 0.5, 0.3)).Text);
+    }
     [Fact] public void KlipyAnswers() {
         static string File(int n) => $$"""{"url":"https://static.klipy.com/{{n}}.webp","width":200,"height":100,"size":{{n}}}""";
         var p = Read<KlipyPage>($$$"""{"result":true,"data":{"data":[{"id":7,"slug":"cat-7","title":"Кот","file":{"hd":{"webp":{{{File(9_000_000)}}} },"md":{"webp":{{{File(500)}}} },"xs":{"webp":{{{File(10)}}} } } },{"id":8,"slug":"empty","file":{}}],"has_next":true}}""");

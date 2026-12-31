@@ -4,8 +4,10 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlin.math.IEEErem
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
@@ -27,6 +29,7 @@ import rest.daly.cinema.core.RoomState
 import rest.daly.cinema.core.ServerClock
 import rest.daly.cinema.core.ServerTime
 import rest.daly.cinema.core.Socket
+import rest.daly.cinema.core.Picture
 import rest.daly.cinema.core.Sticker
 import rest.daly.cinema.core.StickerThrow
 import rest.daly.cinema.core.Throttle
@@ -245,9 +248,26 @@ class Together(val id: String, var leading: Boolean, private val player: PlayerM
 
     var stuck by mutableStateOf<List<StickerThrow>>(emptyList())
         private set
-    /** Что держим в руке: следующее касание кадра приклеит его туда */
-    var hand by mutableStateOf<Sticker?>(null)
-    var handSize by mutableStateOf(Sticker.startSize)
+    private var held by mutableStateOf<Sticker?>(null)
+    /** Что держим в руке: на кадре виден предпросмотр, касание приклеит его туда */
+    var hand: Sticker? get() = held
+        set(s) { if (s?.id != held?.id) turn = null; held = s; sent = false }
+    /** Видео крупнее: у каждого вида свой размер */
+    private val sizes = mutableStateListOf(Sticker.startSize, Sticker.clipSize)
+    private val kind get() = if (hand?.clipUrl == null) 0 else 1
+    var handSize: Double get() = sizes[kind]
+        set(v) { sizes[kind] = v.coerceIn(Sticker.sizes); sent = false }
+    private var place by mutableStateOf(Picture.Point(0.5, 0.42))
+    /** Куда прилетит, в долях картинки */
+    var spot: Picture.Point get() = place
+        set(v) { place = v; sent = false }
+    private var angle by mutableStateOf<Double?>(null)
+    /** null — человек не поворачивал: тогда мем чуть наклонится сам */
+    var turn: Double? get() = angle
+        set(v) { angle = v?.IEEErem(360.0); sent = false }
+    /** Только что бросили: предпросмотр не закрывает прилетевшее, пока его снова не тронут */
+    var sent by mutableStateOf(false)
+        private set
     private var tray by mutableStateOf(false)
     /** Вместо ленты чата открыт выбор стикеров */
     var trayOpen: Boolean get() = tray
@@ -256,22 +276,34 @@ class Together(val id: String, var leading: Boolean, private val player: PlayerM
 
     private fun stick(s: StickerThrow) {
         if (!player.stickers.on) return
-        if (!s.sticker.foreign) return show(s)
         // Гифку сначала загружаем: пустое место никого не насмешит. Опоздала на весь срок — уже не к месту
         val since = local
+        val film = s.sticker.clipUrl?.let { api.resolve(it) }?.toString()
+        if (film != null) {
+            scope.launch {
+                val long = StickerStore.length(film)
+                if (local - since >= Sticker.stick.inWholeMilliseconds) return@launch
+                // Видео не открылось — останется немая картинка
+                show(if (long == null) s.copy(sticker = s.sticker.copy(clipUrl = null)) else s.copy(life = minOf(Sticker.clipLong, long) + 300))
+            }
+            return
+        }
+        if (!s.sticker.foreign) return show(s)
         scope.launch { if (StickerStore.fetch(player.app, s.sticker) && local - since < Sticker.stick.inWholeMilliseconds) show(s) }
     }
     private fun show(s: StickerThrow) {
         stuck = (stuck + s).takeLast(10)
         if (player.stickerSound.on) scope.launch { StickerStore.play(player.app, s.sticker.soundUrl, player.volume) }
-        scope.launch { delay(Sticker.stick); stuck = stuck.filter { it.id != s.id } }
+        scope.launch { delay(s.life); stuck = stuck.filter { it.id != s.id } }
     }
-    fun hurl(x: Double, y: Double) {
+    fun hurl() {
         val s = hand ?: return
         if (!linked) return
         if (!throttle.allows(local)) return player.tell(L("Слишком часто, подождите пару секунд"))
-        if (s.gif == null) return say(RoomSay.Sticker(s.id, x, y, handSize))
-        say(RoomSay.Gif(s, x, y, handSize))
+        sent = true
+        val at = RoomSay.Spot(spot.x, spot.y, handSize, turn?.let { Math.rint(it) })
+        if (s.gif == null) return say(RoomSay.Sticker(s.id, at))
+        say(RoomSay.Gif(s, at))
         scope.launch { GifSearch.shared(s, api) }
     }
 

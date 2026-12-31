@@ -265,9 +265,17 @@ sealed class Together(PlayerModel player, string id, bool leading) : Model {
     // Стикеры
 
     public LiveList<StickerThrow> Stuck { get; } = new();
-    /// <summary>Что держим в руке: следующий щелчок по кадру приклеит его туда</summary>
-    public Sticker? Hand { get => Read(field); set => Write(ref field, value); }
-    public double HandSize { get => Read(field); set => Write(ref field, value); } = Sticker.StartSize;
+    /// <summary>Что держим в руке: на кадре виден предпросмотр, щелчок приклеит его туда</summary>
+    public Sticker? Hand { get => Read(field); set { if (value?.Id != field?.Id) Turn = null; Write(ref field, value); Sent = false; } }
+    /// <summary>Видео крупнее: у каждого вида свой размер</summary>
+    public double HandSize { get => sizes[Hand?.ClipUrl == null ? 0 : 1].Value; set { sizes[Hand?.ClipUrl == null ? 0 : 1].Value = Math.Clamp(value, Sticker.Smallest, Sticker.Biggest); Sent = false; } }
+    private readonly State<double>[] sizes = [new(Sticker.StartSize), new(Sticker.ClipSize)];
+    /// <summary>Куда прилетит, в долях картинки</summary>
+    public Picture.Point Spot { get => Read(field); set { Write(ref field, value); Sent = false; } } = new(0.5, 0.42);
+    /// <summary>null — человек не поворачивал: тогда мем чуть наклонится сам</summary>
+    public double? Turn { get => Read(field); set { Write(ref field, value is { } a ? Math.IEEERemainder(a, 360) : null); Sent = false; } }
+    /// <summary>Только что бросили: предпросмотр не закрывает прилетевшее, пока его снова не тронут</summary>
+    public bool Sent { get => Read(field); private set => Write(ref field, value); }
     /// <summary>Вместо ленты чата открыт выбор стикеров</summary>
     public bool TrayOpen { get => Read(field); set { Write(ref field, value); if (!value) Hand = null; } }
     private readonly Throttle throttle = new();
@@ -275,19 +283,25 @@ sealed class Together(PlayerModel player, string id, bool leading) : Model {
     private async void Stick(StickerThrow s) {
         if (!Ui.Remembered.Stickers.On) return;
         // Гифку сначала загружаем: пустое место никого не насмешит. Опоздала на весь срок — уже не к месту
-        if (s.Sticker.Foreign) {
-            var since = Local;
+        var since = Local;
+        if (s.Sticker.ClipUrl is { } film) {
+            var whole = await StickerStore.Prepare(s.Id, player.Api.Resolve(film));
+            if (closed || Local - since > Sticker.Stick.TotalMilliseconds) { StickerStore.Forget(s.Id); return; }
+            // Видео не открылось — останется немая картинка
+            s = whole > 0 ? s with { Life = Math.Min(Sticker.ClipLong, whole) + 0.3 } : s with { Sticker = s.Sticker with { ClipUrl = null } };
+        } else if (s.Sticker.Foreign) {
             if (await StickerStore.Data(s.Sticker, null) == null || closed || Local - since > Sticker.Stick.TotalMilliseconds) return;
         }
         Stuck.Set(Stuck.Append(s).TakeLast(10));
-        Later(Sticker.Stick.TotalSeconds, () => Stuck.RemoveAll(x => x.Id == s.Id));
+        Later(s.Life, () => { Stuck.RemoveAll(x => x.Id == s.Id); StickerStore.Forget(s.Id); });
     }
-    /// <summary>Место — в долях самой картинки</summary>
-    public void Hurl(double x, double y) {
+    public void Hurl() {
         if (Hand is not { } s || !Linked) return;
         if (!throttle.Allows(Local)) { player.Tell(L("Слишком часто, подождите пару секунд")); return; }
-        if (s.Gif == null) { link.Say(new RoomSay.Sticker(s.Id, x, y, HandSize)); return; }
-        link.Say(new RoomSay.Gif(s, x, y, HandSize));
+        Sent = true;
+        var at = new RoomSay.Spot(Spot.X, Spot.Y, HandSize, Turn is { } a ? Math.Round(a) : null);
+        if (s.Gif == null) { link.Say(new RoomSay.Sticker(s.Id, at)); return; }
+        link.Say(new RoomSay.Gif(s, at));
         _ = GifSearch.Shared(s, player.Api);
     }
 }

@@ -8,7 +8,7 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::{broadcast, watch};
 use uuid::Uuid;
 
@@ -83,6 +83,26 @@ pub enum Said {
     Sticker(Arc<Throw>),
 }
 
+/// Куда и как приклеить: середина, ширина и поворот по часовой стрелке в градусах. Человек не повернул — поворота нет, и клиент наклонит чуть-чуть сам
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct Spot {
+    pub x: f64,
+    pub y: f64,
+    pub size: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angle: Option<f64>,
+}
+impl Spot {
+    /// В пределах кадра; что не число — отказ.
+    fn tidy(self) -> Option<Self> {
+        [self.x, self.y, self.size, self.angle.unwrap_or(0.0)].iter().all(|n| n.is_finite()).then(|| Self {
+            x: self.x.clamp(0.0, 1.0),
+            y: self.y.clamp(0.0, 1.0),
+            size: self.size.clamp(SIZES.0, SIZES.1),
+            angle: self.angle.map(|a| (a + 180.0).rem_euclid(360.0) - 180.0),
+        })
+    }
+}
 /// Стикер на кадре. Место и ширина — доли самой картинки фильма: у каждого свой экран, а лицо героя — одно.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -92,9 +112,8 @@ pub struct Throw {
     pub by: Uuid,
     pub name: String,
     pub sticker: crate::routes::stickers::Sticker,
-    pub x: f64,
-    pub y: f64,
-    pub size: f64,
+    #[serde(flatten)]
+    pub at: Spot,
 }
 /// Меньше не разглядеть, больше закроет фильм
 const SIZES: (f64, f64) = (0.05, 0.7);
@@ -341,19 +360,9 @@ impl Room {
             let _ = self.said.send(Said::Reaction(by, known));
         }
     }
-    pub fn throw(&self, u: &User, sticker: crate::routes::stickers::Sticker, (x, y, size): (f64, f64, f64)) {
-        if ![x, y, size].iter().all(|n| n.is_finite()) {
-            return;
-        }
-        let throw = Throw {
-            id: Uuid::now_v7(),
-            by: u.id,
-            name: u.name.clone(),
-            sticker,
-            x: x.clamp(0.0, 1.0),
-            y: y.clamp(0.0, 1.0),
-            size: size.clamp(SIZES.0, SIZES.1),
-        };
+    pub fn throw(&self, u: &User, sticker: crate::routes::stickers::Sticker, at: Spot) {
+        let Some(at) = at.tidy() else { return };
+        let throw = Throw { id: Uuid::now_v7(), by: u.id, name: u.name.clone(), sticker, at };
         let _ = self.said.send(Said::Sticker(Arc::new(throw)));
     }
     /// Время ожидания вышло. Зовут все участники сразу, срабатывает первый.

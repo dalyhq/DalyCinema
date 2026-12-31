@@ -1,6 +1,7 @@
 import type { Sticker } from '~/api/types'
 import { api } from '~/api/client'
 import type { Together } from './useTogether'
+import type { Gif } from '~/utils/gifs'
 
 /** Что держим в руке и чем вообще можно кидаться. Один на плеер */
 export function useStickers(together: Together) {
@@ -10,68 +11,116 @@ export function useStickers(together: Together) {
   const open = ref(false)
   const armed = shallowRef<Sticker | null>(null)
   const gifs = useGifs(open)
-  const sizes = reactive({ picture: STICKER_SIZES.start, sound: SOUND_SIZE, clip: CLIP_SIZE })
-  const held = computed(() => (armed.value?.bare ? 'sound' : armed.value?.clipUrl ? 'clip' : 'picture'))
+  const sizes = reactive({ picture: STICKER_SIZES.start, clip: CLIP_SIZE })
+  const held = computed(() => (armed.value?.clipUrl ? 'clip' : 'picture'))
   const size = computed(() => sizes[held.value])
-  /** Мемы и звуки, свои и друзей: лежат вместе */
-  const all = shallowRef<Sticker[]>([])
-  const own = computed(() => all.value.filter(s => !s.bare))
-  const sounds = computed(() => all.value.filter(s => s.bare))
+  /** Свои и друзей, со звуком впереди */
+  const own = shallowRef<Sticker[]>([])
+  /** Готовые звуки: их кладут и на другие картинки */
+  const voices = computed(() => own.value.filter(s => s.soundUrl))
   const drawn = (id: string, name: string, imageUrl: string | null): Sticker => ({ id, name, imageUrl, width: 1, height: 1, mine: false })
   const props = computed(() => PROPS.map(id => drawn(id, t(`stick.names.${id}`), `/stickers/${id}.png`)))
   const emoji = EMOJI.map(e => drawn(e, e, null))
 
-  const load = () => api.get<Sticker[]>('/stickers').then((l) => { all.value = l }, () => { /* встроенные есть и без сервера */ })
+  const load = () => api.get<Sticker[]>('/stickers').then((l) => { own.value = l }, () => { /* встроенные есть и без сервера */ })
   watch(open, (o) => { if (o) load(); else armed.value = null })
   watch(() => together.room.value?.id, (id) => { if (!id) open.value = false })
   const grow = (by: number) => { sizes[held.value] = Math.min(STICKER_SIZES.max, Math.max(STICKER_SIZES.min, size.value * by)) }
-  /** Ещё раз тот же — положить обратно */
-  const pick = (s: Sticker) => { armed.value = armed.value?.id === s.id ? null : s }
-  function hurl(x: number, y: number) {
+  /** Куда прилетит: место последнего показа, пока человек не повёл пальцем или мышью */
+  const place = shallowRef({ x: 0.5, y: 0.42 })
+  /** null — человек не поворачивал: тогда мем чуть наклонится сам */
+  const turn = ref<number | null>(null)
+  /** Только что бросили: предпросмотр не закрывает прилетевшее, пока его снова не тронут */
+  const sent = ref(false)
+  watch([place, turn, armed, size], () => { sent.value = false }, { flush: 'sync' })
+  const rotate = (by: number) => { turn.value = turned((turn.value ?? 0) + by) }
+  function arm(s: Sticker | null) {
+    if (s?.id !== armed.value?.id) turn.value = null
+    armed.value = s
+  }
+  function hurl() {
     const s = armed.value
     if (!s) return
-    if (!isGif(s)) { together.hurl({ type: 'sticker', sticker: s.id }, x, y, size.value); return }
-    if (together.hurl({ type: 'gif', gif: { url: s.id, name: s.name, width: s.width, height: s.height, clip: s.clipUrl ?? undefined } }, x, y, size.value)) gifs.shared(s)
+    const at = { ...place.value, size: size.value, ...(turn.value != null && { angle: Math.round(turn.value) }) }
+    if (!isGif(s)) { together.hurl({ type: 'sticker', sticker: s.id }, at); sent.value = true; return }
+    if (together.hurl({ type: 'gif', gif: { url: s.id, name: s.name, width: s.width, height: s.height, clip: s.clipUrl ?? undefined, voice: s.voice } }, at)) gifs.shared(s)
+    sent.value = true
   }
+  /** Что можно озвучить: свою картинку, встроенный рисунок (станет своим мемом) и гифку. У видео звук уже есть */
+  const canVoice = (s: Sticker) => !s.clipUrl && (s.mine || isGif(s) || isProp(s))
+  const isProp = (s: Sticker) => (PROPS as readonly string[]).includes(s.id)
 
-  const add = (f: File) => act(async () => {
-    const s = await api.upload<Sticker>('/stickers', f, { name: f.name.replace(/\.[^.]+$/, '') }, f.type || undefined)
-    all.value = [s, ...all.value]
-    armed.value = s
-  })
-  const changed = (s: Sticker) => { all.value = all.value.map(x => (x.id === s.id ? s : x)); if (armed.value?.id === s.id) armed.value = s }
-  /** Что заполняем: `to` — чей звук, null — сам по себе; `file` нет — меняем только значок; `sound` нет — браузер файл не разобрал */
-  const voicing = shallowRef<{ to: Sticker | null, file: File | null, sound: AudioBuffer | null } | null>(null)
-  async function voice(f: File, to: Sticker | null) {
+  /** Новый — вперёд, прежний — на своё место; и сразу в руку */
+  function put(s: Sticker) {
+    own.value = own.value.some(x => x.id === s.id) ? own.value.map(x => (x.id === s.id ? s : x)) : [s, ...own.value]
+    if (open.value) arm(s)
+  }
+  const bare = (f: File) => f.name.replace(/\.[^.]+$/, '').slice(0, 40)
+  const send = (f: File, q: { name: string, from?: number }) => act(async () => { put(await api.upload<Sticker>('/stickers', f, q, f.type || undefined)); voicing.value = null })
+  /** Что заполняем: звук (`to` — чей; `file` нет — меняем только значок) или своё видео (`film` — его длина). `sound` нет — браузер звук не разобрал */
+  const voicing = shallowRef<{ to: Sticker | null, file: File | null, sound: AudioBuffer | null, film?: number } | null>(null)
+  // Чего не разобрал браузер, то ещё может разобрать сервер
+  const decode = (f: File) => f.arrayBuffer().then(b => new OfflineAudioContext(1, 1, 44100).decodeAudioData(b)).catch(() => null)
+  async function add(f: File) {
+    if (!isFilm(f)) { await send(f, { name: bare(f) }); return }
+    if (f.size > CLIP_BYTES) { ui.toast(t('stick.big')); return }
+    busy.value = true
+    const film = await filmLength(f)
+    const long = film > CLIP_SECS + 0.2
+    const sound = long ? await decode(f) : null
+    busy.value = false
+    if (!long) await send(f, { name: bare(f) })
+    else if (open.value) voicing.value = { to: null, file: f, sound, film }
+  }
+  async function voice(f: File, to: Sticker) {
     if (f.size > SOUND_BYTES) { ui.toast(t('stick.heavy')); return }
     busy.value = true
-    // Чего не разобрал браузер, то ещё может разобрать сервер
-    const sound = await f.arrayBuffer().then(b => new OfflineAudioContext(1, 1, 44100).decodeAudioData(b)).catch(() => null)
+    const sound = await decode(f)
     busy.value = false
-    if (open.value && (!to || armed.value?.id === to.id)) voicing.value = { to, file: f, sound }
+    if (open.value && armed.value?.id === to.id) voicing.value = { to, file: f, sound }
   }
-  const save = (o: { from: number, name: string, icon: string, color: string }) => act(async () => {
+  async function save(o: { from: number, name: string, icon: string, color: string }) {
     const v = voicing.value
     if (!v) return
+    const from = Math.round(o.from * 1000)
     const { name, icon, color } = o
-    if (v.file && v.to) changed(await api.upload<Sticker>(`/stickers/${v.to.id}/sound`, v.file, { from: Math.round(o.from * 1000), icon, color }, v.file.type || undefined))
-    else if (v.file) {
-      const s = await api.upload<Sticker>('/sounds', v.file, { from: Math.round(o.from * 1000), name, icon, color }, v.file.type || undefined)
-      all.value = [s, ...all.value]
-      armed.value = s
-    }
-    else if (v.to) changed(await api.patch<Sticker>(`/stickers/${v.to.id}`, { name, icon, color }))
-    voicing.value = null
-  })
-  /** Готовый звук — на свой мем */
-  const borrow = (s: Sticker, from: Sticker) => act(async () => changed(await api.post<Sticker>(`/stickers/${s.id}/sound`, {}, { like: from.id })))
+    if (!v.to) { if (v.file) await send(v.file, { name, from }); return }
+    const { to, file } = v
+    await act(async () => {
+      put(file ? await api.upload<Sticker>(`/stickers/${to.id}/sound`, file, { from, name, icon, color }, file.type || undefined) : await api.patch<Sticker>(`/stickers/${to.id}`, { icon, color }))
+      voicing.value = null
+    })
+  }
+  /** Готовый звук — на картинку. Гифка чужая и у нас не хранится: звук летит вместе с ней, а в библиотеку она не попадает */
+  async function borrow(s: Sticker, from: Sticker) {
+    if (isGif(s)) { arm({ ...s, voice: from.id, soundUrl: from.soundUrl, soundIcon: from.soundIcon, soundColor: from.soundColor } as Gif); return }
+    await act(async () => put(await api.post<Sticker>(`/stickers/${s.id}/sound`, {}, { like: from.id, name: s.name })))
+  }
   watch(armed, (a) => { if (voicing.value?.to && a?.id !== voicing.value.to.id) voicing.value = null })
   watch(open, () => { voicing.value = null })
-  const mute = (s: Sticker) => act(async () => changed(await api.del<Sticker>(`/stickers/${s.id}/sound`)))
-  const drop = (s: Sticker) => act(async () => { await api.del(`/stickers/${s.id}`); all.value = all.value.filter(x => x.id !== s.id); armed.value = null }, t(s.bare ? 'stick.gone' : 'stick.removed'))
-  return { open, armed, gifs, size, own, sounds, props, emoji, busy, grow, pick, hurl, add, voicing, voice, save, borrow, mute, drop }
+  async function mute(s: Sticker) {
+    if (isGif(s)) { arm({ ...s, voice: undefined, soundUrl: null, soundIcon: null, soundColor: null } as Gif); return }
+    await act(async () => put(await api.del<Sticker>(`/stickers/${s.id}/sound`)))
+  }
+  const drop = (s: Sticker) => act(async () => { await api.del(`/stickers/${s.id}`); own.value = own.value.filter(x => x.id !== s.id); armed.value = null }, t('stick.removed'))
+  return { open, armed, gifs, size, place, turn, sent, rotate, own, voices, props, emoji, busy, grow, arm, hurl, canVoice, add, voicing, voice, save, borrow, mute, drop }
 }
 export type Stickers = ReturnType<typeof useStickers>
+
+/** У файла с телефона вид бывает не указан */
+export const isFilm = (f: File) => f.type.startsWith('video/') || /\.(?:mp4|mov|webm|m4v)$/i.test(f.name)
+/** Длина видео в секундах; не открылось — ноль, и решит сервер */
+export function filmLength(f: File): Promise<number> {
+  const v = document.createElement('video')
+  const url = URL.createObjectURL(f)
+  return new Promise<number>((ok) => {
+    v.preload = 'metadata'
+    v.onloadedmetadata = () => ok(Number.isFinite(v.duration) ? v.duration : 0)
+    v.onerror = () => ok(0)
+    setTimeout(ok, 8000, 0)
+    v.src = url
+  }).finally(() => URL.revokeObjectURL(url))
+}
 
 /** Звук броска: свой у мема, иначе короткий шлепок. Через Web Audio: Safari не даёт сайту просто взять и заиграть */
 export function useStickerSound(volume: () => number) {

@@ -102,7 +102,7 @@ private struct TrailerView: View {
     @State private var player = AVQueuePlayer()
     @State private var looper: AVPlayerLooper?
     var body: some View {
-        TrailerLayer(player: player).allowsHitTesting(false).accessibilityHidden(true)
+        FilmLayer(player: player).allowsHitTesting(false).accessibilityHidden(true)
             .task {
                 guard let item = await silent() else { return }
                 player.isMuted = true
@@ -130,30 +130,4 @@ private struct TrailerView: View {
         return AVPlayerItem(asset: film)
     }
 }
-
-#if os(macOS)
-private struct TrailerLayer: NSViewRepresentable {
-    let player: AVPlayer
-    func makeNSView(context: Context) -> NSView {
-        let v = NSView(), l = AVPlayerLayer(player: player)
-        l.videoGravity = .resizeAspectFill
-        v.layer = l
-        v.wantsLayer = true
-        return v
-    }
-    func updateNSView(_ v: NSView, context: Context) {}
-}
-#else
-private struct TrailerLayer: UIViewRepresentable {
-    final class Surface: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self } }
-    let player: AVPlayer
-    func makeUIView(context: Context) -> Surface {
-        let v = Surface(), l = v.layer as! AVPlayerLayer
-        l.player = player
-        l.videoGravity = .resizeAspectFill
-        return v
-    }
-    func updateUIView(_ v: Surface, context: Context) {}
-}
-#endif
 #endif

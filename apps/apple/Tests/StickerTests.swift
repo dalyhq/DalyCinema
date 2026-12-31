@@ -31,11 +31,21 @@ import Testing
         #expect(said == [true, true, true, true, true, true, false] && later)
     }
     @Test func messages() throws {
-        let said = RoomSay.sticker("glasses", x: 0.5, y: 0.25, size: 0.24).text
+        let said = RoomSay.sticker("glasses", .init(x: 0.5, y: 0.25, size: 0.24)).text
         #expect(said.contains(#""sticker":"glasses""#) && said.contains(#""type":"sticker""#) && said.contains(#""y":0.25"#))
         let d = #"{"type":"sticker","id":"01","by":"a","name":"Лев","sticker":{"id":"💀","name":"💀","imageUrl":null,"soundUrl":null,"width":1,"height":1,"mine":false,"by":null},"x":0.5,"y":0.5,"size":0.2}"#
         guard case .sticker(let s) = try APIClient.decoder.decode(RoomHear.self, from: Data(d.utf8)) else { Issue.record("не стикер"); return }
-        #expect(s.sticker.id == "💀" && s.size == 0.2)
+        #expect(s.sticker.id == "💀" && s.size == 0.2 && s.angle == nil)
+        #expect(!said.contains("angle") && RoomSay.sticker("crown", .init(x: 0, y: 0, size: 0.2, angle: -90)).text.contains(#""angle":-90"#))
+        var t = s
+        t.angle = 180
+        #expect(t.tilt == 180)
+    }
+    @Test func clips() throws {
+        let page = #"{"result":true,"data":{"data":[{"slug":"boat","title":"Лодка","file":{"mp4":"https://static.klipy.com/a.mp4","webp":"https://static.klipy.com/a.webp"},"file_meta":{"mp4":{"width":1280,"height":592}}},{"slug":"mute","file":{"gif":"https://static.klipy.com/b.gif"}}],"has_next":false}}"#
+        let g = try JSONDecoder().decode(KlipyPage.self, from: Data(page.utf8)).gifs(.clips, q: "лодка")
+        #expect(g.count == 1 && g[0].clipUrl == "https://static.klipy.com/a.mp4" && g[0].id == "https://static.klipy.com/a.webp" && g[0].width == 1280)
+        #expect(RoomSay.gif(g[0], .init(x: 0.5, y: 0.5, size: 0.3)).text.contains("a.mp4"))
     }
 }
 
@@ -76,7 +86,7 @@ import Testing
         let g = p.gifs(.gifs, q: "кот")
         #expect(g.count == 1 && g[0].imageUrl == "https://static.klipy.com/500.webp" && g[0].gif?.thumb == "https://static.klipy.com/10.webp" && g[0].aspect == 2 && g[0].foreign)
         #expect(p.data?.hasNext == true && !Sticker.drawings[0].foreign)
-        let said = RoomSay.gif(g[0], x: 0.5, y: 0.5, size: 0.3).text
+        let said = RoomSay.gif(g[0], .init(x: 0.5, y: 0.5, size: 0.3)).text
         #expect(said.contains(#""type":"gif""#) && said.contains(#""name":"Кот""#) && !said.contains("slug"))
         let u = KlipyPage.url(GifAccess(api: "https://api.klipy.com/api/v1/k", who: "me", filter: "high"), .stickers, q: "", page: 2, country: "ru")?.absoluteString
         #expect(u == "https://api.klipy.com/api/v1/k/stickers/trending?page=2&per_page=24&customer_id=me&content_filter=high&locale=ru&format_filter=webp,gif")

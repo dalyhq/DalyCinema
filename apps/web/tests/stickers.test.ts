@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { onPicture, pictureBox } from '../app/utils/stickers'
+import { onPicture, pictureBox, tiltOf, turned } from '../app/utils/stickers'
 
 describe('стикеры на кадре', () => {
   test('широкий фильм: полосы сверху и снизу не считаются картинкой', () => {
@@ -17,4 +17,13 @@ describe('стикеры на кадре', () => {
     expect(pictureBox(1600, 900, 2, 'fill')).toEqual({ left: 0, top: 0, width: 1600, height: 900 })
     expect(pictureBox(1600, 900, Number.NaN, 'contain').height).toBe(900)
   })
+})
+test('поворот: свой важнее наклона, полный круг возвращается', () => {
+  expect([turned(0), turned(180), turned(195), turned(-195), turned(720)]).toEqual([0, -180, -165, 165, 0])
+  const s = (sticker: { imageUrl: string, clipUrl?: string }, angle?: number) => tiltOf({ id: '0a', angle, sticker })
+  expect(s({ imageUrl: '/api/x' })).toBe(0)
+  expect(tiltOf({ id: '14', sticker: { imageUrl: '/api/x' } })).toBe(10)
+  expect(tiltOf({ id: '14', angle: 0, sticker: { imageUrl: '/api/x' } })).toBe(0)
+  expect(tiltOf({ id: '14', sticker: { imageUrl: '/stickers/crown.png' } })).toBe(0)
+  expect(s({ imageUrl: '/stickers/crown.png' }, 90)).toBe(90)
 })

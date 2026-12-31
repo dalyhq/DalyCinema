@@ -1,4 +1,4 @@
-//! Стикеры поверх фильма: приём картинок и звуков от людей.
+//! Мемы поверх фильма: приём картинок, звуков и видео от людей.
 
 use std::{io::Cursor, time::Duration};
 
@@ -11,10 +11,13 @@ use crate::{AppState, media::probe};
 pub const MAX_IMAGE: usize = 4 << 20;
 /// Целая песня: нужное место из неё выбирает человек
 pub const MAX_SOUND: usize = 20 << 20;
+/// Ролик с телефона: нужное место из него тоже выбирает человек
+pub const MAX_CLIP: usize = 50 << 20;
 /// Больше на экране не разглядеть
 const SIDE: u32 = 640;
 /// Длиннее мем перестаёт быть смешным и мешает фильму
 const SOUND_SECS: &str = "6";
+const CLIP_SECS: &str = "10";
 /// Встроенные: картинки лежат у сайта, `/stickers/{имя}.png`
 pub const BUILT_IN: [&str; 12] =
     ["glasses", "moustache", "nose", "crown", "tears", "lasers", "wig", "horns", "party", "hearts", "steam", "boom"];
@@ -92,39 +95,61 @@ fn sound_format(raw: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// Видео, а не картинка и не песня: тем же ftyp начинаются снимки HEIC и музыка M4A.
+pub fn is_video(raw: &[u8]) -> bool {
+    match sound_format(raw) {
+        Some("mp4") => !matches!(raw.get(8..12), Some(b"heic" | b"heix" | b"mif1" | b"msf1" | b"avif" | b"avis" | b"M4A " | b"M4B ")),
+        Some("matroska") => true,
+        _ => false,
+    }
+}
+
+const LOUD: &str = "loudnorm=I=-20:TP=-2,aresample=48000";
+
 /// Любой звук — в короткий AAC одной громкости: чужой мем не должен оглушать.
 /// `from` — с какой миллисекунды брать.
 pub async fn sound(st: &AppState, raw: &[u8], from_ms: u32) -> anyhow::Result<Vec<u8>> {
+    let args = ["-t", SOUND_SECS, "-map", "0:a:0", "-af", LOUD, "-ac", "2", "-c:a", "aac", "-b:a", "96k", "-f", "mp4"];
+    Ok(cut(st, raw, from_ms, &args, None, 20).await?.0)
+}
+
+/// Видео — в небольшой mp4, который играет везде, и кадр из него: его видно в лотке и в прежних приложениях.
+pub async fn clip(st: &AppState, raw: &[u8], from_ms: u32) -> anyhow::Result<(Picture, Vec<u8>)> {
+    let size = "scale='min(720,iw)':'min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,format=yuv420p";
+    #[rustfmt::skip]
+    let args = [
+        "-t", CLIP_SECS, "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn", "-vf", size, "-fpsmax", "30", "-af", LOUD, "-c:v", "libx264", "-preset", "veryfast",
+        "-crf", "25", "-maxrate", "2500k", "-bufsize", "5000k", "-profile:v", "high", "-ac", "2", "-c:a", "aac", "-b:a", "96k", "-f", "mp4",
+    ];
+    let (film, still) = cut(st, raw, from_ms, &args, Some(size), 90).await?;
+    let still = tokio::task::spawn_blocking(move || picture(&still)).await??;
+    Ok((still, film))
+}
+
+/// Кусок присланного и, если просят, первый кадр из него.
+async fn cut(st: &AppState, raw: &[u8], from_ms: u32, args: &[&str], still: Option<&str>, secs: u64) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
     let format = sound_format(raw).ok_or_else(|| anyhow::anyhow!("not a sound"))?;
     let dir = st.config.data_dir.join("tmp");
     tokio::fs::create_dir_all(&dir).await?;
     let id = Uuid::new_v4();
-    let (from, to) = (dir.join(format!("{id}.in")), dir.join(format!("{id}.m4a")));
+    let (from, to, face) = (dir.join(format!("{id}.in")), dir.join(format!("{id}.m4a")), dir.join(format!("{id}.jpg")));
     let made = async {
         tokio::fs::write(&from, raw).await?;
         let mut cmd = probe::command("ffmpeg");
         // Место за концом звука дало бы пустой файл без единой ошибки
-        cmd.args([
-            "-v",
-            "error",
-            "-abort_on",
-            "empty_output",
-            "-protocol_whitelist",
-            "file",
-            "-f",
-            format,
-            "-ss",
-            &format!("{from_ms}ms"),
-            "-i",
-        ])
-        .arg(probe::input(&from));
-        cmd.args(["-t", SOUND_SECS, "-map", "0:a:0", "-map_metadata", "-1", "-af", "loudnorm=I=-20:TP=-2,aresample=48000"]);
-        cmd.args(["-ac", "2", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-f", "mp4", "-y"]).arg(probe::input(&to));
-        probe::run(cmd, Duration::from_secs(20)).await?;
-        anyhow::Ok(tokio::fs::read(&to).await?)
+        cmd.args(["-v", "error", "-abort_on", "empty_output", "-protocol_whitelist", "file", "-f", format]);
+        cmd.args(["-ss", &format!("{from_ms}ms"), "-i"]).arg(probe::input(&from));
+        cmd.args(args).args(["-map_metadata", "-1", "-movflags", "+faststart", "-y"]).arg(probe::input(&to));
+        if let Some(size) = still {
+            cmd.args(["-map", "0:v:0", "-vf", size, "-frames:v", "1", "-q:v", "3", "-update", "1", "-f", "image2", "-y"])
+                .arg(probe::input(&face));
+        }
+        probe::run(cmd, Duration::from_secs(secs)).await?;
+        let face = if still.is_some() { tokio::fs::read(&face).await? } else { Vec::new() };
+        anyhow::Ok((tokio::fs::read(&to).await?, face))
     }
     .await;
-    for f in [&from, &to] {
+    for f in [&from, &to, &face] {
         let _ = tokio::fs::remove_file(f).await;
     }
     made
@@ -166,5 +191,10 @@ mod tests {
         assert_eq!(sound_format(b"RIFF\0\0\0\0WAVEfmt "), Some("wav"));
         // Плейлист увёл бы ffmpeg к чужим файлам
         assert_eq!(sound_format(b"#EXTM3U\nfile:///etc/passwd"), None);
+    }
+    #[test]
+    fn film_is_not_a_photo_or_a_song() {
+        assert!(is_video(b"\0\0\0\x18ftypmp42") && is_video(b"\0\0\0\x14ftypqt  ") && is_video(&[0x1a, 0x45, 0xdf, 0xa3]));
+        assert!(!is_video(b"\0\0\0\x18ftypheic") && !is_video(b"\0\0\0\x18ftypM4A ") && !is_video(b"GIF89a") && !is_video(b""));
     }
 }

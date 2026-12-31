@@ -57,9 +57,11 @@ struct LiveRoomTests {
 
             // Стикер у обоих — в одной точке картинки
             a.together?.hand = Sticker.drawings[0]
-            a.together?.hurl(x: 0.4, y: 0.3)
+            a.together?.spot = CGPoint(x: 0.4, y: 0.3)
+            a.together?.turn = 180
+            a.together?.hurl()
             try await wait("стикер долетел", 5) { a.together?.stuck.count == 1 && b.together?.stuck == a.together?.stuck }
-            #expect(b.together?.stuck.first?.x == 0.4 && b.pictureAspect == a.pictureAspect)
+            #expect(b.together?.stuck.first?.x == 0.4 && b.together?.stuck.first?.tilt == 180 && b.pictureAspect == a.pictureAspect)
 
             b.seek(to: 120_000)
             try await wait("оба на новом месте") { a.running && b.running && a.exactMs > 119_000 && b.exactMs > 119_000 }

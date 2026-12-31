@@ -57,6 +57,7 @@ static class Checks {
                 }
                 return bad.Count == 0 ? $"кнопок {all.Count}, все на месте" : throw new($"под курсором перестроились {bad.Count} из {all.Count}: {string.Join(", ", bad)}");
             }
+            case "slide": var to = arg.Split('/'); (Find(app.Window.Content, e => e is Slider && Named(e).Contains(to[0], StringComparison.CurrentCultureIgnoreCase)) as Slider ?? throw new($"нет «{to[0]}»")).Value = double.Parse(to[1], System.Globalization.CultureInfo.InvariantCulture); await Task.Delay(500); return to[1];
             case "type": var box = Find(app.Window.Content, e => e is TextBox) as TextBox ?? throw new("нет поля"); box.Text = arg; await Task.Delay(1500); return "написано";
             // Дошла бы мышь до каждой кнопки, которую видно на экране
             case "reach": return Reach(app, app.Window.Content);

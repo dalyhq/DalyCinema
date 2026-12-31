@@ -2,7 +2,7 @@ import type { GifAccess, Sticker } from '~/api/types'
 // Гифки KLIPY: разбор ответа и адреса запросов. Служба просит не менять ни адреса картинок, ни порядок. Проверяется bun test
 export type GifKind = 'gifs' | 'stickers' | 'clips'
 /** Гифка в руках: как стикер, но с маленькой картинкой для лотка и именем для отметки «поделились» */
-export interface Gif extends Sticker { slug: string, thumb: string, kind: GifKind, /** по какому запросу нашли */ q: string }
+export interface Gif extends Sticker { slug: string, thumb: string, kind: GifKind, /** по какому запросу нашли */ q: string, /** чей звук положили поверх */ voice?: string }
 export const isGif = (s: Sticker): s is Gif => 'slug' in s
 
 interface File { url: string, width: number, height: number, size: number }

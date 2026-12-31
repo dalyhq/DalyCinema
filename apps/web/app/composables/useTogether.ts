@@ -81,8 +81,8 @@ export function useTogether(p: Player, video: Readonly<Ref<HTMLVideoElement | nu
       stuck.value = [...stuck.value, s].slice(-10)
       setTimeout(() => { stuck.value = stuck.value.filter(x => x.id !== s.id) }, ms)
     }
-    if (!s.sticker.imageUrl?.startsWith('http')) { show(); return }
     if (s.sticker.clipUrl) { film(s, show); return }
+    if (!s.sticker.imageUrl?.startsWith('http')) { show(); return }
     // Гифка едет издалека: показываем, когда доехала, иначе пять секунд висела бы пустота. Опоздала — шутка уже не к месту
     const img = new Image()
     const late = Date.now() + 5000
@@ -103,12 +103,12 @@ export function useTogether(p: Player, video: Readonly<Ref<HTMLVideoElement | nu
   }
   let threw: number[] = []
   /** false — слишком часто: сервер такое всё равно не передаст */
-  function hurl(what: { type: 'sticker', sticker: string } | Pick<Extract<RoomSay, { type: 'gif' }>, 'type' | 'gif'>, x: number, y: number, size: number) {
+  function hurl(what: { type: 'sticker', sticker: string } | Pick<Extract<RoomSay, { type: 'gif' }>, 'type' | 'gif'>, at: { x: number, y: number, size: number, angle?: number }) {
     const now = Date.now()
     threw = threw.filter(t => now - t < 6500)
     if (threw.length >= 6) { ui.toast(t('room.hush'), { key: 'hush' }); return false }
     threw.push(now)
-    say({ ...what, x, y, size })
+    say({ ...what, ...at })
     return true
   }
 

@@ -205,7 +205,7 @@ pub fn app(st: AppState) -> Router {
         app = app.nest_service("/_nuxt", built).fallback_service(site);
     }
     app.layer(RequestBodyLimitLayer::new(12 << 20))
-        .merge(plugins::upload().merge(stickers::sounds()).layer(axum::middleware::from_fn(crate::tell::answer)))
+        .merge(plugins::upload().merge(stickers::uploads()).layer(axum::middleware::from_fn(crate::tell::answer)))
         .layer(SetResponseHeaderLayer::if_not_present(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")))
         .layer(SetResponseHeaderLayer::if_not_present(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY")))
         .layer(axum::middleware::from_fn(referrer))

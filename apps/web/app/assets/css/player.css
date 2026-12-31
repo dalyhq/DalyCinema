@@ -388,7 +388,8 @@ html.is-turned-player .is-turned .menu-layer { display: block; }
 .player.has-sheet .throws { right: var(--sheet); }
 .throws.is-armed { z-index: 3; pointer-events: auto; touch-action: none; cursor: crosshair; }
 .throws > * { position: absolute; pointer-events: none; translate: -50% -50%; container-type: inline-size; }
-.throws__one { rotate: var(--tilt, 0deg); animation: slap var(--life, 5s) linear both; }
+.throws > * > .stick { rotate: var(--tilt, 0deg); }
+.throws__one { animation: slap var(--life, 5s) linear both; }
 .throws__one small { position: absolute; top: 100%; left: 50%; translate: -50% 0; margin-top: 2px; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
 .throws__hand { opacity: .75; }
 .stick--clip { border-radius: 8px; background: #000; }
@@ -418,6 +419,7 @@ html.is-turned-player .is-turned .menu-layer { display: block; }
 .player.is-aiming:not(.is-stacked):has(.cut) .sub-line { bottom: calc(210px + var(--safe-bottom)); }
 .tray__top { display: flex; align-items: center; min-height: 44px; margin-right: -10px; }
 .tray__hint { flex: 1; min-width: 0; margin: 0; font-size: 14px; color: var(--text-2); }
+@container (max-width: 1000px) { :not(.is-stacked) > .tray .tray__hint { display: none; } }
 .tray__tabs { display: flex; gap: 20px; margin-right: 24px; }
 .tray__tabs button { height: 44px; font-size: 14px; color: var(--text-2); white-space: nowrap; }
 .tray__tabs button[aria-selected="true"] { color: var(--text-1); box-shadow: inset 0 -2px 0 var(--amber); }
@@ -436,9 +438,6 @@ html.is-turned-player .is-turned .menu-layer { display: block; }
 .tray__add span { white-space: nowrap; }
 .tray__add i { font-size: 22px; }
 /* Звуки различают по значку и подписи */
-.tray__one--sound { width: 80px; padding: 4px; align-content: center; gap: 4px; font-size: 11px; color: var(--text-2); }
-.tray__one--sound .snd { width: 36px; pointer-events: none; }
-.tray__one--sound span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tray__note.snd { right: 2px; bottom: 2px; width: 24px; box-shadow: 0 0 0 2px #000; }
 /* Пальцем линию просто тянут, стрелки нужны только мыши */
 .strip { position: relative; min-width: 0; }
@@ -477,6 +476,7 @@ html.is-turned-player .is-turned .menu-layer { display: block; }
 .cut__in { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: var(--r-xs); background: var(--fill-2); pointer-events: none; }
 .cut__look { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .cut__face { width: 40px; }
+.cut__film { width: 120px; aspect-ratio: 16 / 9; object-fit: contain; border-radius: var(--r-sm); background: var(--fill-1); }
 .cut__name { flex: 1 1 0; min-width: 0; }
 .cut__colors { display: flex; flex: 0 0 100%; justify-content: space-between; }
 .cut__color { width: 36px; height: 40px; display: grid; place-items: center; }

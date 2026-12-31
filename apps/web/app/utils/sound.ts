@@ -15,10 +15,13 @@ export function loudness(data: Float32Array, n: number): number[] {
   const most = Math.max(...bars)
   return most > 0 ? bars.map(b => b / most) : bars
 }
+/** Своё видео: длиннее уже отвлекает от фильма */
+export const CLIP_SECS = 10
+export const CLIP_BYTES = 50 << 20
 /** Начало куска: не раньше нуля и так, чтобы он влез целиком */
-export const cutFrom = (at: number, long: number) => Math.max(0, Math.min(at, long - SOUND_SECS))
+export const cutFrom = (at: number, long: number, take = SOUND_SECS) => Math.max(0, Math.min(at, long - take))
 /** Тишину в начале пропускаем сами */
-export function firstSound(data: Float32Array, rate: number): number {
+export function firstSound(data: Float32Array, rate: number, take = SOUND_SECS): number {
   const i = data.findIndex(x => Math.abs(x) > 0.02)
-  return i < 0 ? 0 : cutFrom(Math.max(0, i / rate - 0.05), data.length / rate)
+  return i < 0 ? 0 : cutFrom(Math.max(0, i / rate - 0.05), data.length / rate, take)
 }

@@ -70,19 +70,19 @@ try {
   need((await author('POST', `/api/stickers/${meme.id}/sound`, Buffer.alloc((20 << 20) + 1))).json.error.message.includes('20 МБ'), 'больше 20 МБ — отказ с объяснением')
   await author('POST', `/api/stickers/${meme.id}/sound`, wav)
 
-  // ─── Значок звука и звук сам по себе ───
+  // ─── Значок звука и звук поверх встроенного рисунка ───
   const q = o => new URLSearchParams(o).toString()
   const marked = (await author('POST', `/api/stickers/${meme.id}/sound?${q({ icon: '💀', color: 'red' })}`, wav)).json
-  need(marked.soundIcon === '💀' && marked.soundColor === 'red' && !marked.bare, 'у звука на меме свой значок')
-  need((await author('POST', `/api/stickers/${meme.id}/sound?${q({ icon: '<b>', color: 'red' })}`, wav)).status === 400 && (await author('POST', `/api/sounds?${q({ color: 'url(x)' })}`, wav)).status === 400, 'чужой значок и цвет — отказ')
-  const made = await author('POST', `/api/sounds?${q({ name: 'Бам', icon: '💥', color: 'orange', from: 2000 })}`, wav)
+  need(marked.soundIcon === '💀' && marked.soundColor === 'red' && marked.id === meme.id, 'у звука на меме свой значок')
+  need((await author('POST', `/api/stickers/${meme.id}/sound?${q({ icon: '<b>', color: 'red' })}`, wav)).status === 400 && (await author('POST', `/api/stickers/crown/sound?${q({ color: 'url(x)' })}`, wav)).status === 400, 'чужой значок и цвет — отказ')
+  need((await author('POST', '/api/sounds?name=x', wav)).status === 404, 'звука без картинки не бывает')
+  const made = await author('POST', `/api/stickers/crown/sound?${q({ name: 'Бам', icon: '💥', color: 'orange', from: 2000 })}`, wav)
   const bam = made.json
-  need(made.status === 200 && bam.bare && bam.mine && bam.name === 'Бам' && bam.soundIcon === '💥' && (await raw(friend, bam.soundUrl)).status === 200, 'звук живёт и без картинки')
-  need((await fetch(base + bam.imageUrl)).headers.get('content-type') === 'image/png' && (await raw(author, `/api/stickers/${bam.id}/image`)).status === 404, 'прежним приложениям вместо значка — общий рисунок')
+  need(made.status === 200 && bam.mine && bam.name === 'Бам' && bam.id !== 'crown' && bam.imageUrl === '/stickers/crown.png' && bam.soundIcon === '💥' && (await raw(friend, bam.soundUrl)).status === 200, 'встроенный рисунок со звуком — новый мем')
+  need((await author('POST', '/api/stickers/nope/sound', wav)).status === 404 && (await raw(author, `/api/stickers/${bam.id}/image`)).status === 404, 'выдуманный рисунок — отказ')
   const other = (await author('PATCH', `/api/stickers/${bam.id}`, { name: 'Бум', icon: '🔥', color: 'pink' })).json
   need(other.name === 'Бум' && other.soundIcon === '🔥' && other.soundColor === 'pink' && other.soundUrl === bam.soundUrl, 'значок и название меняются, звук тот же')
   need((await friend('PATCH', `/api/stickers/${bam.id}`, { icon: '💀' })).status === 404 && (await author('PATCH', `/api/stickers/${bam.id}`, { icon: 'x' })).status === 400, 'чужой значок не сменить, выдуманный не поставить')
-  need((await author('DELETE', `/api/stickers/${bam.id}/sound`)).status === 400, 'у звука без картинки звук не отнять')
   const his2 = (await friend('POST', '/api/stickers?name=x', png)).json
   const lent = (await friend('POST', `/api/stickers/${his2.id}/sound?like=${bam.id}`)).json
   need(lent.soundIcon === '🔥' && (await raw(friend, lent.soundUrl)).data.equals((await raw(friend, bam.soundUrl)).data), 'готовый звук друга ложится на свой мем')
@@ -90,6 +90,24 @@ try {
   need((await stranger('POST', `/api/stickers/${far.id}/sound?like=${bam.id}`)).status === 404, 'звук чужого не взять')
   await friend('DELETE', `/api/stickers/${his2.id}`)
   await stranger('DELETE', `/api/stickers/${far.id}`)
+
+  // ─── Своё видео ───
+  const mov = ff('a.mov', '-f', 'lavfi', '-i', 'testsrc2=s=1920x1080:r=60:d=14', '-f', 'lavfi', '-i', 'sine=440:d=14', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest')
+  const shot = await author('POST', `/api/stickers?${q({ name: 'Ролик', from: 1000 })}`, mov)
+  const reel = shot.json
+  need(shot.status === 200 && reel.clipUrl && !reel.soundUrl && reel.width === 640 && Math.abs(reel.height - 360) < 2, 'видео принято')
+  const film0 = await raw(null, reel.clipUrl)
+  const about = sides(film0.data)
+  need(film0.headers.get('content-type') === 'video/mp4' && about.includes('h264,720,406') && about.includes('aac') && Math.abs(Number(about.split('\n').at(-1)) - 10) < 0.3, `из 14 секунд 1080p осталось: ${about.replaceAll('\n', ' ')}, ${Math.round(film0.data.length / 1024)} КБ`)
+  const slice = await fetch(base + reel.clipUrl, { headers: { range: 'bytes=0-1' } })
+  need(slice.status === 206 && slice.headers.get('content-range') === `bytes 0-1/${film0.data.length}` && (await slice.arrayBuffer()).byteLength === 2, 'видео отдаётся кусками: иначе Safari не играет')
+  need(sides((await raw(friend, reel.imageUrl)).data).startsWith('mjpeg,640,'), 'для лотка — кадр из видео')
+  need((await author('POST', `/api/stickers/${reel.id}/sound`, wav)).status === 400, 'второй звук на видео не кладём')
+  need((await author('POST', '/api/stickers?name=x', mov.subarray(0, 3000))).status === 400 && (await author('POST', '/api/stickers?name=x&from=60000', mov)).status === 400, 'обрывок видео и место за концом — отказ')
+  await author('POST', '/api/stickers?name=mute', png)
+  const order = await list(author)
+  const loudOnes = order.map(s => !!(s.soundUrl || s.clipUrl))
+  need(loudOnes.indexOf(false) > 0 && !loudOnes.slice(loudOnes.indexOf(false)).includes(true), 'со звуком — впереди')
 
   // ─── Кому видно ───
   const seen = (await list(friend)).find(s => s.id === meme.id)
@@ -105,20 +123,20 @@ try {
   const title = await until(async () => (await api('GET', '/api/titles?limit=50')).json.items.find(t => t.title === 'Demo Sticker'), 20_000, 'фильм в каталоге')
   const room = (await author('POST', '/api/rooms', { titleId: title.id })).json
   const [a, f, x] = await Promise.all([author, friend, stranger].map(w => sit(room.id, w)))
-  a.say({ type: 'sticker', sticker: meme.id, x: 0.3, y: 0.4, size: 0.2 })
+  a.say({ type: 'sticker', sticker: meme.id, x: 0.3, y: 0.4, size: 0.2, angle: 190 })
   await until(() => [a, f, x].every(m => m.stuck().length === 1), 3000, 'мем у всех')
   const [mine, his] = [a.stuck()[0], x.stuck()[0]]
-  need(JSON.stringify(mine) === JSON.stringify(his) && his.x === 0.3 && his.y === 0.4 && his.size === 0.2 && his.name === 'Автор' && his.by === author.id && his.sticker.soundUrl, 'мем прилетел всем в одно место, со звуком')
+  need(JSON.stringify(mine) === JSON.stringify(his) && his.x === 0.3 && his.y === 0.4 && his.size === 0.2 && his.angle === -170 && his.name === 'Автор' && his.by === author.id && his.sticker.soundUrl, 'мем прилетел всем в одно место, со звуком и поворотом')
   need((await raw(stranger, his.sticker.imageUrl)).status === 200, 'в комнате мем видит и тот, кто не в друзьях')
   f.say({ type: 'sticker', sticker: 'glasses', x: -5, y: 9, size: 40 })
   f.say({ type: 'sticker', sticker: '💀', x: 0.5, y: 0.5, size: 0.3 })
   await until(() => a.stuck().length === 3, 3000, 'встроенный и эмодзи')
   const [glasses, skull] = a.stuck().slice(1)
-  need(glasses.x === 0 && glasses.y === 1 && glasses.size === 0.7 && skull.sticker.id === '💀' && !skull.sticker.imageUrl, 'встроенный и эмодзи: место и размер в пределах')
+  need(glasses.x === 0 && glasses.y === 1 && glasses.size === 0.7 && glasses.angle === undefined && skull.sticker.id === '💀' && !skull.sticker.imageUrl, 'встроенный и эмодзи: место и размер в пределах')
   need((await fetch(base + glasses.sticker.imageUrl)).headers.get('content-type') === 'image/png', 'рисунок встроенного на месте')
-  a.say({ type: 'sticker', sticker: bam.id, x: 0.5, y: 0.5, size: 0.12 })
-  await until(() => x.stuck().length === 4, 3000, 'звук у всех')
-  need(x.stuck()[3].sticker.bare && x.stuck()[3].sticker.soundIcon === '🔥' && x.stuck()[3].sticker.soundUrl, 'звук прилетел всем со значком')
+  a.say({ type: 'sticker', sticker: reel.id, x: 0.5, y: 0.5, size: 0.34 })
+  await until(() => x.stuck().length === 4, 3000, 'видео у всех')
+  need(x.stuck()[3].sticker.clipUrl === reel.clipUrl, 'своё видео прилетело всем')
   // Чужой мем, выдуманный, путь и длинный текст
   for (const s of [meme.id, 'nope', '../../etc/passwd', '😀', 'я'.repeat(500)]) x.say({ type: 'sticker', sticker: s, x: 0.5, y: 0.5, size: 0.2 })
   await sleep(500)
@@ -154,14 +172,18 @@ try {
   await sleep(500)
   need(f.stuck().length === count + 1 && a.ws.readyState === 1, 'чужие адреса не проходят, связь цела')
 
+  // Отказы тоже тратят броски
   await sleep(6000)
+  fly(cat, { voice: bam.id })
+  await until(() => f.stuck().length === count + 2, 3000, 'гифка со звуком')
+  need(f.stuck().at(-1).sticker.imageUrl === cat && f.stuck().at(-1).sticker.soundUrl === bam.soundUrl && f.stuck().at(-1).sticker.soundIcon === '🔥', 'звук мема ложится на гифку')
   const film = 'https://static.klipy.com/ii/cat.mp4'
   fly(cat, { clip: film })
-  await until(() => f.stuck().length === count + 2, 3000, 'клип у друга')
+  await until(() => f.stuck().length === count + 3, 3000, 'клип у друга')
   need(f.stuck().at(-1).sticker.clipUrl === film && f.stuck().at(-1).sticker.imageUrl === cat, 'клип прилетел всем: видео новым, картинка прежним')
   fly(cat, { clip: 'https://evil.example/cat.mp4' })
   await sleep(400)
-  need(f.stuck().length === count + 2, 'чужое видео не проходит')
+  need(f.stuck().length === count + 3, 'чужое видео не проходит')
 
   const late = await sit(room.id, admin)
   await sleep(300)
@@ -170,7 +192,7 @@ try {
 
   // ─── Удаление ───
   need((await admin('DELETE', `/api/stickers/${meme.id}`)).status === 204 && (await raw(author, meme.imageUrl)).status === 404, 'администратор убирает неуместное')
-  sql(`INSERT INTO stickers (user_id, name, mime, image, width, height) SELECT :'a', 'x', 'image/png', '', 1, 1 FROM generate_series(1, 59)`, { a: author.id })
+  sql(`INSERT INTO stickers (user_id, name, mime, image, width, height) SELECT :'a', 'x', 'image/png', '', 1, 1 FROM generate_series(1, 60 - (SELECT count(*) FROM stickers WHERE user_id = :'a')::int)`, { a: author.id })
   const over = await author('POST', '/api/stickers?name=x', png)
   need(over.status === 400 && over.json.error.message.includes('60'), 'шестьдесят на человека, дальше — отказ')
 }

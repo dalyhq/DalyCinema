@@ -504,10 +504,9 @@ const routes: [string, RegExp, (m: string[], q: URLSearchParams, b: Body) => unk
   ['GET', /^\/titles\/([^/]+)\/friends$/, (m): TitleFriend[] => (flags.get('empty') || !['saito', 'fog-river'].includes(m[1]!) ? [] : [{ id: 'u3', name: 'Ника', state: m[1] === 'saito' ? 'watching' : 'watched', last: m[1] === 'saito' ? { season: 1, number: 5 } : null, liked: 1, score: 9 }, { id: 'u2', name: 'Лев', state: 'watched', liked: 0, score: 7 }, { id: 'u5', name: 'Вера', state: 'planned', liked: 0 }])],
   ['GET', /^\/gifs$/, () => (flags.get('gifs') ? { api: flags.get('gifs'), who: 'mock', filter: 'medium' } : null)],
   ['GET', /^\/stickers$/, () => memes],
-  ['POST', /^\/stickers$/, (_, q, b) => { const s: Sticker = { id: `m${memes.length}`, name: q.get('name') ?? '', imageUrl: URL.createObjectURL(b as unknown as Blob), width: 1, height: 1, mine: true, by: me.name }; memes.unshift(s); return s }],
-  ['POST', /^\/sounds$/, (_, q, b) => { const s: Sticker = { id: `m${memes.length}`, name: q.get('name') || 'Звук', imageUrl: '/stickers/sound.png', soundUrl: URL.createObjectURL(b as unknown as Blob), soundIcon: q.get('icon'), soundColor: q.get('color'), bare: true, width: 1, height: 1, mine: true, by: me.name }; memes.unshift(s); return s }],
+  ['POST', /^\/stickers$/, (_, q, b) => { const f = b as unknown as Blob; const url = URL.createObjectURL(f); const film = f.type.startsWith('video/'); const s: Sticker = { id: `m${++made}`, name: q.get('name') ?? '', imageUrl: film ? '/stickers/boom.png' : url, clipUrl: film ? url : null, width: film ? 16 : 1, height: film ? 9 : 1, mine: true, by: me.name }; memes.unshift(s); return s }],
   ['PATCH', /^\/stickers\/([^/]+)$/, (m, _, b) => { const i = memes.findIndex(s => s.id === m[1]); return memes[i] = { ...memes[i]!, soundIcon: String(b.icon), soundColor: String(b.color), ...(b.name ? { name: String(b.name) } : {}) } }],
-  ['POST', /^\/stickers\/([^/]+)\/sound$/, (m, q, b) => { const i = memes.findIndex(s => s.id === m[1]); const like = memes.find(s => s.id === q.get('like')); return memes[i] = { ...memes[i]!, soundUrl: like?.soundUrl ?? URL.createObjectURL(b as unknown as Blob), soundIcon: like?.soundIcon ?? q.get('icon'), soundColor: like?.soundColor ?? q.get('color') } }],
+  ['POST', /^\/stickers\/([^/]+)\/sound$/, (m, q, b) => { if (!memes.some(s => s.id === m[1])) memes.unshift({ id: `m${++made}`, name: q.get('name') ?? '', imageUrl: `/stickers/${m[1]}.png`, width: 1, height: 1, mine: true, by: me.name }); const i = Math.max(0, memes.findIndex(s => s.id === m[1])); const like = memes.find(s => s.id === q.get('like')); return memes[i] = { ...memes[i]!, soundUrl: like?.soundUrl ?? URL.createObjectURL(b as unknown as Blob), soundIcon: like?.soundIcon ?? q.get('icon'), soundColor: like?.soundColor ?? q.get('color') } }],
   ['DELETE', /^\/stickers\/([^/]+)\/sound$/, (m) => { const i = memes.findIndex(s => s.id === m[1]); return memes[i] = { ...memes[i]!, soundUrl: null, soundIcon: null, soundColor: null } }],
   ['DELETE', /^\/stickers\/([^/]+)$/, (m) => { memes.splice(memes.findIndex(s => s.id === m[1]), 1) }],
   ['GET', /^\/rooms$/, () => [...rooms.values()]],
@@ -593,6 +592,7 @@ const nika = { id: 'u3', name: 'Ника' }
 const rooms = new Map<string, Room>()
 const lines = new Map<string, Socket>()
 const memes: Sticker[] = []
+let made = 0
 const talks: RoomLine[] = flags.get('empty') ? [] : [[nika, 'Я уже заварила чай'], [nika, 'Включай, как будешь готова'], [me, 'Минуту, ищу плед']].map(([by, text], n) => ({ id: String(n).padStart(20, '0'), by: (by as typeof nika).id, name: (by as typeof nika).name, text: text as string, at: ago(5 - n) }))
 const serverNow = () => new Date(Date.now() + SKEW).toISOString()
 function makeRoom(id: string, titleId: string, episodeId: string | undefined, host: { id: string, name: string }): Room {
@@ -622,8 +622,8 @@ export function socket(path: string): Socket {
     if (!r || s.readyState !== 1) return
     if (m.type === 'ping') { tell({ type: 'pong', t: m.t, now: Date.now() + SKEW }); return }
     if (m.type === 'chat') { talk(me, m.text); setTimeout(() => { talk(nika, 'Ага, я тоже это заметила'); tell({ type: 'react', by: nika.id, emoji: '😂' }) }, 1500); return }
-    if (m.type === 'sticker') { const own = memes.find(s => s.id === m.sticker); tell({ type: 'sticker', id: crypto.randomUUID(), by: me.id, name: me.name, sticker: own ?? { id: m.sticker, name: '', imageUrl: /^[a-z]+$/.test(m.sticker) ? `/stickers/${m.sticker}.png` : null, width: 1, height: 1, mine: false }, x: m.x, y: m.y, size: m.size }); return }
-    if (m.type === 'gif') { tell({ type: 'sticker', id: crypto.randomUUID(), by: me.id, name: me.name, sticker: { ...m.gif, id: m.gif.url, imageUrl: m.gif.url, clipUrl: m.gif.clip, mine: false }, x: m.x, y: m.y, size: m.size }); return }
+    if (m.type === 'sticker') { const own = memes.find(s => s.id === m.sticker); tell({ type: 'sticker', id: crypto.randomUUID(), by: me.id, name: me.name, sticker: own ?? { id: m.sticker, name: '', imageUrl: /^[a-z]+$/.test(m.sticker) ? `/stickers/${m.sticker}.png` : null, width: 1, height: 1, mine: false }, x: m.x, y: m.y, size: m.size, angle: m.angle }); return }
+    if (m.type === 'gif') { tell({ type: 'sticker', id: crypto.randomUUID(), by: me.id, name: me.name, sticker: { ...m.gif, id: m.gif.url, imageUrl: m.gif.url, clipUrl: m.gif.clip, soundUrl: memes.find(s => s.id === m.gif.voice)?.soundUrl, mine: false }, x: m.x, y: m.y, size: m.size, angle: m.angle }); return }
     if (m.type === 'react') { tell({ type: 'react', by: me.id, emoji: m.emoji }); return }
     if (m.type === 'ready') r.people.find(p => p.id === me.id)!.ready = m.ready
     else if (m.type === 'episode') { r.people.find(p => p.id === me.id)!.ready = false; r.state = 'playing'; Object.assign(r, { episode: allEpisodes(r.title.id).find(e => e.id === m.episodeId) ?? r.episode, positionMs: 0, at: serverNow() }) }

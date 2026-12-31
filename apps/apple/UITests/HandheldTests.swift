@@ -617,6 +617,37 @@ final class HandheldTests: XCTestCase {
         XCTAssert(field.exists)
     }
 
+    /// Мем со звуком: первое нажатие — себе, поворот, второе — всем; у звука меняется значок.
+    func testMemes() {
+        let app = start("-open", "join:019b0000-0000-7000-8000-000000000001", scenario: "room")
+        XCTAssert(app.buttons["Закрыть плеер"].waitForExistence(timeout: 10)); pause(3)
+        if !app.buttons["Вместе"].firstMatch.isHittable { app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.15)).tap(); pause(0.5) }
+        app.buttons["Вместе"].firstMatch.tap(); pause(1)
+        app.buttons["Стикеры"].tap(); pause(1.2); shot("memes")
+        app.buttons["Ква"].tap(); pause(0.6)
+        app.sliders["Поворот"].adjust(toNormalizedSliderPosition: 0.75); pause(0.4); shot("memes-turned")
+        app.buttons["Ква"].tap(); pause(1.2); shot("memes-thrown")
+        app.buttons["Мем: Ква"].tap(); pause(0.6)
+        app.buttons["Значок"].tap(); pause(0.8)
+        app.buttons["🎸"].tap(); app.buttons["Розовый"].tap(); pause(0.3); shot("memes-form")
+        app.buttons["Сохранить"].tap(); pause(0.8); shot("memes-changed")
+        XCTAssert(app.buttons["Свой мем"].exists)
+    }
+
+    /// Клипы: нужна та же подставная служба, что и гифкам.
+    func testClips() throws {
+        guard let gifs = ProcessInfo.processInfo.environment["GIFS"] else { throw XCTSkip("нет подставной службы гифок") }
+        let app = start("-gifs", gifs, "-open", "join:019b0000-0000-7000-8000-000000000001", scenario: "room")
+        XCTAssert(app.buttons["Закрыть плеер"].waitForExistence(timeout: 10)); pause(3)
+        if !app.buttons["Вместе"].firstMatch.isHittable { app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.15)).tap(); pause(0.5) }
+        app.buttons["Вместе"].firstMatch.tap(); pause(1)
+        app.buttons["Стикеры"].tap(); pause(1)
+        app.buttons["Клипы"].tap(); pause(1.5)
+        let first = app.buttons["Клип 0"]
+        XCTAssert(first.waitForExistence(timeout: 4)); first.tap(); pause(0.6); shot("clips-tray")
+        first.tap(); pause(1.6); shot("clips-thrown")
+    }
+
     /// Гифки: нужна подставная служба, её адрес — в TEST_RUNNER_GIFS.
     func testGifs() throws {
         guard let gifs = ProcessInfo.processInfo.environment["GIFS"] else { throw XCTSkip("нет подставной службы гифок") }

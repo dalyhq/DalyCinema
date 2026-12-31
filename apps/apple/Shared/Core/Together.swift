@@ -149,13 +149,16 @@ struct JumpWatch {
 
 enum RoomSay: Encodable, Equatable, Sendable {
     case play(Double), pause(Double), seek(Double), ready(Bool), episode(String), audio(String), rate(Double), chat(String), react(String), ping(Double)
-    case sticker(String, x: Double, y: Double, size: Double), gif(Sticker, x: Double, y: Double, size: Double)
+    case sticker(String, Spot), gif(Sticker, Spot)
 
-    private enum Key: CodingKey { case type, positionMs, ready, episodeId, audioTrackId, rate, text, emoji, t, sticker, gif, x, y, size }
-    private struct Shown: Encodable { var url: String; var name: String; var width: Double; var height: Double }
+    /// Середина, ширина и поворот. Поворота нет — человек не поворачивал
+    struct Spot: Hashable, Sendable { var x: Double; var y: Double; var size: Double; var angle: Double? }
+    private enum Key: CodingKey { case type, positionMs, ready, episodeId, audioTrackId, rate, text, emoji, t, sticker, gif, x, y, size, angle }
+    private struct Shown: Encodable { var url: String; var name: String; var width: Double; var height: Double; var clip: String?; var voice: String? }
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: Key.self)
         // Сервер ждёт целые миллисекунды
+        func put(_ s: Spot) throws { try c.encode(s.x, forKey: .x); try c.encode(s.y, forKey: .y); try c.encode(s.size, forKey: .size); try c.encodeIfPresent(s.angle, forKey: .angle) }
         func at(_ type: String, _ ms: Double) throws { try c.encode(type, forKey: .type); try c.encode(Int(ms.rounded()), forKey: .positionMs) }
         switch self {
         case .play(let ms): try at("play", ms)
@@ -167,12 +170,12 @@ enum RoomSay: Encodable, Equatable, Sendable {
         case .rate(let r): try c.encode("rate", forKey: .type); try c.encode(r, forKey: .rate)
         case .chat(let s): try c.encode("chat", forKey: .type); try c.encode(s, forKey: .text)
         case .react(let e): try c.encode("react", forKey: .type); try c.encode(e, forKey: .emoji)
-        case .sticker(let id, let x, let y, let size):
+        case .sticker(let id, let spot):
             try c.encode("sticker", forKey: .type); try c.encode(id, forKey: .sticker)
-            try c.encode(x, forKey: .x); try c.encode(y, forKey: .y); try c.encode(size, forKey: .size)
-        case .gif(let s, let x, let y, let size):
-            try c.encode("gif", forKey: .type); try c.encode(Shown(url: s.imageUrl ?? "", name: s.name, width: s.width, height: s.height), forKey: .gif)
-            try c.encode(x, forKey: .x); try c.encode(y, forKey: .y); try c.encode(size, forKey: .size)
+            try put(spot)
+        case .gif(let s, let spot):
+            try c.encode("gif", forKey: .type); try c.encode(Shown(url: s.imageUrl ?? "", name: s.name, width: s.width, height: s.height, clip: s.clipUrl, voice: s.voice), forKey: .gif)
+            try put(spot)
         case .ping(let t): try c.encode("ping", forKey: .type); try c.encode(Int(t.rounded()), forKey: .t)
         }
     }
