@@ -1,7 +1,7 @@
 # Тексты страницы в App Store
 
 Пределы: название и подзаголовок — 30 знаков, рекламный текст — 170, ключевые слова — 100 байт. Проверяет `check.py`.
-«vision» — описание для Apple Vision Pro, остальное у всех платформ общее.
+«vision» — описание для Apple Vision Pro, «tvnews» — «Что нового» для Apple TV, остальное у всех платформ общее.
 Чужие названия в ключевых словах Apple запрещает (2.3.7).
 
 Bundle ID `rest.daly.cinema`, SKU `dalycinema`, основной язык — английский.
@@ -32,7 +32,7 @@ WATCH
 
 TOGETHER
 • Watch in sync with friends: pause for one is pause for all
-• Chat and stickers right over the picture
+• Chat, stickers and memes with sound right over the picture
 • Recommend a film to a friend
 
 YOUR LIBRARY
@@ -61,7 +61,7 @@ WATCH
 
 TOGETHER
 • Watch in sync with friends: pause for one is pause for all
-• Chat and stickers in a window next to the film
+• Chat, stickers and memes with sound in a window next to the film
 • Recommend a film to a friend
 
 YOUR LIBRARY
@@ -75,7 +75,18 @@ Your account, history and scores live on the server you chose. No ads, no analyt
 
 DalyCinema needs a DalyCinema server.
 ### whatsnew
-First release.
+• Memes with sound while you watch together: put a sound on your own picture or GIF, or add a video up to ten seconds long. You see the meme on the picture before you throw it
+• Report a problem from Settings and attach a screenshot. You can turn off sending to the developers
+• Links open a title in the app, or start it at the right minute
+• If your server is connected to DalyHub: one sign-in, shared friends and the soundtrack on a movie's page
+
+New features need a server updated to version 1.3.0.
+### tvnews
+• Memes with sound while you watch together: they appear right over the picture
+• Report a problem from Settings. You can turn off sending to the developers
+• If your server is connected to DalyHub: one sign-in and shared friends
+
+New features need a server updated to version 1.3.0.
 
 ## ru
 ### name
@@ -102,7 +113,7 @@ DalyCinema показывает фильмы, сериалы и аниме с в
 
 ВМЕСТЕ
 • Смотрите с друзьями одновременно: пауза у одного — пауза у всех
-• Чат и стикеры прямо поверх кадра
+• Чат, стикеры и мемы со звуком прямо поверх кадра
 • Посоветуйте фильм другу
 
 ВАША БИБЛИОТЕКА
@@ -131,7 +142,7 @@ DalyCinema показывает фильмы, сериалы и аниме с в
 
 ВМЕСТЕ
 • Смотрите с друзьями одновременно: пауза у одного — пауза у всех
-• Чат и стикеры в окне рядом с фильмом
+• Чат, стикеры и мемы со звуком в окне рядом с фильмом
 • Посоветуйте фильм другу
 
 ВАША БИБЛИОТЕКА
@@ -145,7 +156,18 @@ DalyCinema показывает фильмы, сериалы и аниме с в
 
 Для работы нужен сервер DalyCinema.
 ### whatsnew
-Первый выпуск.
+• Мемы со звуком при совместном просмотре: добавьте звук к своей картинке или гифке или загрузите видео до десяти секунд. Мем видно на кадре ещё до броска
+• «Сообщить о проблеме» в настройках, можно приложить снимок экрана. Отправку разработчикам можно выключить
+• Ссылки открывают фильм в приложении или сразу включают его с нужной минуты
+• Если ваш сервер подключён к DalyHub: один вход, общие друзья и саундтрек на странице фильма
+
+Для новых возможностей сервер нужно обновить до версии 1.3.0.
+### tvnews
+• Мемы со звуком при совместном просмотре: они появляются прямо поверх кадра
+• «Сообщить о проблеме» в настройках. Отправку разработчикам можно выключить
+• Если ваш сервер подключён к DalyHub: один вход и общие друзья
+
+Для новых возможностей сервер нужно обновить до версии 1.3.0.
 
 ## uk
 ### name
@@ -172,7 +194,7 @@ DalyCinema показує фільми, серіали та аніме з ваш
 
 РАЗОМ
 • Дивіться з друзями одночасно: пауза в одного — пауза в усіх
-• Чат і стікери просто поверх кадру
+• Чат, стікери та меми зі звуком просто поверх кадру
 • Порадьте фільм другові
 
 ВАША БІБЛІОТЕКА
@@ -201,7 +223,7 @@ DalyCinema показує фільми, серіали та аніме з ваш
 
 РАЗОМ
 • Дивіться з друзями одночасно: пауза в одного — пауза в усіх
-• Чат і стікери у вікні поруч із фільмом
+• Чат, стікери та меми зі звуком у вікні поруч із фільмом
 • Порадьте фільм другові
 
 ВАША БІБЛІОТЕКА
@@ -215,4 +237,15 @@ DalyCinema показує фільми, серіали та аніме з ваш
 
 Для роботи потрібен сервер DalyCinema.
 ### whatsnew
-Перший випуск.
+• Меми зі звуком під час спільного перегляду: додайте звук до своєї картинки чи гіфки або завантажте відео до десяти секунд. Мем видно на кадрі ще до кидка
+• «Повідомити про проблему» в налаштуваннях, можна додати знімок екрана. Надсилання розробникам можна вимкнути
+• Посилання відкривають фільм у застосунку або одразу вмикають його з потрібної хвилини
+• Якщо ваш сервер підключено до DalyHub: один вхід, спільні друзі та саундтрек на сторінці фільму
+
+Для нових можливостей сервер потрібно оновити до версії 1.3.0.
+### tvnews
+• Меми зі звуком під час спільного перегляду: вони з’являються просто поверх кадру
+• «Повідомити про проблему» в налаштуваннях. Надсилання розробникам можна вимкнути
+• Якщо ваш сервер підключено до DalyHub: один вхід і спільні друзі
+
+Для нових можливостей сервер потрібно оновити до версії 1.3.0.

@@ -44,8 +44,14 @@ plugins' web requests through that Mac. This is the small helper inside the Mac 
 person, stopped when the app quits. The demo server runs without these modules. The app ships with no sources, no
 addresses and no content for them.
 
+DALYHUB
+A server can be connected to DalyHub, a self-hosted home hub for several services. Then people sign in through it and see
+their friends from it, and a movie's page can link to its soundtrack in our music app DalyWave. On a Mac, such a server
+uses one shared helper for DalyCinema and DalyWave: that is why the Mac app has an app group. The demo server is not
+connected to a hub, so these items are absent there.
+
 USER-GENERATED CONTENT
-People on the same server can chat while watching together. Objectionable words are filtered by the server. Any message
+People on the same server can chat and throw stickers, pictures and clips up to ten seconds long while watching together. Objectionable words are filtered by the server. Any message
 or person can be reported and any person can be blocked (long-press a message, or open a friend's page). Reports go to
 the server's administrator; on the demo server that is us, and we act within 24 hours.
 
@@ -53,6 +59,10 @@ PERMISSIONS AND PRIVACY
 - Local network: used only to reach a server on the user's own network.
 - App Transport Security: only local networking is allowed (NSAllowsLocalNetworking), because many home servers have no
   HTTPS certificate. Any server on the internet must use HTTPS, and ours do.
+- Settings > Report a problem: the text, a screenshot if the person attached one, the app version and the kinds of recent
+  screens go to the server the person uses. That server removes names, addresses and titles from the text and passes it to
+  us through Sentry. App crashes go the same way only if the server's administrator has turned that on: it is off by
+  default. The person can turn off sending to the developers in Settings, and the administrator for the whole server.
 - No analytics, no ads, no third-party SDKs, no tracking.
 
 The demo server returns to its initial state every night at 03:30 UTC.

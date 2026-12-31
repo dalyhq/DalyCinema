@@ -12,7 +12,7 @@
     <UseWinUI>true</UseWinUI><WindowsPackageType>None</WindowsPackageType><EnableDefaultXamlItems>false</EnableDefaultXamlItems>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version Condition="'$(Version)' == ''">1.2.0</Version><Build Condition="'$(Build)' == ''">0</Build>
+    <Version Condition="'$(Version)' == ''">1.3.0</Version><Build Condition="'$(Build)' == ''">0</Build>
     <Demo Condition="'$(Demo)' == ''"></Demo>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>

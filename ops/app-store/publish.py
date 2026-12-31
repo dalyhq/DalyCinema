@@ -85,6 +85,8 @@ APPLE VISION PRO
 - Room chat opens in a window next to the film. Picture enhancement, Picture in Picture and AirPlay are not on this platform."""
 have = draft(me)
 number = os.environ.get("VERSION", "1.0")
+out = {v["attributes"]["platform"] for v in api("GET", f"/v1/apps/{me}/appStoreVersions?limit=50")
+       if v["attributes"]["appVersionState"] in ("READY_FOR_DISTRIBUTION", "REPLACED_WITH_NEW_VERSION")}
 for platform in sys.argv[1:] or ["IOS", "MAC_OS", "TV_OS"]:
     about = {"versionString": number, "copyright": f"{date.today().year} {env['ASC_OWNER']}", "releaseType": "MANUAL"}
     if platform in have:
@@ -93,9 +95,10 @@ for platform in sys.argv[1:] or ["IOS", "MAC_OS", "TV_OS"]:
     else:
         v = api("POST", "/v1/appStoreVersions", one("appStoreVersions", None, {"platform": platform, **about}, app=("apps", me)))["id"]
     # «Что нового» у первого выпуска не бывает: Apple его не принимает
+    news = {} if platform not in out else {"whatsNew": "tvnews" if platform == "TV_OS" else "whatsnew"}
     upsert("appStoreVersionLocalizations", f"/v1/appStoreVersions/{v}/appStoreVersionLocalizations", {"appStoreVersion": ("appStoreVersions", v)}, words,
            lambda l, t: {"description": t["vision" if platform == "VISION_OS" else "description"], "keywords": t["keywords"], "promotionalText": t["promo"],
-                         "supportUrl": f"{SITE}/support{lang(l)}", "marketingUrl": SITE})
+                         "supportUrl": f"{SITE}/support{lang(l)}", "marketingUrl": SITE, **{k: t[v] for k, v in news.items()}})
     detail = {**contact, "demoAccountName": "appreview", "demoAccountRequired": True, "notes": notes + (VISION if platform == "VISION_OS" else "")}
     if p := os.environ.get("DEMO_REVIEW_PASSWORD"):
         detail["demoAccountPassword"] = p
