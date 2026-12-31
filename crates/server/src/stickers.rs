@@ -9,7 +9,8 @@ use uuid::Uuid;
 use crate::{AppState, media::probe};
 
 pub const MAX_IMAGE: usize = 4 << 20;
-pub const MAX_SOUND: usize = 5 << 20;
+/// Целая песня: нужное место из неё выбирает человек
+pub const MAX_SOUND: usize = 20 << 20;
 /// Больше на экране не разглядеть
 const SIDE: u32 = 640;
 /// Длиннее мем перестаёт быть смешным и мешает фильму
@@ -85,7 +86,8 @@ fn sound_format(raw: &[u8]) -> Option<&'static str> {
 }
 
 /// Любой звук — в короткий AAC одной громкости: чужой мем не должен оглушать.
-pub async fn sound(st: &AppState, raw: &[u8]) -> anyhow::Result<Vec<u8>> {
+/// `from` — с какой миллисекунды брать.
+pub async fn sound(st: &AppState, raw: &[u8], from_ms: u32) -> anyhow::Result<Vec<u8>> {
     let format = sound_format(raw).ok_or_else(|| anyhow::anyhow!("not a sound"))?;
     let dir = st.config.data_dir.join("tmp");
     tokio::fs::create_dir_all(&dir).await?;
@@ -94,7 +96,21 @@ pub async fn sound(st: &AppState, raw: &[u8]) -> anyhow::Result<Vec<u8>> {
     let made = async {
         tokio::fs::write(&from, raw).await?;
         let mut cmd = probe::command("ffmpeg");
-        cmd.args(["-v", "error", "-protocol_whitelist", "file", "-f", format, "-i"]).arg(probe::input(&from));
+        // Место за концом звука дало бы пустой файл без единой ошибки
+        cmd.args([
+            "-v",
+            "error",
+            "-abort_on",
+            "empty_output",
+            "-protocol_whitelist",
+            "file",
+            "-f",
+            format,
+            "-ss",
+            &format!("{from_ms}ms"),
+            "-i",
+        ])
+        .arg(probe::input(&from));
         cmd.args(["-t", SOUND_SECS, "-map", "0:a:0", "-map_metadata", "-1", "-af", "loudnorm=I=-20:TP=-2,aresample=48000"]);
         cmd.args(["-ac", "2", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-f", "mp4", "-y"]).arg(probe::input(&to));
         probe::run(cmd, Duration::from_secs(20)).await?;

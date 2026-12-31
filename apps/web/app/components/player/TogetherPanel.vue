@@ -46,8 +46,9 @@ let near = true
 const scrolled = () => { const e = log.value; near = !e || e.scrollHeight - e.scrollTop - e.clientHeight < 60 }
 const down = () => nextTick(() => { if (near && log.value) log.value.scrollTop = log.value.scrollHeight })
 watch(() => chat.value.at(-1)?.id, down)
-onMounted(() => { reading.value = true; down() })
-onBeforeUnmount(() => { reading.value = false })
+watch(throwing, (o) => { reading.value = !o; if (!o) down() }, { immediate: true })
+onMounted(down)
+onBeforeUnmount(() => { reading.value = false; throwing.value = false })
 function send() {
   const text = draft.value.trim()
   if (!text || !linked.value) return
@@ -81,7 +82,8 @@ const more = (el: Element) => ui.openMenu(t('room.act'), [
       <p class="field__hint">{{ $t('room.note') }}</p>
     </div>
     <p v-if="!linked" class="field__hint" role="status">{{ $t('room.lost') }}</p>
-    <div ref="log" class="party__log" role="log" :aria-label="$t('room.chat')" tabindex="0" @scroll.passive="scrolled">
+    <StickerTray v-if="throwing" :stickers="stickers" />
+    <div v-else ref="log" class="party__log" role="log" :aria-label="$t('room.chat')" tabindex="0" @scroll.passive="scrolled">
       <p v-if="!chat.length" class="party__none">{{ $t('room.quiet') }}</p>
       <div v-for="(m, n) in chat" :key="m.id" class="say" :class="{ 'is-first': first(n) }"><p v-if="first(n)" class="say__who"><b>{{ m.by === auth.me?.id ? $t('room.me') : m.name }}</b><time :datetime="m.at">{{ time(m.at) }}</time></p><button v-if="safety.about({ id: m.by, name: m.name })" type="button" class="say__text say__text--act" aria-haspopup="menu" @click="line(m, $event.currentTarget as Element)">{{ m.text }}</button><p v-else class="say__text">{{ m.text }}</p></div>
     </div>

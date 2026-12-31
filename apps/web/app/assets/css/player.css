@@ -291,9 +291,15 @@ html.is-player:has(.has-sheet) .toasts { left: calc(50% - var(--sheet) / 2); wid
 /* iPhone стоя, полный экран: плеер занимает окно и лежит на левом боку, поля вырезов поворачиваются вместе с ним */
 .player.is-turned { inset: 0 auto auto 100vw; width: 100vh; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0;
   --safe-left: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-bottom, 0px); --safe-top: env(safe-area-inset-right, 0px); --safe-bottom: env(safe-area-inset-left, 0px); }
+/* Ширина лежачего плеера — это высота окна */
+.player.is-turned { --sheet: min(620px, 72vh); }
+.player.is-turned.has-party { --sheet: min(380px, 42vh); }
 html.is-turned-player, html.is-turned-player body { overflow: hidden; background: #000; }
 html.is-turned-player .toasts { display: none; }
 html.is-turned-player .is-turned .toasts { display: grid; top: 64px; bottom: auto; }
+html.is-turned-player .menu-layer { display: none; }
+html.is-turned-player .is-turned .menu-layer { display: block; }
+.is-turned .menu { max-height: calc(100% - 16px); overflow-y: auto; }
 /* Safari лёжа с панелью вкладок: на описание не хватает высоты, название и так сверху */
 @media (max-height: 340px) { .pause-info { display: none; } }
 
@@ -397,37 +403,53 @@ html.is-turned-player .is-turned .toasts { display: grid; top: 64px; bottom: aut
   100% { opacity: 0; transform: translateY(70cqw) rotate(24deg); scale: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .throws__one { animation-name: held; } @keyframes held { 0%, 100% { opacity: 0; } 3%, 95% { opacity: 1; } } }
-.tray { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; padding: 6px calc(20px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(20px + var(--safe-left)); background: #000; border-top: 1px solid var(--hair); }
-.player.has-sheet .tray { right: var(--sheet); }
+/* Лоток лежит в панели комнаты на месте чата. Кадр на это время отодвигается целиком: приклеить можно и к самому краю */
+.player:not(.is-stacked):has(.tray) .frame__video { right: var(--sheet); width: min(100% - var(--sheet), calc(100vh * 16 / 9)); }
+.player:not(.is-stacked):has(.tray) .frame__subs { right: var(--sheet); }
 .player.is-aiming :is(.pl-bottom, .pause-info, .skip-wrap, .nextup-wrap) { display: none; }
 .player.is-aiming:not(.is-playing) .frame__video { filter: none; }
-.tray__top { display: flex; align-items: center; min-height: 44px; }
-.tray__hint { flex: 1; min-width: 0; margin: 0; font-size: 14px; color: var(--text-2); }
-.tray__tabs { display: flex; gap: 20px; margin-right: 24px; }
+.tray { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.tray__top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-right: -10px; }
+.tray__title { margin: 0; font-size: 14px; font-weight: 600; }
+.tray__tabs { display: flex; gap: 18px; }
 .tray__tabs button { height: 44px; font-size: 14px; color: var(--text-2); white-space: nowrap; }
 .tray__tabs button[aria-selected="true"] { color: var(--text-1); box-shadow: inset 0 -2px 0 var(--amber); }
-.tray__find { width: 240px; margin: 0 auto 0 0; }
-.tray__row { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-.tray__one { position: relative; flex: none; width: 64px; height: 64px; padding: 7px; display: grid; place-items: center; border-radius: var(--r-md); touch-action: pan-x; transition: background var(--t-fast); }
+.tray__find { flex: none; width: 100%; margin-top: 8px; }
+/* Полоса прокрутки видна всегда: по ней понятно, что внизу есть ещё */
+.tray__grid { flex: 1; min-height: 0; margin: 8px -12px 0 0; padding-right: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); align-content: start; gap: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fill-3) transparent; }
+.tray__one { position: relative; height: 64px; padding: 7px; display: grid; place-items: center; border-radius: var(--r-md); touch-action: pan-y; transition: background var(--t-fast); }
 .tray__one:hover { background: var(--fill-1); }
 .tray__one[aria-pressed="true"] { background: var(--fill-3); }
-.tray__one .stick { max-height: 50px; object-fit: contain; pointer-events: none; }
-.tray__one .stick--emoji { width: 44px; }
-.tray__note { position: absolute; right: 4px; bottom: 4px; font-size: 13px; color: var(--amber); }
+.tray__one .stick { width: auto; max-width: 100%; height: 50px; object-fit: contain; pointer-events: none; }
+.tray__one .stick--emoji { width: 44px; height: 44px; }
+.tray__note { position: absolute; right: 4px; bottom: 4px; font-size: 13px; color: var(--text-2); }
 .tray__add { align-content: center; gap: 3px; background: var(--fill-1); font-size: 11px; color: var(--text-2); }
 .tray__add span { white-space: nowrap; }
 .tray__add i { font-size: 22px; }
-/* Гифки крупнее: иначе не разобрать, что в них. Высота ряда одна и та же, пока они грузятся */
-.tray__row--gifs { min-height: 96px; align-items: center; }
-.tray__row--gifs .tray__one { width: auto; height: 96px; padding: 4px; }
-.tray__row--gifs .stick { width: auto; height: 88px; max-height: none; border-radius: 6px; background: var(--fill-1); }
-.tray__row--gifs .stick.is-cut { background: none; }
-.tray__say { margin: 0; font-size: 14px; color: var(--text-2); }
-.is-stacked .tray__top { flex-wrap: wrap; }
-.is-stacked .tray__find { order: 1; width: 100%; margin: 4px 0 10px; }
-.is-stacked .tray__tabs { flex: 1; margin-right: 0; }
-.is-stacked .tray { position: static; margin: 0 -16px; padding: 0 16px 14px; border: 0; }
-.is-stacked.is-aiming .pl-bottom { display: none; }
+/* Гифки крупнее: иначе не разобрать, что в них */
+.tray__grid--gifs { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.tray__grid--gifs .tray__one { height: 88px; padding: 3px; }
+.tray__grid--gifs .stick { width: 100%; height: 82px; object-fit: cover; border-radius: 6px; background: var(--fill-1); }
+.tray__grid--gifs .stick.is-cut { object-fit: contain; background: none; }
+.tray__say { grid-column: 1 / -1; margin: 0; padding: 12px 0; text-align: center; font-size: 14px; color: var(--text-2); }
+.tray__foot { flex: none; display: flex; align-items: center; min-height: 44px; margin: 6px -10px 0 0; }
+.tray__foot > .btn { margin-left: -12px; }
+.tray__hint { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.35; color: var(--text-2); }
+.tray__size { margin-left: auto; }
+.is-stacked .tray { flex: none; height: calc(100dvh - 56.25vw - 270px); min-height: 260px; }
+.is-stacked .party:has(.tray) .party__top { display: none; }
+.is-short .party:has(.tray) :is(.party__top, .party__form) { display: none; }
+
+/* Какие шесть секунд взять из длинного звука */
+.cut { flex: none; padding-top: 10px; }
+.cut__say { display: flex; justify-content: space-between; margin: 0 0 8px; font-size: 13px; color: var(--text-2); }
+.cut__say b { font-weight: 500; color: var(--text-1); font-feature-settings: "tnum"; }
+.cut__wave { position: relative; display: flex; align-items: center; gap: 1px; height: 56px; cursor: ew-resize; touch-action: none; }
+.cut__wave i { flex: 1; min-width: 0; border-radius: 1px; background: var(--text-4); pointer-events: none; }
+.cut__wave i.is-in { background: var(--amber); }
+.cut__in { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: var(--r-xs); background: var(--fill-2); pointer-events: none; }
+.cut__acts { display: flex; align-items: center; margin: 4px 0 0 -12px; }
+.cut__acts .btn--play { margin-left: auto; }
 
 /* ---------- Шестерёнка: карточка поверх кадра, кадр не сжимается ---------- */
 .pl-pop { position: absolute; z-index: 4; right: calc(28px + var(--safe-right, 0px)); bottom: calc(76px + var(--safe-bottom, 0px)); max-height: calc(100% - 100px); overflow-y: auto; padding: 6px; border-radius: 14px; background: #1c1c1e; box-shadow: 0 16px 48px rgba(0, 0, 0, .5); animation: fade .16s; }

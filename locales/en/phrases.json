@@ -663,7 +663,7 @@
   "стикеров уже 60: уберите лишние": "you already have 60 stickers: remove some",
   "подойдёт картинка png, jpg, webp или gif до 2000 точек": "use a png, jpg, webp or gif picture of up to 2000 pixels",
   "Мем": "Meme",
-  "звук — не больше 5 МБ": "the sound can be up to 5 MB",
+  "звук — не больше 20 МБ": "the sound can be up to 20 MB",
   "не получилось прочитать звук: подойдёт mp3, m4a, ogg, wav или видео со звуком": "couldn’t read the sound: use mp3, m4a, ogg, wav or a video with sound",
   "файл субтитров — не больше 5 МБ": "the subtitle file can be up to 5 MB",
   "неизвестный язык": "unknown language",

@@ -2,7 +2,7 @@
 // Стикеры на экран: свои мемы и звук, чужие права, что принимается, а что нет, и бросок в комнате: одно место у всех,
 // пределы, частота. Нужны медиатека фильмов, ffmpeg и psql. Всё созданное убирается.
 //   node tools/check-stickers.mjs [http://localhost:8500]
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -57,6 +57,17 @@ try {
   need((await author('POST', `/api/stickers/${meme.id}/sound`, Buffer.from('#EXTM3U\nfile:///etc/passwd\n'))).status === 400, 'плейлист вместо звука — отказ')
   need((await friend('POST', `/api/stickers/${meme.id}/sound`, wav)).status === 404 && (await friend('DELETE', `/api/stickers/${meme.id}`)).status === 404, 'чужой мем не озвучить и не удалить')
   need((await author('DELETE', `/api/stickers/${meme.id}/sound`)).json.soundUrl === null && (await raw(friend, voiced.soundUrl)).status === 404, 'звук убран')
+  // Восемь секунд тишины, потом звук
+  const late8 = ff('b.wav', '-f', 'lavfi', '-i', 'sine=440:d=12', '-af', "volume=enable='lt(t,8)':volume=0")
+  const loud = async (from) => {
+    const s = (await author('POST', `/api/stickers/${meme.id}/sound?from=${from}`, late8)).json
+    writeFileSync(join(tmp, 'cut.m4a'), (await raw(author, s.soundUrl)).data)
+    return Number(/max_volume: (-?[\d.]+|-inf)/.exec(spawnSync('ffmpeg', ['-i', join(tmp, 'cut.m4a'), '-af', 'volumedetect', '-f', 'null', '-']).stderr.toString())?.[1].replace('-inf', '-200'))
+  }
+  const [head, tail] = [await loud(0), await loud(8000)]
+  need(head < -60 && tail > -30, `кусок берётся с выбранного места: ${head} и ${tail} дБ`)
+  need((await author('POST', `/api/stickers/${meme.id}/sound?from=60000`, late8)).status === 400, 'место за концом звука — отказ')
+  need((await author('POST', `/api/stickers/${meme.id}/sound`, Buffer.alloc((20 << 20) + 1))).json.error.message.includes('20 МБ'), 'больше 20 МБ — отказ с объяснением')
   await author('POST', `/api/stickers/${meme.id}/sound`, wav)
 
   // ─── Кому видно ───

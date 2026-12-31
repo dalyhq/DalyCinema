@@ -41,7 +41,7 @@ const together = useTogether(p, video, { gone: dropRoom })
 const { create } = useRooms()
 const room = together.room
 const stickers = useStickers(together)
-const aiming = computed(() => !!room.value && stickers.open.value)
+const aiming = computed(() => !!room.value && !!stickers.armed.value)
 /** Пришли по ссылке и ещё ничего не нажали: звук браузер не включит, поэтому сначала спрашиваем */
 const gate = shallowRef<Room | null>(null)
 /** Приложение есть только для Apple; адреса сервера ссылка не несёт, комнату оно ищет на своём */
@@ -103,6 +103,12 @@ async function startRoom() {
   place(wanted, { room: r.id })
   invite()
   await together.join(r.id)
+}
+/** Стикеры лежат в панели комнаты на месте чата */
+function throwing() {
+  const on = !stickers.open.value
+  if (on) invite()
+  stickers.open.value = on
 }
 // Серию сменил кто-то в комнате, возможно и мы сами
 watch(() => room.value?.episode?.id, (e) => {
@@ -225,7 +231,9 @@ function hit(e: MouseEvent) {
 }
 
 // ─── Полный экран и картинка в картинке ───
-const { isFullscreen, isSupported: canFull, toggle: toggleFull } = useFullscreen(root)
+// Разворачиваем всю страницу: меню, окна и уведомления лежат рядом с плеером, а не в нём, и поверх него одного их не видно
+const { isFullscreen, isSupported: canFull, toggle: toggleFull, exit: exitFull } = useFullscreen()
+onBeforeUnmount(() => { if (isFullscreen.value) exitFull().catch(() => {}) })
 const full = computed(() => isFullscreen.value || turned.value)
 async function fullscreen() {
   if (canFull.value) {
@@ -313,9 +321,9 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
     Comma: () => p.frame(-1), Period: () => p.frame(1), PageUp: () => toChapter(-1), PageDown: () => toChapter(1), Home: () => p.seek(0),
     ArrowUp: () => p.setVolume(p.volume.value + 0.05), ArrowDown: () => p.setVolume(p.volume.value - 0.05),
     KeyM: () => p.toggleMute(), KeyF: () => fullscreen(), KeyI: () => pip(), KeyS: () => skips.skipNow(),
-    KeyN: () => next(), KeyP: () => previous.value?.go(), KeyZ: () => nextFit(), KeyD: () => { stats.value = !stats.value }, KeyQ: () => { if (inQueue.value) openSheet('queue') }, KeyC: () => toggleSubs(), KeyA: () => openSheet('tracks'), KeyT: () => { if (room.value) openSheet('together') }, KeyX: () => { if (room.value && together.stickersOn.value) stickers.open.value = !stickers.open.value },
+    KeyN: () => next(), KeyP: () => previous.value?.go(), KeyZ: () => nextFit(), KeyD: () => { stats.value = !stats.value }, KeyQ: () => { if (inQueue.value) openSheet('queue') }, KeyC: () => toggleSubs(), KeyA: () => openSheet('tracks'), KeyT: () => { if (room.value) openSheet('together') }, KeyX: () => { if (room.value && together.stickersOn.value) throwing() },
     KeyE: () => { if (ep.value) openSheet('episodes') },
-    Escape: () => { if (aiming.value) { if (stickers.armed.value) stickers.armed.value = null; else stickers.open.value = false } else if (help.value) help.value = false; else if (sheet.value) sheet.value = null; else if (!isFullscreen.value) back() },
+    Escape: () => { if (aiming.value) stickers.armed.value = null; else if (stickers.open.value) stickers.open.value = false; else if (help.value) help.value = false; else if (sheet.value) sheet.value = null; else if (!isFullscreen.value) back() },
   }
   if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) { e.preventDefault(); help.value = !help.value; return }
   if (e.shiftKey && (e.code === 'Period' || e.code === 'Comma')) { stepRate(e.code === 'Period' ? 1 : -1); return }
@@ -371,7 +379,6 @@ const sheetTitle = computed(() => (sheet.value === 'episodes' ? t('title.episode
       <p v-if="roomNote && !busy && !together.blocked.value" class="frame__room" role="status">{{ roomNote }}</p>
       <ChatOver v-if="room" :together="together" :lines="chatOver" />
       <StickerLayer v-if="room" :together="together" :stickers="stickers" :video="video" :volume="p.muted.value ? 0 : p.volume.value" />
-      <StickerTray v-if="aiming && !stacked" :stickers="stickers" />
 
       <div v-if="s && !p.error.value" class="pause-info" :aria-hidden="!p.paused.value">
         <p class="pause-info__eyebrow">{{ $t('player.youWatch') }}</p><p class="pause-info__show">{{ heading }}</p>
@@ -410,7 +417,7 @@ const sheetTitle = computed(() => (sheet.value === 'episodes' ? t('title.episode
               <button v-if="ep && !inQueue" class="chip-btn" :class="{ 'is-open': sheet === 'episodes' }" type="button" :aria-expanded="sheet === 'episodes'" :aria-label="$t('title.episodes')" @click="openSheet('episodes')"><Ic n="ph:cards" /><span>{{ $t('title.episodes') }}</span></button>
               <button class="chip-btn" :class="{ 'is-open': sheet === 'tracks' }" type="button" :aria-expanded="sheet === 'tracks'" :aria-label="$t('tracks.both')" @click="openSheet('tracks')"><Ic n="ph:subtitles" /><span>{{ fmt.audioShort(p.audio.value) }} · {{ fmt.lower(fmt.subShort(p.subtitle.value)) }}</span></button>
               <button v-if="room" class="chip-btn chip-btn--room" :class="{ 'is-open': sheet === 'together' }" type="button" :aria-expanded="sheet === 'together'" :aria-label="together.unread.value ? $t('room.unread', { n: together.unread.value }) : $t('room.act')" aria-keyshortcuts="T" @click="openSheet('together')"><Ic n="ph:chat-circle" :class="{ 'has-dot': together.unread.value }" /><b>{{ room.people.length }}</b></button>
-              <button v-if="room && together.stickersOn.value" class="icon-btn" type="button" :aria-label="$t('stick.title')" :title="$t('stick.title')" aria-keyshortcuts="X" @click="stickers.open.value = true"><Ic n="ph:sticker" /></button>
+              <button v-if="room && together.stickersOn.value" class="icon-btn" type="button" :aria-label="$t('stick.title')" :title="$t('stick.title')" :aria-expanded="stickers.open.value" aria-keyshortcuts="X" @click="throwing"><Ic n="ph:sticker" /></button>
               <button class="chip-btn chip-btn--room" :class="{ 'is-open': sheet === 'more' }" type="button" :aria-expanded="sheet === 'more'" :aria-label="p.rate.value === 1 ? $t('player.more') : `${$t('player.more')}. ${$t('player.speedNow', { r: speed })}`" :title="$t('player.more')" @click="openSheet('more')"><Ic n="ph:gear-six" /><b v-if="p.rate.value !== 1">{{ speed }}×</b></button>
               <button v-if="canAir" class="icon-btn" type="button" aria-label="AirPlay" title="AirPlay" @click="airplay"><Ic n="ph:airplay" /></button>
               <button v-if="canPip" class="icon-btn ctrl__pip" type="button" :aria-label="$t('player.pip')" aria-keyshortcuts="I" @click="pip"><Ic n="ph:picture-in-picture" /></button>
@@ -435,7 +442,8 @@ const sheetTitle = computed(() => (sheet.value === 'episodes' ? t('title.episode
       <div v-if="asking" class="player__ask"><h2 class="state__title">{{ $t('player.still') }}</h2><div class="state__actions"><button class="btn btn--play" type="button" @click="still"><Ic n="ph:play-fill" /><span>{{ $t('player.stillYes') }}</span></button><button class="btn btn--ghost" type="button" @click="exit">{{ $t('player.stillNo') }}</button></div></div>
       <div v-else-if="gate" class="player__ask player__ask--gate"><FadeImg v-if="gate.title.backdrop" class="player__cover" :src="imgUrl(gate.title.backdrop, 1280)" /><p class="eyebrow">{{ $t('room.calls', { name: gate.host.name }) }}</p><h2 class="state__title">{{ gate.title.title }}</h2><p class="state__text">{{ [gate.episode && fmt.seasonEp(gate.episode.season, gate.episode.number), gate.episode && !hidden(gate.episode) && gate.episode.title].filter(Boolean).join(' · ') }}</p><div class="state__actions"><button class="btn btn--play" type="button" @click="enter(gate.id)"><Ic n="ph:play-fill" /><span>{{ $t('room.join') }}</span></button><button class="btn btn--ghost" type="button" @click="exit">{{ $t('act.back') }}</button></div><a v-if="apple" class="player__app" :href="`dalycinema://watch/${gate.title.id}?room=${gate.id}`">{{ $t('room.app') }}</a></div>
       <div v-else-if="together.blocked.value" class="player__ask"><h2 class="state__title">{{ $t('room.tap') }}</h2><div class="state__actions"><button class="btn btn--play" type="button" @click="together.unblock()"><Ic n="ph:play-fill" /><span>{{ $t('act.watch') }}</span></button></div></div>
-      <ToastHost v-if="full" />
+      <!-- Лежачий плеер повёрнут, и всё, что поверх, поворачиваем вместе с ним -->
+      <template v-if="turned"><ToastHost /><MenuHost /></template>
     </div>
 
     <div v-if="stacked && s" class="pl-info">
@@ -450,7 +458,7 @@ const sheetTitle = computed(() => (sheet.value === 'episodes' ? t('title.episode
         <ChaptersPanel v-else-if="tab === 'chapters' && chapters.length" class="pt-4" :chapters="chapters" :current="chapter" @pick="p.seek($event)" />
         <div v-else-if="tab === 'remote'" class="pt-6"><RemotePanel :what="{ titleId, episodeId: ep?.id, positionMs: p.time.value, title: heading }" @sent="sent" /></div>
         <div v-else-if="tab === 'more'" class="pt-2"><MoreMenu v-model:markers="skips.markers.value" v-model:fit="fit" v-model:stats="stats" :p="p" :up="up" :sleep="sleep" :queued="inQueue" stacked @together="startRoom" @remote="tab = 'remote'" /></div>
-        <div v-else-if="tab === 'together' && room" class="pt-6"><StickerTray v-if="aiming" class="mb-4" :stickers="stickers" /><TogetherPanel :room="room" :together="together" :stickers="stickers" @leave="leaveRoom" /></div>
+        <div v-else-if="tab === 'together' && room" class="pt-6"><TogetherPanel :room="room" :together="together" :stickers="stickers" @leave="leaveRoom" /></div>
         <TracksPanel v-else v-model:sub-live="subLive" :p="p" />
       </div>
     </div>

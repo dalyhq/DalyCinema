@@ -6,6 +6,7 @@ import type { Together } from './useTogether'
 export function useStickers(together: Together) {
   const { t } = useI18n()
   const { busy, act } = useAct()
+  const ui = useUi()
   const open = ref(false)
   const armed = shallowRef<Sticker | null>(null)
   const gifs = useGifs(open)
@@ -34,10 +35,26 @@ export function useStickers(together: Together) {
     armed.value = s
   })
   const changed = (s: Sticker) => { own.value = own.value.map(x => (x.id === s.id ? s : x)); if (armed.value?.id === s.id) armed.value = s }
-  const voice = (s: Sticker, f: File) => act(async () => changed(await api.upload<Sticker>(`/stickers/${s.id}/sound`, f, undefined, f.type || undefined)))
+  /** Звук длиннее нужного: ждём, пока человек выберет место */
+  const cutting = shallowRef<{ s: Sticker, file: File, sound: AudioBuffer } | null>(null)
+  const voice = (s: Sticker, f: File, from = 0) => act(async () => {
+    changed(await api.upload<Sticker>(`/stickers/${s.id}/sound`, f, { from: Math.round(from * 1000) }, f.type || undefined))
+    cutting.value = null
+  })
+  async function sounds(s: Sticker, f: File) {
+    if (f.size > SOUND_BYTES) { ui.toast(t('stick.heavy')); return }
+    busy.value = true
+    // Чего не разобрал браузер, то ещё может разобрать сервер
+    const sound = await f.arrayBuffer().then(b => new OfflineAudioContext(1, 1, 44100).decodeAudioData(b)).catch(() => null)
+    busy.value = false
+    if (armed.value?.id !== s.id) return
+    if (sound && sound.duration > SOUND_SECS + 0.2) cutting.value = { s, file: f, sound }
+    else await voice(s, f)
+  }
+  watch(armed, (a) => { if (a?.id !== cutting.value?.s.id) cutting.value = null })
   const mute = (s: Sticker) => act(async () => changed(await api.del<Sticker>(`/stickers/${s.id}/sound`)))
   const drop = (s: Sticker) => act(async () => { await api.del(`/stickers/${s.id}`); own.value = own.value.filter(x => x.id !== s.id); armed.value = null }, t('stick.removed'))
-  return { open, armed, gifs, size, own, props, emoji, busy, grow, pick, hurl, add, voice, mute, drop }
+  return { open, armed, gifs, size, own, props, emoji, busy, grow, pick, hurl, add, cutting, voice, sounds, mute, drop }
 }
 export type Stickers = ReturnType<typeof useStickers>
 

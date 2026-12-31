@@ -505,6 +505,8 @@ const routes: [string, RegExp, (m: string[], q: URLSearchParams, b: Body) => unk
   ['GET', /^\/gifs$/, () => (flags.get('gifs') ? { api: flags.get('gifs'), who: 'mock', filter: 'medium' } : null)],
   ['GET', /^\/stickers$/, () => memes],
   ['POST', /^\/stickers$/, (_, q, b) => { const s: Sticker = { id: `m${memes.length}`, name: q.get('name') ?? '', imageUrl: URL.createObjectURL(b as unknown as Blob), width: 1, height: 1, mine: true, by: me.name }; memes.unshift(s); return s }],
+  ['POST', /^\/stickers\/([^/]+)\/sound$/, (m, _, b) => { const i = memes.findIndex(s => s.id === m[1]); return memes[i] = { ...memes[i]!, soundUrl: URL.createObjectURL(b as unknown as Blob) } }],
+  ['DELETE', /^\/stickers\/([^/]+)\/sound$/, (m) => { const i = memes.findIndex(s => s.id === m[1]); return memes[i] = { ...memes[i]!, soundUrl: null } }],
   ['DELETE', /^\/stickers\/([^/]+)$/, (m) => { memes.splice(memes.findIndex(s => s.id === m[1]), 1) }],
   ['GET', /^\/rooms$/, () => [...rooms.values()]],
   ['POST', /^\/rooms$/, (_, __, b) => makeRoom(`r${Date.now()}`, String(b.titleId), b.episodeId as unknown as string, me)],

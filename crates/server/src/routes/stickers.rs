@@ -3,12 +3,13 @@
 
 use axum::{
     Json, Router,
-    body::Bytes,
+    body::{Body, Bytes},
     extract::{DefaultBodyLimit, Path, Query, State, rejection::BytesRejection},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
     routing::{delete, get, post},
 };
+use futures_util::StreamExt;
 use ring::hmac;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -31,8 +32,12 @@ pub fn routes() -> Router<AppState> {
         .route("/api/stickers", get(list).post(add).layer(DefaultBodyLimit::max(MAX_IMAGE)))
         .route("/api/stickers/{id}", delete(remove))
         .route("/api/stickers/{id}/image", get(image))
-        .route("/api/stickers/{id}/sound", post(set_sound).delete(drop_sound).layer(DefaultBodyLimit::max(MAX_SOUND)))
         .route("/api/stickers/{id}/sound/{sound}", get(sound))
+}
+
+/// Отдельно: песня больше общего предела на запрос, а свой предел стоит в самом приёме.
+pub fn sounds() -> Router<AppState> {
+    Router::new().route("/api/stickers/{id}/sound", post(set_sound).delete(drop_sound))
 }
 
 #[derive(sqlx::FromRow)]
@@ -198,16 +203,40 @@ async fn own(st: &AppState, u: &User, id: Uuid) -> AppResult<()> {
         sqlx::query_scalar("SELECT id FROM stickers WHERE id = $1 AND user_id = $2").bind(id).bind(u.id).fetch_optional(&st.db).await?;
     mine.map(|_| ()).ok_or(AppError::NotFound)
 }
+#[derive(Deserialize)]
+struct Cut {
+    /// С какой миллисекунды брать звук
+    #[serde(default)]
+    from: u32,
+}
+/// Лишнее дочитываем и выбрасываем: оборви мы приём, человек увидел бы не отказ, а «нет связи».
+async fn whole(body: Body, max: usize) -> Option<Vec<u8>> {
+    let (mut data, mut seen, mut parts) = (Vec::new(), 0, body.into_data_stream());
+    while let Some(part) = parts.next().await {
+        let part = part.ok()?;
+        seen += part.len();
+        if seen > max * 10 {
+            return None;
+        }
+        if seen <= max {
+            data.extend_from_slice(&part);
+        } else {
+            data = Vec::new();
+        }
+    }
+    (seen <= max).then_some(data)
+}
 async fn set_sound(
     State(st): State<AppState>,
     Viewer(u): Viewer,
     Path(id): Path<Uuid>,
-    raw: Result<Bytes, BytesRejection>,
+    Query(cut): Query<Cut>,
+    body: Body,
 ) -> AppResult<Json<Sticker>> {
     st.limiter.person(u.id, "sticker-sound", 20)?;
     own(&st, &u, id).await?;
-    let raw = raw.map_err(|_| bad("звук — не больше 5 МБ"))?;
-    let data = stickers::sound(&st, &raw).await.map_err(|e| {
+    let raw = whole(body, MAX_SOUND).await.ok_or_else(|| bad("звук — не больше 20 МБ"))?;
+    let data = stickers::sound(&st, &raw, cut.from).await.map_err(|e| {
         tracing::info!(error = format!("{e:#}"), "cannot read a sticker sound");
         bad("не получилось прочитать звук: подойдёт mp3, m4a, ogg, wav или видео со звуком")
     })?;
