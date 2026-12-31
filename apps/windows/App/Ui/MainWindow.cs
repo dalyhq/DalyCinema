@@ -88,8 +88,20 @@ sealed partial class MainWindow : Window {
     }
     public void Vanish() { AppWindow.Hide(); front.Value = open.Value = Active = false; left = Environment.TickCount64; }
     /// <summary>Показать окно, где бы оно ни было: из-под других, свёрнутое или спрятанное к часам</summary>
-    public void Summon() { AppWindow.Show(); if (widen) { widen = false; (AppWindow.Presenter as OverlappedPresenter)?.Maximize(); } if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore(); front.Value = open.Value = true; Activate(); SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)); }
+    public void Summon() { if (App.Now.Args["steps"] != null) { Under(); return; } AppWindow.Show(); if (widen) { widen = false; (AppWindow.Presenter as OverlappedPresenter)?.Maximize(); } if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore(); front.Value = open.Value = true; Activate(); SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)); }
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    /// <summary>Проверка не отбирает у человека клавиатуру и встаёт под его окна</summary>
+    public void Under() {
+        // Без Activate содержимое не появляется вовсе, поэтому ввод сразу возвращаем тому, у кого он был
+        var (me, was) = (WinRT.Interop.WindowNative.GetWindowHandle(this), GetForegroundWindow());
+        SetWindowPos(me, 1, 0, 0, 0, 0, 0x13);
+        Activate();
+        SetWindowPos(me, 1, 0, 0, 0, 0, 0x13);
+        if (was != 0 && was != me) SetForegroundWindow(was);
+        front.Value = open.Value = true;
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint how);
 
     private bool Pressed(VirtualKey key) {
         static bool Down(VirtualKey k) => Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);

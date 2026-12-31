@@ -77,6 +77,10 @@ static class Checks {
                 if (arg.Length > 0) { Tap(open.FirstOrDefault(e => e is Control && Named(e).Contains(arg, StringComparison.CurrentCultureIgnoreCase)) ?? open.FirstOrDefault(e => Named(e).Contains(arg, StringComparison.CurrentCultureIgnoreCase)) ?? throw new($"нет «{arg}»")); await Task.Delay(1000); return $"выбрано «{arg}»"; }
                 return string.Join(" | ", open.OfType<TextBlock>().Select(t => t.Text).Where(t => t.Length > 0).Distinct());
             }
+            // Закрыли к часам, позвали обратно и сколько занято памяти: `tray wait:20 mem summon mem`
+            case "tray": app.Window.Vanish(); await Task.Delay(300); return "у часов";
+            case "summon": var from = Environment.TickCount64; app.Window.Summon(); await Task.Delay(1); return $"окно показано, {Environment.TickCount64 - from} мс";
+            case "mem": return Memory();
             case "typed": return $"в поле «{(Find(app.Window.Content, e => e is TextBox) as TextBox ?? throw new("нет поля")).Text}»";
             case "scroll": var v = Find(app.Window.Content, e => e is ScrollViewer { ScrollableHeight: > 0 }) as ScrollViewer ?? throw new("нечего крутить"); v.ChangeView(null, v.VerticalOffset + double.Parse(arg), null, true); await Task.Delay(700); return $"{v.VerticalOffset}";
             // Почему элемент не там или не того размера: он и все, кто вокруг
@@ -89,6 +93,15 @@ static class Checks {
             default: throw new($"не знаю шага {name}");
         }
     }
+    /// <summary>Первое число — то, что показывает диспетчер задач</summary>
+    private static string Memory() {
+        var c = new Counters { Size = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Counters>() };
+        if (!K32GetProcessMemoryInfo(-1, ref c, c.Size)) throw new System.ComponentModel.Win32Exception();
+        static string M(ulong n) => $"{n / 1048576.0:0.0}";
+        return $"своё в памяти {M(c.Own)} МБ, вместе с общим {M(c.Set)}, выделено {M(c.Private)}; .NET: живое {M((ulong)GC.GetTotalMemory(false))}, куча {M((ulong)GC.GetGCMemoryInfo().TotalCommittedBytes)}";
+    }
+    private struct Counters { public uint Size, Faults; public nuint PeakSet, Set, PeakPaged, Paged, PeakFixed, Fixed, Commit, PeakCommit, Private, Own; public ulong Shared; }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] private static extern bool K32GetProcessMemoryInfo(nint process, ref Counters c, uint size);
     private static string Nets(string samples) {
         var o = new System.Text.StringBuilder();
         using var gpu = new Gpu();

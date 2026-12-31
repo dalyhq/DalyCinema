@@ -70,7 +70,7 @@ sealed partial class App : Application, IXamlMetadataProvider {
         var quiet = Args["tray"] != null;
         Window = new MainWindow(Model, Sheets, quiet);
         Window.Fill();
-        if (!quiet) Window.Activate();
+        if (Args["steps"] != null) { if (!quiet) Window.Under(); } else if (!quiet) Window.Activate();
         _ = Pictures.Tidy();
         Model.Go(() => Model.Launch(Args["server"] is { Length: > 0 } s ? (s, Args["token"] is { Length: > 0 } t ? t : null) : null));
         Model.Agents.Follow();
@@ -82,7 +82,8 @@ sealed partial class App : Application, IXamlMetadataProvider {
         if (Args.Link is { } link) Model.Go(() => Model.Open(link));
         Single.Listen(c => Later(() => Asked(c)));
         // Без окна и без агента приложению делать нечего: ни при входе в Windows, ни когда последнего агента выключили на сайте
-        _ = new Owner(null, () => Effect(() => !Model.Agents.On && !Window.Open, alone => { if (alone) { Startup.Set(false); Quit(); } }));
+        // У проверки агента обычно нет, а прятать окно к часам ей надо
+        if (Args["steps"] == null) _ = new Owner(null, () => Effect(() => !Model.Agents.On && !Window.Open, alone => { if (alone) { Startup.Set(false); Quit(); } }));
         Checks.Begin(this);
     }
     /// <summary>Приложение запустили ещё раз</summary>
