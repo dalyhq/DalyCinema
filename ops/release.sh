@@ -2,6 +2,7 @@
 # Выпуск на GitHub: приложения, их подписи и файлы для установки сервера. Собирается здесь: ключи подписи Mac не покидают.
 #   ops/release.sh build пользователь@компьютер-с-Windows   — собрать всё в build/release/<версия>
 #   ops/release.sh draft                                    — отправить тег и сделать черновик выпуска
+#   ops/release.sh sentry                                   — после публикации: выпуск и карты кода в Sentry
 # Черновик публикуют на GitHub руками, когда «Образы» в Actions позеленеют: сразу после этого серверы увидят новую версию.
 # Версию ставит tools/version.py, что нового — раздел в CHANGELOG.md и его переводах. Собрать часть: ONLY="android quest" ops/release.sh build …
 set -euo pipefail
@@ -57,4 +58,19 @@ draft() {
   echo "Черновик готов. Дождитесь образов и опубликуйте: https://github.com/$repo/releases"
 }
 
-case "${1:-}" in build) shift; build "$@"; collect ;; collect) collect ;; draft) draft ;; *) sed -n '2,7p' "$0"; exit 1 ;; esac
+# Ключ — вход программы sentry на этом Mac (sentry auth login): в репозитории и на GitHub его нет
+sentry_release() {
+  local project="dalynkaa/dalycinema" name="dalycinema@$version" maps run
+  gh release view "v$version" --repo "$repo" --json isDraft --jq .isDraft | grep -qx false || { echo "v$version ещё не опубликована"; exit 1; }
+  run="$(gh run list --repo "$repo" --workflow images.yml --branch "v$version" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+  [ -n "$run" ] || { echo "«Образы» для v$version ещё не собраны"; exit 1; }
+  maps="$(mktemp -d)"
+  trap 'rm -rf "$maps"' EXIT
+  gh run download "$run" --repo "$repo" --pattern 'maps-*' --dir "$maps"
+  sentry release view "dalynkaa/$name" > /dev/null 2>&1 || sentry release create "dalynkaa/$name" --project dalycinema --url "https://github.com/$repo/releases/tag/v$version"
+  # Сайт собран отдельно для каждой архитектуры, имена файлов могут различаться
+  for arch in "$maps"/maps-*; do sentry sourcemap upload "$project" "$arch" --release "$name" --url-prefix 'app:///' --no-rewrite --wait; done
+  sentry release finalize "dalynkaa/$name"
+}
+
+case "${1:-}" in sentry) sentry_release ;; build) shift; build "$@"; collect ;; collect) collect ;; draft) draft ;; *) sed -n '2,8p' "$0"; exit 1 ;; esac

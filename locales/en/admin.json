@@ -222,6 +222,11 @@
         "note": "Without names, addresses or titles from the library. Turn this off and everything people write stays on this server",
         "words": "sentry feedback errors bugs privacy"
       },
+      "errorsToDevelopers": {
+        "name": "App errors go to the developers",
+        "note": "Automatically, as soon as they happen. Without names, addresses or titles from the library",
+        "words": "sentry crashes failures bugs privacy automatic"
+      },
       "chatWords": {
         "name": "Words hidden in the chat",
         "note": "One per line. They become asterisks in room messages; leave empty to hide nothing",

@@ -106,6 +106,8 @@ pub struct ServerSettings {
     pub admins_see_history: bool,
     /// «Сообщить о проблеме» уходит и разработчикам. Выключено — остаётся на этом сервере у всех
     pub problems_to_developers: bool,
+    /// Ошибки программы уходят разработчикам сами. Человек об этом не просил, поэтому включает администратор
+    pub errors_to_developers: bool,
     /// Слова, которые в чате комнаты заменяются звёздочками: по одному в строке. Пусто — чат не трогаем
     pub chat_words: String,
     /// Первые шаги в обзоре спрятаны
@@ -135,6 +137,7 @@ impl Default for ServerSettings {
             trickplay: Trickplay::default(),
             admins_see_history: false,
             problems_to_developers: true,
+            errors_to_developers: false,
             chat_words: crate::words::DEFAULT.trim().into(),
             setup_hidden: false,
             meaning: None,

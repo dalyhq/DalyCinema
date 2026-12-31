@@ -1,5 +1,6 @@
 import type { ApiError, LiveEvent } from './types'
 import { readEvents } from '~/utils/sse'
+import { stepApi } from '~/utils/trail'
 
 export class ApiFailure extends Error {
   /** field — у какого поля показать ошибку: 'playback.crf' */
@@ -50,9 +51,10 @@ export async function request<T>(method: string, path: string, opts: { query?: Q
   }
   catch (e) {
     if ((e as Error).name === 'AbortError') throw e
+    stepApi(method, path, 0)
     throw new ApiFailure(0, 'offline', '')
   }
-  if (!res.ok) throw await failure(res)
+  if (!res.ok) { stepApi(method, path, res.status); throw await failure(res) }
   if (res.status === 204 || res.status === 202) return undefined as T
   const text = await res.text()
   return (text ? JSON.parse(text) : undefined) as T

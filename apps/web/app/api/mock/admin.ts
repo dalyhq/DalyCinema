@@ -128,6 +128,7 @@ const options = (l: Library): LibraryOptions => ({ metadataLang: null, imageLang
 export const moreSettings: Partial<ServerSettings> = {
   adminsSeeHistory: flags.get('history') !== 'off',
   problemsToDevelopers: true,
+  errorsToDevelopers: false,
   chatWords: 'дурак\nдрянь',
   playback: { resumeMinPct: 5, resumeMaxPct: 90, resumeMinMs: 5 * MIN, maxBitrate: null, throttle: true, preset: 'veryfast', crf: 21, threads: 0, toneMapping: 'auto', toneMappingAlgorithm: 'hable', hevcOutput: false, stereoBoost: 1.2 },
   branding: { loginText: 'Домашний кинотеатр. Ключи под ковриком.', css: null, accentLogo: false },

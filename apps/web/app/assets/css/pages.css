@@ -569,6 +569,10 @@ button.status__text:hover { color: var(--text-1); }
 .rep.is-done { opacity: .6; }
 .rep__note { margin-top: 6px; font-size: 14px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
 @media (max-width: 899px) { .prob { flex-wrap: wrap; } .prob > .line__main { flex-basis: 100%; } .prob > .line__end { margin-left: auto; } }
+.prob__pick { display: flex; align-items: center; gap: 12px; }
+.prob__pick img, .prob__shot img { display: block; max-width: 180px; max-height: 120px; border-radius: 8px; }
+.prob__shot { display: inline-block; margin-top: 10px; }
+.prob__add { align-self: flex-start; cursor: pointer; }
 .prob__text { white-space: pre-line; line-height: 1.45; color: var(--text-1); overflow-wrap: anywhere; }
 .legal { max-width: 720px; margin: 0 auto; padding: 32px 24px 80px; font-size: 16px; line-height: 1.6; color: var(--text-2); }
 .legal__top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 40px; }

@@ -19,7 +19,8 @@ const done = (p: Problem) => act(async () => { await api.post(`/admin/problems/$
     <StateBlock v-else-if="data && !data.items.length" icon="ph:bug" :title="$t('prob.none')" :text="$t('prob.noneText')" />
     <div v-else class="lines"><div v-for="p in data?.items ?? []" :key="p.id" class="line rep prob" :class="{ 'is-done': p.resolvedAt }">
       <span class="line__main"><span class="prob__text">{{ p.text }}</span>
-        <span class="line__meta whitespace-normal!"><Dots :parts="[p.by.name, fmt.ago(p.at), problemWhere(p), p.sentAt ? $t('prob.sent') : p.waiting && $t('prob.waiting')]" /></span></span>
+        <span class="line__meta whitespace-normal!"><Dots :parts="[p.by.name, fmt.ago(p.at), problemWhere(p), p.sentAt ? $t('prob.sent') : p.waiting && $t('prob.waiting')]" /></span>
+        <a v-if="p.shot" class="prob__shot" :href="`/api/admin/problems/${p.id}/shot`" target="_blank" rel="noopener"><img :src="`/api/admin/problems/${p.id}/shot`" :alt="$t('problem.shot')" loading="lazy"></a></span>
       <span class="line__end"><a v-if="data?.repository && !p.sentAt && !p.waiting && !p.resolvedAt" class="btn btn--text" :href="issueLink(data.repository, p)" target="_blank" rel="noopener">{{ $t('prob.issue') }}</a>
         <button v-if="!p.resolvedAt" type="button" class="btn btn--ghost btn--sm" :disabled="busy" @click="done(p)">{{ $t('rep.do') }}</button></span></div></div>
   </div>

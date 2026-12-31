@@ -6,7 +6,9 @@
 
 use std::{sync::LazyLock, time::Duration};
 
+use chrono::{DateTime, Utc};
 use regex::Regex;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgPool;
 use tokio::task::JoinHandle;
@@ -141,6 +143,85 @@ struct Parcel {
     app: String,
     system: Option<String>,
     server: String,
+    at: DateTime<Utc>,
+    trail: sqlx::types::Json<Vec<Step>>,
+    shot: Option<Vec<u8>>,
+}
+
+/// Шаг перед проблемой: какой экран открыли, что ответил сервер.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Step {
+    /// Сколько секунд назад
+    ago: u32,
+    kind: StepKind,
+    what: String,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum StepKind {
+    Screen,
+    Api,
+}
+
+const STEPS: usize = 30;
+
+/// Только вид экрана и адрес запроса без номеров и слов из поиска: по шагам не видно, что человек смотрел.
+pub fn steps(raw: Vec<Step>) -> Vec<Step> {
+    let skip = raw.len().saturating_sub(STEPS);
+    let shape = |s: &str| !s.is_empty() && s.len() <= 40 && s.chars().all(|c| c.is_ascii_lowercase() || c == '-');
+    raw.into_iter()
+        .skip(skip)
+        .filter_map(|s| {
+            let what = match s.kind {
+                StepKind::Screen => Some(s.what.clone()).filter(|w| shape(w)),
+                StepKind::Api => {
+                    let mut parts = s.what.split(' ');
+                    let (method, path, status) = (parts.next()?, parts.next()?, parts.next()?);
+                    let known = matches!(method, "GET" | "POST" | "PUT" | "PATCH" | "DELETE") && path.len() <= 200;
+                    let status: u16 = status.parse().ok()?;
+                    let path = path
+                        .split(['?', '#'])
+                        .next()
+                        .unwrap_or_default()
+                        .split('/')
+                        .map(|p| if p.is_empty() || shape(p) { p } else { "{id}" });
+                    known.then(|| format!("{method} {} {status}", path.collect::<Vec<_>>().join("/")))
+                }
+            }?;
+            Some(Step { what, ago: s.ago.min(3600), kind: s.kind })
+        })
+        .collect()
+}
+
+/// Ошибка программы, пойманная приложением.
+#[derive(Deserialize)]
+pub struct Failure {
+    /// Вид ошибки: `TypeError`
+    kind: String,
+    #[serde(default)]
+    message: String,
+    /// Стек: первой — строка, где упало
+    #[serde(default)]
+    frames: Vec<Frame>,
+}
+#[derive(Deserialize)]
+struct Frame {
+    /// Файл сборки (`_nuxt/x.js`) или исходника (`Player.kt`)
+    file: Option<String>,
+    /// Класс: у Kotlin и C#
+    module: Option<String>,
+    function: Option<String>,
+    line: Option<u32>,
+    column: Option<u32>,
+}
+
+/// Где случилось.
+pub struct Place {
+    pub screen: Option<String>,
+    pub platform: String,
+    pub app: String,
+    pub system: Option<String>,
+    pub trail: Vec<Step>,
 }
 
 /// Проект Sentry, куда уходят сообщения. Ключ в адресе открытый: по нему можно только прислать, а не прочитать.
@@ -165,29 +246,114 @@ impl Dsn {
     }
 }
 
+const SERVER: &str = env!("CARGO_PKG_VERSION");
+
+/// Релиз — версия приложения у человека, а не сервера: по нему видно, что приложение старое.
+fn release(app: &str) -> String {
+    format!("dalycinema@{}", app.split([' ', '(']).next().unwrap_or(app))
+}
+
+fn tags(screen: Option<&str>, platform: &str, app: &str, system: Option<&str>, server: &str) -> serde_json::Map<String, serde_json::Value> {
+    [("screen", screen), ("client", Some(platform)), ("client.version", Some(app)), ("system", system), ("server.version", Some(server))]
+        .into_iter()
+        .filter_map(|(k, v)| Some((k.to_string(), v?.into())))
+        .collect()
+}
+
+fn crumbs(trail: &[Step], at: DateTime<Utc>) -> serde_json::Value {
+    let list: Vec<_> = trail
+        .iter()
+        .map(|s| {
+            let bad = s.kind == StepKind::Api;
+            json!({
+                "timestamp": (at - chrono::TimeDelta::seconds(s.ago.into())).timestamp(),
+                "category": if bad { "api" } else { "navigation" },
+                "level": if bad { "error" } else { "info" },
+                "message": s.what,
+            })
+        })
+        .collect();
+    json!({ "values": list })
+}
+
+/// Шаги словами: у отзыва Sentry не показывает хлебных крошек.
+fn story(trail: &[Step]) -> String {
+    trail.iter().map(|s| format!("-{}s {}", s.ago, s.what)).collect::<Vec<_>>().join("\n")
+}
+
+/// Без этого Sentry по адресу сервера дописывает город. Одного `infer_ip` мало: он убирает только сам адрес.
+fn nobody() -> serde_json::Value {
+    json!({ "geo": {} })
+}
+
 /// Отзыв в формате Sentry. Ни человека, ни сервера здесь нет; по `event_id` видно, что это повтор.
-fn envelope(p: &Parcel) -> String {
+fn envelope(p: &Parcel) -> Vec<u8> {
     let id = p.id.simple().to_string();
-    let tags: serde_json::Map<_, _> = [
-        ("screen", p.screen.as_deref()),
-        ("client", Some(p.platform.as_str())),
-        ("client.version", Some(p.app.as_str())),
-        ("system", p.system.as_deref()),
-    ]
-    .into_iter()
-    .filter_map(|(k, v)| Some((k.to_string(), v?.into())))
-    .collect();
     let event = json!({
         "event_id": id,
         "platform": "other",
         "level": "info",
-        "release": format!("dalycinema@{}", p.server),
-        "contexts": { "feedback": { "message": p.text, "source": "dalycinema" } },
-        "tags": tags,
-        // Адрес сервера, с которого пришло, к отзыву не прикладывать
+        "release": release(&p.app),
+        "timestamp": p.at.timestamp(),
+        "contexts": { "feedback": { "message": p.text, "source": "dalycinema" }, "steps": { "before": story(&p.trail) } },
+        "tags": tags(p.screen.as_deref(), &p.platform, &p.app, p.system.as_deref(), &p.server),
+        "breadcrumbs": crumbs(&p.trail, p.at),
+        "user": nobody(),
         "sdk": { "name": "dalycinema", "version": p.server, "settings": { "infer_ip": "never" } },
     });
-    format!("{}\n{}\n{event}\n", json!({ "event_id": id }), json!({ "type": "feedback" }))
+    let mut out = format!("{}\n{}\n{event}\n", json!({ "event_id": id }), json!({ "type": "feedback" })).into_bytes();
+    if let Some(shot) = &p.shot {
+        let about = json!({ "type": "attachment", "length": shot.len(), "filename": "screenshot.jpg", "content_type": "image/jpeg" });
+        out.extend_from_slice(format!("{about}\n").as_bytes());
+        out.extend_from_slice(shot);
+        out.push(b'\n');
+    }
+    out
+}
+
+/// Слово из кода: имя функции, файла, класса. Адреса и названия такими не бывают.
+fn code(s: Option<String>) -> Option<String> {
+    s.filter(|s| !s.is_empty() && s.len() <= 200 && s.chars().all(|c| c.is_ascii_alphanumeric() || "._$/<>-`+[] ".contains(c)))
+}
+
+/// Ошибка в формате Sentry: `message` уже очищен.
+fn failure_event(f: Failure, message: &str, p: &Place) -> serde_json::Value {
+    let web = p.platform == "web";
+    let frames: Vec<_> = f
+        .frames
+        .into_iter()
+        .take(50)
+        .map(|x| {
+            let file = code(x.file).map(|n| if web { format!("app:///{}", n.trim_start_matches('/')) } else { n });
+            json!({ "filename": file, "abs_path": file, "module": code(x.module), "function": code(x.function), "lineno": x.line, "colno": x.column, "in_app": true })
+        })
+        // Sentry ждёт место падения последним
+        .rev()
+        .collect();
+    let now = Utc::now();
+    json!({
+        "event_id": Uuid::new_v4().simple().to_string(),
+        "timestamp": now.timestamp(),
+        "platform": match p.platform.as_str() { "web" => "javascript", "android" | "androidtv" | "quest" => "java", "windows" => "csharp", _ => "other" },
+        "level": "error",
+        "release": release(&p.app),
+        "exception": { "values": [{ "type": code(Some(f.kind)).unwrap_or_else(|| "Error".into()), "value": message, "stacktrace": (!frames.is_empty()).then(|| json!({ "frames": frames })) }] },
+        "tags": tags(p.screen.as_deref(), &p.platform, &p.app, p.system.as_deref(), SERVER),
+        "breadcrumbs": crumbs(&p.trail, now),
+        "user": nobody(),
+        "sdk": { "name": "dalycinema", "version": SERVER, "settings": { "infer_ip": "never" } },
+    })
+}
+
+/// Ошибка уходит один раз и без очереди: пропала — придёт следующая такая же.
+pub async fn failure(st: &AppState, dsn: &Dsn, f: Failure, place: Place) -> anyhow::Result<()> {
+    let short: String = f.message.chars().take(500).collect();
+    let message = outgoing(&st.db, &short).await?;
+    let event = failure_event(f, &message, &place);
+    let body = format!("{}\n{}\n{event}\n", json!({ "event_id": event["event_id"] }), json!({ "type": "event" }));
+    let (status, _) = post(st, dsn, body.into_bytes()).await?;
+    anyhow::ensure!((200..300).contains(&status), "sentry said {status}");
+    Ok(())
 }
 
 /// Ответ 200 ещё не значит «принято»: об исчерпанном лимите Sentry говорит заголовком.
@@ -199,15 +365,15 @@ fn limited(limits: Option<&str>) -> bool {
 }
 
 /// Что ответил Sentry на одно сообщение: код и упёрлись ли в лимит.
-async fn post(st: &AppState, dsn: &Dsn, p: &Parcel) -> reqwest::Result<(u16, bool)> {
-    let auth = format!("Sentry sentry_version=7, sentry_client=dalycinema/{}, sentry_key={}", p.server, dsn.key);
+async fn post(st: &AppState, dsn: &Dsn, body: Vec<u8>) -> reqwest::Result<(u16, bool)> {
+    let auth = format!("Sentry sentry_version=7, sentry_client=dalycinema/{SERVER}, sentry_key={}", dsn.key);
     let r = st
         .http
         .post(&dsn.envelope)
         .timeout(WAIT)
         .header("Content-Type", "application/x-sentry-envelope")
         .header("X-Sentry-Auth", auth)
-        .body(envelope(p))
+        .body(body)
         .send()
         .await?;
     let limits = r.headers().get("x-sentry-rate-limits").and_then(|v| v.to_str().ok());
@@ -230,13 +396,13 @@ pub async fn send(st: &AppState) -> anyhow::Result<()> {
         let next: Option<Parcel> = sqlx::query_as(
             "UPDATE problems SET tries = tries + 1, send_at = CASE WHEN tries + 1 < $1 THEN now() + make_interval(mins => 5 * (1 << tries)) END
              WHERE id = (SELECT id FROM problems WHERE send_at <= now() ORDER BY send_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-             RETURNING id, outgoing, screen, platform, app, system, server",
+             RETURNING id, outgoing, screen, platform, app, system, server, at, trail, shot",
         )
         .bind(TRIES)
         .fetch_optional(&st.db)
         .await?;
         let Some(parcel) = next else { return Ok(()) };
-        match post(st, dsn, &parcel).await {
+        match post(st, dsn, envelope(&parcel)).await {
             Ok((200..=299, false)) => {
                 sqlx::query("UPDATE problems SET sent_at = now(), send_at = NULL WHERE id = $1").bind(parcel.id).execute(&st.db).await?;
             }
@@ -322,6 +488,38 @@ mod tests {
         for bad in ["", "https://o1.ingest.sentry.io/42", "https://abc@o1.ingest.sentry.io/", "ftp://abc@example.com/1"] {
             assert!(Dsn::parse(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn steps_say_nothing_about_titles() {
+        let step = |kind, what: &str| Step { ago: 5, kind, what: what.into() };
+        let got = steps(vec![
+            step(StepKind::Screen, "player"),
+            step(StepKind::Screen, "Стеклянный парус"),
+            step(StepKind::Api, "GET /api/titles/42?name=Парус 502"),
+            step(StepKind::Api, "GET /api/people/Вера 404"),
+            step(StepKind::Api, "что-то ещё"),
+        ]);
+        assert_eq!(
+            got.iter().map(|s| s.what.as_str()).collect::<Vec<_>>(),
+            ["player", "GET /api/titles/{id} 502", "GET /api/people/{id} 404"].to_vec()
+        );
+    }
+
+    #[test]
+    fn a_failure_keeps_the_app_version_and_the_place() {
+        let f: Failure = serde_json::from_value(json!({ "kind": "TypeError", "frames": [
+            { "file": "_nuxt/a.js", "function": "play", "line": 1, "column": 42 },
+            { "file": "https://kino.example.org/x.js?q=1", "function": "Стеклянный парус" },
+        ] }))
+        .unwrap();
+        let place = Place { screen: Some("player".into()), platform: "web".into(), app: "1.1.0 (7)".into(), system: None, trail: vec![] };
+        let e = failure_event(f, "x is null", &place);
+        assert_eq!((&e["release"], &e["tags"]["server.version"]), (&json!("dalycinema@1.1.0"), &json!(SERVER)));
+        let frames = e["exception"]["values"][0]["stacktrace"]["frames"].as_array().unwrap();
+        assert_eq!((&frames[1]["filename"], &frames[1]["colno"]), (&json!("app:///_nuxt/a.js"), &json!(42)));
+        assert_eq!(e["user"], json!({ "geo": {} }));
+        assert!(!e.to_string().contains("example") && !e.to_string().contains("парус"));
     }
 
     #[test]

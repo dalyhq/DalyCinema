@@ -891,5 +891,6 @@
   "без звука здесь ничего не останется: удалите его целиком": "nothing would be left without the sound: delete it instead",
   "гостю это недоступно": "guests cannot do this",
   "напишите, что случилось": "describe what happened",
-  "слишком длинно": "the text is too long"
+  "слишком длинно": "the text is too long",
+  "не получилось прочитать картинку": "could not read the image"
 }

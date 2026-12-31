@@ -731,7 +731,7 @@ async fn me(State(st): State<AppState>, AnyUser(u): AnyUser) -> AppResult<Json<V
     merge(
         &mut v,
         json!({"accessUntil": u.access_until, "limits": limits, "ownAgent": u.may_own_agent(), "ownPlugins": own_plugins, "offline": u.can_offline(), "privacy": {"adminsSeeHistory": s.admins_see_history},
-            "features": {"downloads": st.config.downloads, "requests": st.config.requests, "catalogs": st.config.catalogs, "anime": anime}, "canDelete": can_delete, "safety": true, "problems": (!u.guest).then_some(if st.config.problems.is_some() && s.problems_to_developers { "developers" } else { "server" }), "guest": u.guest, "language": s.metadata_lang,
+            "features": {"downloads": st.config.downloads, "requests": st.config.requests, "catalogs": st.config.catalogs, "anime": anime}, "canDelete": can_delete, "safety": true, "problems": (!u.guest).then_some(if st.config.problems.is_some() && s.problems_to_developers { "developers" } else { "server" }), "errors": !u.guest && st.config.problems.is_some() && s.errors_to_developers, "guest": u.guest, "language": s.metadata_lang,
             "login": if st.config.accounts { accounts::login_of(&st.db, u.id).await? } else { None }}),
     );
     Ok(Json(v))

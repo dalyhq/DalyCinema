@@ -37,10 +37,15 @@ pub struct Picture {
 
 /// Живые картинки остаются как есть, остальные ужимаются и теряют всё лишнее: место съёмки, имя телефона.
 pub fn picture(raw: &[u8]) -> anyhow::Result<Picture> {
+    picture_to(raw, SIDE)
+}
+
+/// То же с другим размером длинной стороны.
+pub fn picture_to(raw: &[u8], side: u32) -> anyhow::Result<Picture> {
     if raw.starts_with(b"GIF87a") || raw.starts_with(b"GIF89a") {
         ensure!(raw.len() > 13, "broken gif");
-        let side = |at: usize| u32::from(u16::from_le_bytes([raw[at], raw[at + 1]]));
-        let (width, height) = (side(6), side(8));
+        let length = |at: usize| u32::from(u16::from_le_bytes([raw[at], raw[at + 1]]));
+        let (width, height) = (length(6), length(8));
         ensure!((1..=2000).contains(&width) && (1..=2000).contains(&height), "gif is too large");
         return Ok(Picture { data: raw.to_vec(), mime: "image/gif", width, height });
     }
@@ -66,8 +71,8 @@ pub fn picture(raw: &[u8]) -> anyhow::Result<Picture> {
     let turn = image::ImageDecoder::orientation(&mut decoder)?;
     let mut img = image::DynamicImage::from_decoder(decoder)?;
     img.apply_orientation(turn);
-    if img.width().max(img.height()) > SIDE {
-        img = img.resize(SIDE, SIDE, FilterType::Lanczos3);
+    if img.width().max(img.height()) > side {
+        img = img.resize(side, side, FilterType::Lanczos3);
     }
     let (width, height) = (img.width(), img.height());
     let mut data = Vec::new();
