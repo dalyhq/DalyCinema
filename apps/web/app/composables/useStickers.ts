@@ -10,8 +10,8 @@ export function useStickers(together: Together) {
   const open = ref(false)
   const armed = shallowRef<Sticker | null>(null)
   const gifs = useGifs(open)
-  const sizes = reactive({ picture: STICKER_SIZES.start, sound: SOUND_SIZE })
-  const held = computed(() => (armed.value?.bare ? 'sound' : 'picture'))
+  const sizes = reactive({ picture: STICKER_SIZES.start, sound: SOUND_SIZE, clip: CLIP_SIZE })
+  const held = computed(() => (armed.value?.bare ? 'sound' : armed.value?.clipUrl ? 'clip' : 'picture'))
   const size = computed(() => sizes[held.value])
   /** Мемы и звуки, свои и друзей: лежат вместе */
   const all = shallowRef<Sticker[]>([])
@@ -31,7 +31,7 @@ export function useStickers(together: Together) {
     const s = armed.value
     if (!s) return
     if (!isGif(s)) { together.hurl({ type: 'sticker', sticker: s.id }, x, y, size.value); return }
-    if (together.hurl({ type: 'gif', gif: { url: s.id, name: s.name, width: s.width, height: s.height } }, x, y, size.value)) gifs.shared(s)
+    if (together.hurl({ type: 'gif', gif: { url: s.id, name: s.name, width: s.width, height: s.height, clip: s.clipUrl ?? undefined } }, x, y, size.value)) gifs.shared(s)
   }
 
   const add = (f: File) => act(async () => {

@@ -65,6 +65,8 @@ pub struct Sticker {
     pub sound_color: Option<String>,
     /// Только звук: вместо картинки рисуют значок
     pub bare: bool,
+    /// Клип: видео со звуком. Прежним приложениям остаётся немая картинка
+    pub clip_url: Option<String>,
     pub width: i32,
     pub height: i32,
     pub mine: bool,
@@ -80,6 +82,7 @@ impl Row {
             sound_icon: self.sound_icon,
             sound_color: self.sound_color,
             bare: self.bare,
+            clip_url: None,
             id: self.id.to_string(),
             name: self.name,
             width: self.width,
@@ -117,6 +120,7 @@ pub async fn known(st: &AppState, u: &User, id: &str) -> AppResult<Option<Sticke
         sound_icon: None,
         sound_color: None,
         bare: false,
+        clip_url: None,
         width: 512,
         height: 512,
         mine: false,
@@ -143,10 +147,16 @@ pub struct Gif {
     name: String,
     width: f64,
     height: f64,
+    #[serde(default)]
+    clip: Option<String>,
 }
 pub async fn gif(st: &AppState, g: Gif) -> AppResult<Option<Sticker>> {
     let side = |n: f64| (1.0..=4096.0).contains(&n).then_some(n as i32);
-    let (Some(width), Some(height), true) = (side(g.width), side(g.height), from_klipy(&g.url, &st.config.hosts.klipy)) else {
+    let (Some(width), Some(height), true) = (
+        side(g.width),
+        side(g.height),
+        [Some(&g.url), g.clip.as_ref()].into_iter().flatten().all(|u| from_klipy(u, &st.config.hosts.klipy)),
+    ) else {
         return Ok(None);
     };
     if st.settings().await?.gif_key.is_none() {
@@ -161,6 +171,7 @@ pub async fn gif(st: &AppState, g: Gif) -> AppResult<Option<Sticker>> {
         sound_icon: None,
         sound_color: None,
         bare: false,
+        clip_url: g.clip,
         width,
         height,
         mine: false,

@@ -623,7 +623,7 @@ export function socket(path: string): Socket {
     if (m.type === 'ping') { tell({ type: 'pong', t: m.t, now: Date.now() + SKEW }); return }
     if (m.type === 'chat') { talk(me, m.text); setTimeout(() => { talk(nika, 'Ага, я тоже это заметила'); tell({ type: 'react', by: nika.id, emoji: '😂' }) }, 1500); return }
     if (m.type === 'sticker') { const own = memes.find(s => s.id === m.sticker); tell({ type: 'sticker', id: crypto.randomUUID(), by: me.id, name: me.name, sticker: own ?? { id: m.sticker, name: '', imageUrl: /^[a-z]+$/.test(m.sticker) ? `/stickers/${m.sticker}.png` : null, width: 1, height: 1, mine: false }, x: m.x, y: m.y, size: m.size }); return }
-    if (m.type === 'gif') { tell({ type: 'sticker', id: crypto.randomUUID(), by: me.id, name: me.name, sticker: { ...m.gif, id: m.gif.url, imageUrl: m.gif.url, mine: false }, x: m.x, y: m.y, size: m.size }); return }
+    if (m.type === 'gif') { tell({ type: 'sticker', id: crypto.randomUUID(), by: me.id, name: me.name, sticker: { ...m.gif, id: m.gif.url, imageUrl: m.gif.url, clipUrl: m.gif.clip, mine: false }, x: m.x, y: m.y, size: m.size }); return }
     if (m.type === 'react') { tell({ type: 'react', by: me.id, emoji: m.emoji }); return }
     if (m.type === 'ready') r.people.find(p => p.id === me.id)!.ready = m.ready
     else if (m.type === 'episode') { r.people.find(p => p.id === me.id)!.ready = false; r.state = 'playing'; Object.assign(r, { episode: allEpisodes(r.title.id).find(e => e.id === m.episodeId) ?? r.episode, positionMs: 0, at: serverNow() }) }

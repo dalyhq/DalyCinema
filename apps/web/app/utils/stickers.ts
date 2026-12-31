@@ -7,6 +7,10 @@ export const SOUND_ICONS = ['🔊', '🎵', '😂', '🤣', '😭', '😱', '�
 export const SOUND_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as const
 /** Звук на кадре мельче картинки: его слушают */
 export const SOUND_SIZE = 0.12
+/** Клип крупнее: у него своя картинка */
+export const CLIP_SIZE = 0.34
+/** Дольше клип не держим, даже если он не кончился */
+export const CLIP_MS = 10_000
 export const STICKER_SIZES = { min: 0.08, max: 0.7, start: 0.24 }
 
 /** Столько стикер держится на кадре */

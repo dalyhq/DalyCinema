@@ -388,9 +388,10 @@ html.is-turned-player .is-turned .menu-layer { display: block; }
 .player.has-sheet .throws { right: var(--sheet); }
 .throws.is-armed { z-index: 3; pointer-events: auto; touch-action: none; cursor: crosshair; }
 .throws > * { position: absolute; pointer-events: none; translate: -50% -50%; container-type: inline-size; }
-.throws__one { rotate: var(--tilt, 0deg); animation: slap 5s linear both; }
+.throws__one { rotate: var(--tilt, 0deg); animation: slap var(--life, 5s) linear both; }
 .throws__one small { position: absolute; top: 100%; left: 50%; translate: -50% 0; margin-top: 2px; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
 .throws__hand { opacity: .75; }
+.stick--clip { border-radius: 8px; background: #000; }
 .stick { display: block; width: 100%; user-select: none; -webkit-user-drag: none; }
 .stick--emoji { aspect-ratio: 1; display: grid; place-items: center; container-type: inline-size; }
 .stick--emoji i { font-style: normal; font-size: 82cqw; line-height: 1; }

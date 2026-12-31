@@ -76,17 +76,30 @@ export function useTogether(p: Player, video: Readonly<Ref<HTMLVideoElement | nu
   const stickersOn = useSettings().part('together', 'stickers')
   function stick(s: StickerThrow) {
     if (!stickersOn.value) return
-    const show = () => {
+    const show = (ms = STICK_MS) => {
+      s.life = ms
       stuck.value = [...stuck.value, s].slice(-10)
-      setTimeout(() => { stuck.value = stuck.value.filter(x => x !== s) }, STICK_MS)
+      setTimeout(() => { stuck.value = stuck.value.filter(x => x.id !== s.id) }, ms)
     }
     if (!s.sticker.imageUrl?.startsWith('http')) { show(); return }
+    if (s.sticker.clipUrl) { film(s, show); return }
     // Гифка едет издалека: показываем, когда доехала, иначе пять секунд висела бы пустота. Опоздала — шутка уже не к месту
     const img = new Image()
     const late = Date.now() + 5000
     img.referrerPolicy = 'no-referrer'
     img.onload = () => { if (room.value && Date.now() < late) show() }
     img.src = s.sticker.imageUrl
+  }
+  /** Клип висит, пока идёт: длину узнаём из самого видео. Не открылось — останется немая картинка */
+  function film(s: StickerThrow, show: (ms?: number) => void) {
+    const v = document.createElement('video')
+    const late = Date.now() + 5000
+    let done = false
+    const go = (ms?: number) => { if (!done && room.value && Date.now() < late) show(ms); done = true }
+    v.preload = 'auto'
+    v.oncanplay = () => go(Math.min(CLIP_MS, (Number.isFinite(v.duration) ? v.duration : 5) * 1000 + 300))
+    v.onerror = () => { s.sticker.clipUrl = null; go() }
+    v.src = s.sticker.clipUrl!
   }
   let threw: number[] = []
   /** false — слишком часто: сервер такое всё равно не передаст */

@@ -27,22 +27,22 @@ function up(e: PointerEvent) {
 }
 const spot = (x: number, y: number, w: number) => { const b = box.value!; return { left: `${b.left + x * b.width}px`, top: `${b.top + y * b.height}px`, width: `${w * b.width}px` } }
 
-const { play } = useStickerSound(() => props.volume)
+const { play, on: loud } = useStickerSound(() => props.volume)
 const heard = new Set<string>()
 watch(() => props.together.stuck.value, (l) => {
   measure()
-  for (const s of l) if (!heard.has(s.id)) { heard.add(s.id); play(s.sticker.soundUrl) }
+  for (const s of l) if (!heard.has(s.id)) { heard.add(s.id); if (!s.sticker.clipUrl) play(s.sticker.soundUrl) }
 })
 /** Имя — под последним стикером каждого: рядом они бы слиплись */
 const signed = computed(() => new Set(new Map(props.together.stuck.value.map(s => [s.by, s.id])).values()))
-/** Наклон у каждого броска свой, но у всех одинаковый. Примерку не наклоняем: очки должны сидеть ровно */
-const tilt = (s: StickerThrow) => (s.sticker.imageUrl?.startsWith('/stickers/') ? 0 : (Number.parseInt(s.id.slice(-2), 16) % 21) - 10 || 0)
+/** Наклон у каждого броска свой, но у всех одинаковый. Примерку не наклоняем: очки должны сидеть ровно, и клип смотрят прямо */
+const tilt = (s: StickerThrow) => (s.sticker.clipUrl || s.sticker.imageUrl?.startsWith('/stickers/') ? 0 : (Number.parseInt(s.id.slice(-2), 16) % 21) - 10 || 0)
 </script>
 
 <template>
   <div class="throws" :class="{ 'is-armed': armed }" @pointermove="at" @pointerup="up" @pointerleave="hand = null" @wheel.prevent="grow($event.deltaY < 0 ? 1.08 : 1 / 1.08)">
     <template v-if="box">
-      <div v-for="s in together.stuck.value" :key="s.id" class="throws__one" :style="{ ...spot(s.x, s.y, s.size), '--tilt': `${tilt(s)}deg` }"><StickerFace :s="s.sticker" /><small v-if="signed.has(s.id)">{{ s.name }}</small></div>
+      <div v-for="s in together.stuck.value" :key="s.id" class="throws__one" :style="{ ...spot(s.x, s.y, s.size), '--tilt': `${tilt(s)}deg`, '--life': `${s.life ?? 5000}ms` }"><StickerFace :s="s.sticker" :volume="loud ? volume : 0" /><small v-if="signed.has(s.id)">{{ s.name }}</small></div>
       <div v-if="armed && hand" class="throws__hand" :style="spot(hand.x, hand.y, size)"><StickerFace :s="armed" /></div>
     </template>
   </div>

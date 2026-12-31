@@ -154,6 +154,15 @@ try {
   await sleep(500)
   need(f.stuck().length === count + 1 && a.ws.readyState === 1, 'чужие адреса не проходят, связь цела')
 
+  await sleep(6000)
+  const film = 'https://static.klipy.com/ii/cat.mp4'
+  fly(cat, { clip: film })
+  await until(() => f.stuck().length === count + 2, 3000, 'клип у друга')
+  need(f.stuck().at(-1).sticker.clipUrl === film && f.stuck().at(-1).sticker.imageUrl === cat, 'клип прилетел всем: видео новым, картинка прежним')
+  fly(cat, { clip: 'https://evil.example/cat.mp4' })
+  await sleep(400)
+  need(f.stuck().length === count + 2, 'чужое видео не проходит')
+
   const late = await sit(room.id, admin)
   await sleep(300)
   need(late.stuck().length === 0, 'вошедшему старые стикеры не показываются')

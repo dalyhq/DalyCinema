@@ -12,6 +12,15 @@ describe('гифки KLIPY', () => {
     expect(got.map(g => g.id)).toEqual(['https://static.klipy.com/xs.gif'])
     expect(readGifs({ result: false }, 'gifs', '')).toEqual([])
   })
+  test('клип: видео со звуком и немая картинка для лотка; без видео — пропуск', () => {
+    const got = readGifs({ result: true, data: { data: [
+      { slug: 'boat', title: 'Лодка', file: { mp4: 'https://static.klipy.com/a.mp4', gif: 'https://static.klipy.com/a.gif', webp: 'https://static.klipy.com/a.webp' }, file_meta: { mp4: { width: 1280, height: 592 }, webp: { width: 320, height: 148 } } },
+      { slug: 'mute', file: { gif: 'https://static.klipy.com/b.gif' } },
+      { slug: 'empty' },
+    ] } }, 'clips', 'лодка')
+    expect(got).toHaveLength(1)
+    expect(got[0]).toMatchObject({ id: 'https://static.klipy.com/a.webp', clipUrl: 'https://static.klipy.com/a.mp4', width: 1280, height: 592, slug: 'boat', kind: 'clips' })
+  })
   test('без слов — популярное, со словами — поиск', () => {
     const a = { api: 'https://api.klipy.com/api/v1/k', who: 'w', filter: 'high' } as const
     expect(gifUrl(a, 'gifs', '', 1, 'ru')).toStartWith('https://api.klipy.com/api/v1/k/gifs/trending?page=1&per_page=24&customer_id=w&content_filter=high&locale=ru')

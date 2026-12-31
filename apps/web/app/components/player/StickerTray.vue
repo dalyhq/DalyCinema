@@ -10,14 +10,14 @@ const ui = useUi()
 type Tab = 'own' | 'sounds' | GifKind
 const picked = ref<'own' | 'sounds'>('own')
 const tab = computed<Tab>({ get: () => kind.value ?? picked.value, set: (k) => { if (k === 'own' || k === 'sounds') { picked.value = k; kind.value = null } else kind.value = k; armed.value = null; voicing.value = null } })
-const tabs = computed<Tab[]>(() => ['own', 'sounds', ...(access.value ? ['gifs', 'stickers'] as const : [])])
+const tabs = computed<Tab[]>(() => ['own', 'sounds', ...(access.value ? ['gifs', 'clips', 'stickers'] as const : [])])
 const line = useTemplateRef<{ el: HTMLElement | null }>('line')
 const row = computed(() => line.value?.el)
 // Домотали почти до конца — берём ещё
 useInfiniteScroll(row, load, { direction: 'right', distance: 600, canLoadMore: () => !!kind.value && state.value === 'idle' })
 watch([tab, q], () => { if (row.value) row.value.scrollLeft = 0 })
 const groups = computed(() => [own.value, drawn.value, emoji])
-const hint = computed(() => (tab.value === 'sounds' ? (armed.value ? 'stick.again' : 'stick.try') : armed.value ? 'stick.aim' : 'stick.pick'))
+const hint = computed(() => (tab.value === 'sounds' || tab.value === 'clips' ? (armed.value ? 'stick.again' : 'stick.try') : armed.value ? 'stick.aim' : 'stick.pick'))
 
 // ─── Звук ───
 let playing: HTMLAudioElement | null = null
@@ -25,7 +25,7 @@ function hear(url: string) { playing?.pause(); playing = new Audio(url); playing
 onBeforeUnmount(() => playing?.pause())
 /** Первое нажатие слышно только себе, второе — всей комнате */
 function tap(s: Sticker) {
-  if (armed.value?.id !== s.id) { armed.value = s; hear(s.soundUrl!); return }
+  if (armed.value?.id !== s.id) { armed.value = s; hear((s.clipUrl ?? s.soundUrl)!); return }
   playing?.pause()
   hurl(0.25 + Math.random() * 0.5, 0.2 + Math.random() * 0.4)
 }
@@ -96,7 +96,7 @@ useEventListener(window, ['pointerup', 'pointercancel'], () => { from = null })
     <SoundForm v-if="voicing" :key="`${voicing.to?.id} ${voicing.file?.name}`" :what="voicing" :many="sounds.length" :busy="busy" @save="save" @cancel="voicing = null" />
     <ScrollLine v-else ref="line" class="tray__line" :class="{ 'tray__line--gifs': kind }">
       <template v-if="kind">
-        <button v-for="g in found" :key="g.slug" type="button" class="tray__one" :aria-pressed="armed?.id === g.id" :aria-label="g.name || $t('stick.gif')" :title="g.name" @pointerdown="down($event, g)" @click="pick(g)"><img class="stick" :class="{ 'is-cut': kind === 'stickers' }" :src="g.thumb" :style="{ aspectRatio: `${g.width} / ${g.height}` }" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false"></button>
+        <button v-for="g in found" :key="g.slug" type="button" class="tray__one" :aria-pressed="armed?.id === g.id" :aria-label="g.name || $t('stick.gif')" :title="g.name" @pointerdown="down($event, g)" @click="g.clipUrl ? tap(g) : pick(g)"><img class="stick" :class="{ 'is-cut': kind === 'stickers' }" :src="g.thumb" :style="{ aspectRatio: `${g.width} / ${g.height}` }" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false"></button>
         <Ic v-if="state === 'busy'" n="ph:circle-notch" class="spin" />
         <p v-else-if="state !== 'idle'" class="tray__say" role="status">{{ $t(`stick.${state}`) }}<button v-if="state === 'failed'" type="button" class="btn btn--text" @click="found.length ? load() : again()">{{ $t('act.retry') }}</button></p>
         <p v-else-if="!found.length" class="tray__say" role="status">{{ $t('stick.none') }}</p>
