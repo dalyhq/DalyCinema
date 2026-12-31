@@ -234,16 +234,29 @@ sealed class AppModel : Model {
         Pictures.Wipe();
     }
 
-    /// <summary>Приглашение из браузера: dalycinema://watch/&lt;тайтл&gt;?room=&lt;комната&gt;</summary>
+    /// <summary>Ссылка `dalycinema://…` из браузера или другой программы: место в приложении или приглашение</summary>
     public async Task Open(string link) {
         if (link.StartsWith("dalycinema://plugins")) { Site?.TrySetResult(System.Web.HttpUtility.ParseQueryString(new Uri(link).Query)["oauth"]); return; }
         // Приложение могло запуститься от этого нажатия
         for (var i = 0; i < 50 && Me == null && Now is Phase.Launching; i++) await Task.Delay(100);
-        if (Me == null) { Say(L("Войдите, а\u00A0потом откройте приглашение ещё раз")); return; }
+        var place = AppLink.Parse(link);
+        if (Me == null) { Say(place != null ? L("Войдите, а\u00A0потом откройте ссылку ещё раз") : L("Войдите, а\u00A0потом откройте приглашение ещё раз")); return; }
+        var elsewhere = AppLink.Elsewhere(link, Api?.Base);
+        switch (place) {
+            case AppLink.Play p: if (await Has(p.Id, elsewhere)) Play(new PlaybackRequest(p.Id, p.Episode), at: p.At); return;
+            case AppLink.Title t: if (await Has(t.Id, elsewhere)) { await ClosePlayer(); Jump = new Route.Title(t.Id); } return;
+        }
         switch (Invite.Parse(link, Api?.Base)) {
-            case Invite.Found.Room r: await Join(r.Id); break;
+            case Invite.Found.Room r: await Join(r.Id, elsewhere); break;
             case Invite.Found.OtherServer: Say(L("Это приглашение на\u00A0другой сервер")); break;
         }
+    }
+
+    /// <summary>Адрес в ссылке не наш: свой сервер под другим именем тайтл знает, чужой — нет</summary>
+    private async Task<bool> Has(string title, bool elsewhere) {
+        if (!elsewhere) return true;
+        try { if (Api is { } api) await api.Call("GET", $"/api/titles/{title}"); return true; } catch (ApiError e) { if (e.IsNotFound) Say(L("Эта ссылка на\u00A0другой сервер")); else Handle(e); }
+        return false;
     }
 
     /// <summary>401 посреди работы: вход отозвали на сайте</summary>
@@ -392,14 +405,15 @@ sealed class AppModel : Model {
 
     // Плеер
 
-    public void Play(PlaybackRequest request, (string id, bool mine)? room = null) {
+    /// <summary>`at` — с этого места, а не с того, что помнит сервер</summary>
+    public void Play(PlaybackRequest request, (string id, bool mine)? room = null, int? at = null) {
         if (Api is not { } api) return;
         // Через пару секунд приложение закроется, чтобы открыться новым
         if (Updates.Now == Updates.Step.Installing) { Say(L("Устанавливаем…")); return; }
         var old = Player;
         var p = new PlayerModel(this, api, request);
         Player = p;
-        Go(async () => { if (old != null) await old.Close(); await p.Start(room); });
+        Go(async () => { if (old != null) await old.Close(); await p.Start(room, at); });
     }
     public void Play(PlayTarget t) => Play(new PlaybackRequest(t.TitleId, t.EpisodeId));
     public async Task ClosePlayer() {
@@ -434,10 +448,10 @@ sealed class AppModel : Model {
     public async Task OpenRoom(string titleId, string? episode) {
         try { if (Api is { } api) Enter(await api.Send<Room>("POST", "/api/rooms", Wire.Filled(("titleId", titleId), ("episodeId", episode))), true); } catch (ApiError e) { Handle(e); }
     }
-    public async Task Join(string id) {
+    public async Task Join(string id, bool elsewhere = false) {
         // Уже там
         if (Player?.RoomId == id) return;
-        try { if (Api is { } api) Enter(await api.Get<Room>($"/api/rooms/{id}"), false); } catch (ApiError e) { if (e.IsNotFound) Say(L("Комната закрыта")); else Handle(e); }
+        try { if (Api is { } api) Enter(await api.Get<Room>($"/api/rooms/{id}"), false); } catch (ApiError e) { if (e.IsNotFound) Say(elsewhere ? L("Это приглашение на\u00A0другой сервер") : L("Комната закрыта")); else Handle(e); }
     }
     private void Enter(Room r, bool mine) => Play(new PlaybackRequest(r.Title.Id, r.Episode?.Id), (r.Id, mine));
 }

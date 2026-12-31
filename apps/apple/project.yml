@@ -51,7 +51,7 @@ targetTemplates:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
         ITSAppUsesNonExemptEncryption: false
-        # Приглашение смотреть вместе: dalycinema://watch/<тайтл>?room=<комната>
+        # Ссылки dalycinema://… — docs/app-links.md
         CFBundleURLTypes: [{ CFBundleURLName: rest.daly.cinema.invite, CFBundleURLSchemes: [dalycinema] }]
         # Демо-сервер для кнопки «Попробовать демо» на экране подключения. Пусто — кнопки нет
         DCDemoServer: https://demo-cinema.daly.rest

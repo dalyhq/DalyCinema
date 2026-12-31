@@ -40,6 +40,8 @@ static class Checks {
             case "open": var q = arg.Split('/', 3); app.Window.Root.Open(Parse(q)); await Task.Delay(1500); return "экран";
             // Год, карточка по счёту; сами карточки не листаются
             case "recap": var r = arg.Split('/'); RecapScreen.Open(new RecapAsk(int.Parse(r[0]), r.Length > 1 ? int.Parse(r[1]) : 0, true)); await Task.Delay(2500); return "итоги";
+            // Ссылка, как из браузера: `link:play/saito?t=95`
+            case "link": await app.Model.Open("dalycinema://" + arg); await Task.Delay(1500); return "ссылка";
             case "back": app.Window.Root.Back(); await Task.Delay(500); return "назад";
             case "lang": app.Model.Speak(arg == "auto" ? null : arg); await Task.Delay(1500); return Lang.Code;
             case "tap": var t = Find(app.Window.Content, e => Named(e).Contains(arg, StringComparison.CurrentCultureIgnoreCase)) ?? throw new($"нет «{arg}»"); Tap(t); await Task.Delay(700); return Named(t);

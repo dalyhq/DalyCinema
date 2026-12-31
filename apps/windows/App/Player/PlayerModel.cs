@@ -93,7 +93,7 @@ sealed partial class PlayerModel(AppModel app, Api api, PlaybackRequest request)
 
     // Начало и смена серии
 
-    public async Task Start((string id, bool mine)? room) {
+    public async Task Start((string id, bool mine)? room, int? at = null) {
         if (closed) return;
         try {
             engine = new Engine();
@@ -119,7 +119,7 @@ sealed partial class PlayerModel(AppModel app, Api api, PlaybackRequest request)
             if (Together != null && t.Room?.Episode?.Id is { } e && e != request.EpisodeId) request = new(request.TitleId, e);
         }
         if (closed || Session != null || Phase is not Stage.Loading || opening != 0) return;
-        await Open(request);
+        await Open(request, at);
     }
     public void Retry() { (tries, reopened) = (0, false); app.Go(() => Open(request, Session == null ? null : PositionMs)); }
 
@@ -177,7 +177,7 @@ sealed partial class PlayerModel(AppModel app, Api api, PlaybackRequest request)
         health.Fresh(Now);
         if (s.Version is { Width: > 0 and var w, Height: > 0 and var h }) Aspect = (double)w / h;
         // В чужой комнате место — её, а не своё прежнее
-        PositionMs = Together is { Leading: false, Room: not null } t ? (int)t.Position : at ?? s.PositionMs;
+        PositionMs = Together is { Leading: false, Room: not null } t ? (int)t.Position : at is { } a ? Math.Min(a, Math.Max(0, s.DurationMs - 5000)) : s.PositionMs;
         BufferedMs = 0;
         AudioId = s.Selection.AudioTrackId ?? s.Version.Audio.FirstOrDefault()?.Id;
         SubtitleId = s.Selection.SubtitleTrackId ?? s.BurnedSubtitleId;

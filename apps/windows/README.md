@@ -54,7 +54,7 @@ dotnet build App                         # на Mac и Linux — только п
 DalyCinema.exe --server http://192.168.0.10:4650 --token mock --steps "shot:home tab:movies shot:movies open:title/saito shot:title size:700x800 shot:narrow" --out C:\shots
 ```
 
-Шаги: `wait size tab open back lang tap type scroll tree shot grab hit steady typed nets` (`App/Checks.cs`); пробел внутри шага — `_`. `shot` снимает разметку, `grab` — окно целиком, вместе с видео. Рядом со снимками — `log.txt`, ошибки — `%LOCALAPPDATA%\DalyCinema\errors.log`.
+Шаги: `wait size tab open link back lang tap type scroll tree shot grab hit steady typed nets` (`App/Checks.cs`); пробел внутри шага — `_`. `shot` снимает разметку, `grab` — окно целиком, вместе с видео. Рядом со снимками — `log.txt`, ошибки — `%LOCALAPPDATA%\DalyCinema\errors.log`.
 `nets:<папка tools/upscale/samples>` сверяет сети «Улучшения» на этой видеокарте с эталоном и меряет время кадра.
 `DALYCINEMA_HOME` — другая папка вместо `%LOCALAPPDATA%\DalyCinema`: проверка не тронет настоящий вход.
 

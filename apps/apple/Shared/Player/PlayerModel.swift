@@ -85,6 +85,8 @@ final class PlayerModel {
     @ObservationIgnored private var cueParts: Set<Int> = []
     @ObservationIgnored private var lastReport = Date.distantPast
     @ObservationIgnored private var pendingStartMs: Int?
+    /// Место из ссылки: действует на первое открытие
+    @ObservationIgnored private var startAt: Int?
     @ObservationIgnored private var seekTargetMs: Int?
     @ObservationIgnored private var undone: Set<String> = []
     @ObservationIgnored private var nextShownAtMs: Int?
@@ -128,7 +130,7 @@ final class PlayerModel {
 
     // MARK: Начало и смена серии
 
-    func start(room: (id: String, mine: Bool)? = nil) async {
+    func start(room: (id: String, mine: Bool)? = nil, at: Int? = nil) async {
         #if !os(macOS)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -147,6 +149,7 @@ final class PlayerModel {
             if together != nil, let e = t.room?.episode?.id, e != request.episodeId { request = PlaybackRequest(titleId: request.titleId, episodeId: e) }
         }
         guard !closed, session == nil, phase == .loading, opening == 0 else { return }
+        startAt = at
         await open(request)
     }
 
@@ -209,7 +212,8 @@ final class PlayerModel {
         health.fresh(Self.nowMs)
         if let w = s.version.width, w > 0, s.version.height > 0 { pictureAspect = Double(w) / Double(s.version.height) }
         // В чужой комнате место — её, а не своё прежнее
-        let from = together.flatMap { $0.leading || $0.room == nil ? nil : Int($0.position) } ?? s.positionMs
+        let from = together.flatMap { $0.leading || $0.room == nil ? nil : Int($0.position) } ?? startAt.map { min($0, max(0, s.durationMs - 5000)) } ?? s.positionMs
+        startAt = nil
         positionMs = from
         bufferedMs = 0
         audioId = s.selection.audioTrackId ?? s.version.audio.first?.id

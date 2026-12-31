@@ -646,6 +646,24 @@ final class HandheldTests: XCTestCase {
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Перрон'")).firstMatch.exists)
     }
 
+    /// Ссылка на тайтл, на место в нём и на то, чего на этом сервере нет.
+    func testLinks() {
+        let app = start()
+        XCTAssert(labeled(app, "Подробнее").waitForExistence(timeout: 10)); pause(1)
+        app.open(URL(string: "dalycinema://title/saito")!)
+        XCTAssert(labeled(app, "В список").waitForExistence(timeout: 8)); pause(1); shot("link-title")
+        app.open(URL(string: "dalycinema://title/nothing?server=https%3A%2F%2Fother.example")!)
+        XCTAssert(app.staticTexts["Эта ссылка на\u{A0}другой сервер"].waitForExistence(timeout: 6)); shot("link-elsewhere")
+        // Сервер тот же под другим именем: тайтл нашёлся — играем
+        app.open(URL(string: "dalycinema://play/saito?t=95&server=https%3A%2F%2Fother.example")!)
+        XCTAssert(app.buttons["Закрыть плеер"].waitForExistence(timeout: 10)); pause(3); shot("link-play")
+        let place = app.descendants(matching: .any)["Позиция"]
+        if !place.exists { app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.12)).tap() }
+        XCTAssert(place.waitForExistence(timeout: 3))
+        let at = (place.value as? String ?? "").prefix { $0 != " " }.split(separator: ":").compactMap { Int($0) }
+        XCTAssert(at.count == 2 && (95..<125).contains(at[0] * 60 + at[1]), "\(place.value ?? "")")
+    }
+
     /// Своя комната со страницы тайтла: ссылка, ожидание гостя, закрытие.
     func testOpenRoom() {
         let app = start("-open", "title:saito")

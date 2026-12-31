@@ -205,7 +205,7 @@ class PlayerModel(val app: AppModel, val api: Api, private var request: Playback
 
     // Начало и смена серии
 
-    suspend fun start(room: Pair<String, Boolean>?) {
+    suspend fun start(room: Pair<String, Boolean>?, at: Int? = null) {
         exo.addListener(listener)
         exo.setSeekParameters(SeekParameters(0, 250_000))
         remote = Remote(app.context, this)
@@ -221,7 +221,7 @@ class PlayerModel(val app: AppModel, val api: Api, private var request: Playback
             if (together != null && e != null && e != request.episodeId) request = PlaybackRequest(titleId = request.titleId, episodeId = e)
         }
         if (closed || session != null || phase != Phase.Loading || opening != 0) return
-        open(request)
+        open(request, at)
     }
     /** Настройки поменяли, хоть и на другом устройстве, — действует сразу. Звук, качество и скорость посреди серии не трогаем */
     private suspend fun keepUp() {
@@ -288,7 +288,7 @@ class PlayerModel(val app: AppModel, val api: Api, private var request: Playback
         val w = s.version.width ?: 0
         if (w > 0 && s.version.height > 0) pictureAspect = w.toDouble() / s.version.height
         // В чужой комнате место — её, а не своё прежнее
-        val from = together?.takeIf { !it.leading && it.room != null }?.position?.toInt() ?: at ?: s.positionMs
+        val from = together?.takeIf { !it.leading && it.room != null }?.position?.toInt() ?: at?.coerceAtMost(maxOf(0, s.durationMs - 5000)) ?: s.positionMs
         positionMs = from
         bufferedMs = 0
         seekTargetMs = null

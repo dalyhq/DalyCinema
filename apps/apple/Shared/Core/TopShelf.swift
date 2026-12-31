@@ -31,8 +31,8 @@ enum TopShelf {
         /// Название картинкой: накладывает на кадр сервер, поэтому оба — его
         var logo: String?
         /// nil — смотреть пока нечего
-        var play: Link?
-        var open: Link
+        var play: AppLink?
+        var open: AppLink
     }
 
     /// Начатое — первым, но не вместо всего: за ним кадры витрины, те же, что в приложении. Без кадра карточка не нужна.
@@ -61,43 +61,10 @@ enum TopShelf {
         let episode = t.season.flatMap { s in t.episode.map { L("\(s) сезон, \($0) серия") } }
         return [episode, t.positionMs > 0 ? Format.left(t.leftMs) : t.episodeTitle].compactMap(\.self).joined(separator: " · ").nonEmpty
     }
-
-    /// Нажатие на полке открывает приложение по адресу `dalycinema://…`
-    enum Link: Equatable, Sendable {
-        case title(String), play(String, episode: String?)
-        /// Кадр витрины, которого на сервере ещё нет: `источник/вид/номер`. Приложение находит его в своей витрине
-        case find(String)
-
-        var url: URL {
-            var c = URLComponents()
-            c.scheme = Invite.scheme
-            switch self {
-            case .title(let id): (c.host, c.path) = ("title", "/\(id)")
-            case .find(let key): (c.host, c.path) = ("find", "/\(key)")
-            case .play(let id, let episode):
-                (c.host, c.path) = ("play", "/\(id)")
-                if let episode { c.queryItems = [URLQueryItem(name: "episode", value: episode)] }
-            }
-            return c.url!
-        }
-        init?(_ url: URL) {
-            guard url.scheme?.lowercased() == Invite.scheme, let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
-            let parts = c.path.split(separator: "/").map(String.init), episode = c.queryItems?.first { $0.name == "episode" }?.value
-            // Ссылку может прислать кто угодно, а части уходят в адреса сервера
-            let plain = { (s: String) in !s.isEmpty && s.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } }
-            guard (parts + [episode].compactMap(\.self)).allSatisfy(plain) else { return nil }
-            switch (c.host, parts.count) {
-            case ("title", 1): self = .title(parts[0])
-            case ("play", 1): self = .play(parts[0], episode: episode)
-            case ("find", 3): self = .find(parts.joined(separator: "/"))
-            default: return nil
-            }
-        }
-    }
 }
 
 extension TopShelf.Card {
-    fileprivate init?(_ c: TitleCard, id: String? = nil, context: String?, text: String?, play: TopShelf.Link?, open: TopShelf.Link) {
+    fileprivate init?(_ c: TitleCard, id: String? = nil, context: String?, text: String?, play: AppLink?, open: AppLink) {
         guard let image = c.backdrop else { return nil }
         // Названия полка не пишет, его ждут на самом кадре. Наложить нечего — оно идёт первой строкой описания
         let text = Self.own(image, c.logo) == nil ? [c.title, text].compactMap(\.self).joined(separator: "\n") : text

@@ -575,9 +575,16 @@ private let saito = [marker(.recap, 0, 52), marker(.opening, 58, 148), marker(.e
         #expect([away, bare].allSatisfy { $0.text == "Ф\nО" && $0.picture(api, width: 1920)?.query()?.contains("logo") != true })
     }
     @Test func links() throws {
-        for l: TopShelf.Link in [.title("a-1"), .play("a", episode: nil), .play("a", episode: "e_2"), .find("tmdb/movie/3")] { #expect(TopShelf.Link(l.url) == l) }
+        for l: AppLink in [.title("a-1"), .play("a", episode: nil), .play("a", episode: "e_2"), .play("a", episode: "e", at: 754_000), .play("a", episode: nil, at: 0), .find("tmdb/movie/3")] { #expect(AppLink(l.url) == l) }
         for bad in ["dalycinema://title/a/b", "dalycinema://title/..%2Fme", "dalycinema://play/a?episode=..%2Fx", "dalycinema://find/a", "https://title/a", "dalycinema://watch/a?room=b"] {
-            #expect(TopShelf.Link(try #require(URL(string: bad))) == nil, "\(bad)")
+            #expect(AppLink(try #require(URL(string: bad))) == nil, "\(bad)")
         }
+        for t in ["-5", "1.5", "x", "", "99999999999999999999"] { #expect(AppLink(try #require(URL(string: "dalycinema://play/a?t=\(t)"))) == .play("a", episode: nil), "\(t)") }
+    }
+    @Test func linkServer() throws {
+        let base = URL(string: "https://cinema.example")
+        func elsewhere(_ q: String) throws -> Bool { AppLink.elsewhere(try #require(URL(string: "dalycinema://title/a\(q)")), base: base) }
+        for same in ["", "?server=https%3A%2F%2Fcinema.example", "?server=https://CINEMA.example/", "?server=http%3A%2F%2Fcinema.example:80"] { #expect(try !elsewhere(same), "\(same)") }
+        for other in ["?server=https%3A%2F%2Fother.example", "?server=https%3A%2F%2Fcinema.example%3A8500", "?server=", "?server=cinema.example"] { #expect(try elsewhere(other), "\(other)") }
     }
 }

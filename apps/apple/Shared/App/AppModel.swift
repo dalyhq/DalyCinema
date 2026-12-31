@@ -333,14 +333,15 @@ final class AppModel {
         phase = .server(error: nil)
     }
 
-    /// Приглашение из другого приложения.
+    /// Ссылка `dalycinema://…` из другого приложения: место в нашем или приглашение.
     func open(_ url: URL) async {
         // Приложение могло запуститься от этого нажатия
         for _ in 0..<50 where me == nil && (phase == .launching) { try? await Task.sleep(for: .milliseconds(100)) }
-        if let link = TopShelf.Link(url) { return await follow(link) }
+        let elsewhere = AppLink.elsewhere(url, base: api?.base)
+        if let link = AppLink(url) { return await follow(link, elsewhere) }
         guard me != nil else { return say(L("Войдите, а\u{00A0}потом откройте приглашение ещё раз")) }
         switch Invite.parse(url.absoluteString, base: api?.base) {
-        case .room(let id): await join(room: id)
+        case .room(let id): await join(room: id, elsewhere: elsewhere)
         case .otherServer: say(L("Это приглашение на\u{00A0}другой сервер"))
         case nil: break
         }
@@ -358,12 +359,14 @@ final class AppModel {
         }
     }
     #endif
-    /// Нажали на верхней полке Apple TV
-    private func follow(_ link: TopShelf.Link) async {
-        guard me != nil else { return }
+    private func follow(_ link: AppLink, _ elsewhere: Bool) async {
+        guard me != nil else { return say(L("Войдите, а\u{00A0}потом откройте ссылку ещё раз")) }
         switch link {
-        case .play(let id, let episode): play(PlaybackRequest(titleId: id, episodeId: episode))
+        case .play(let id, let episode, let at):
+            guard await has(id, elsewhere) else { return }
+            play(PlaybackRequest(titleId: id, episodeId: episode), at: at)
         case .title(let id):
+            guard await has(id, elsewhere) else { return }
             await closePlayer()
             jump = .title(id)
         case .find(let key):
@@ -371,6 +374,14 @@ final class AppModel {
             guard let api, let d = try? await Explore.fetch(api, .all).spotlight.first(where: { $0.key == key }) else { return }
             jump = d.titleId.map { .title($0) } ?? .missing(d)
         }
+    }
+
+    /// Адрес в ссылке не наш: свой сервер под другим именем тайтл знает, чужой — нет
+    private func has(_ title: String, _ elsewhere: Bool) async -> Bool {
+        guard elsewhere else { return true }
+        do { try await api?.call("GET", "/api/titles/\(title)"); return true }
+        catch let e as APIError where e.isNotFound { say(L("Эта ссылка на\u{00A0}другой сервер")) } catch { handle(error) }
+        return false
     }
 
     private func forgetToken() {
@@ -594,14 +605,15 @@ final class AppModel {
 
     // MARK: Плеер
 
-    func play(_ request: PlaybackRequest, room: (id: String, mine: Bool)? = nil) {
+    /// at — с этого места, а не с того, что помнит сервер
+    func play(_ request: PlaybackRequest, at: Int? = nil, room: (id: String, mine: Bool)? = nil) {
         guard let api else { return }
         let old = player
         let p = PlayerModel(api: api, request: request)
         p.app = self
         player = p
         playerVisible = true
-        Task { await old?.close(); await p.start(room: room) }
+        Task { await old?.close(); await p.start(room: room, at: at) }
     }
     func play(_ t: PlayTarget) { play(PlaybackRequest(titleId: t.titleId, episodeId: t.episodeId)) }
 
@@ -633,13 +645,13 @@ final class AppModel {
             if let r { enter(r, mine: true) }
         } catch { handle(error) }
     }
-    func join(room id: String) async {
+    func join(room id: String, elsewhere: Bool = false) async {
         // Уже там
         if let p = player, p.together?.id == id { playerVisible = true; return }
         do {
             let r: Room? = try await api?.get("/api/rooms/\(id)")
             if let r { enter(r, mine: false) }
-        } catch let e as APIError where e.isNotFound { say(L("Комната закрыта")) } catch { handle(error) }
+        } catch let e as APIError where e.isNotFound { say(elsewhere ? L("Это приглашение на\u{00A0}другой сервер") : L("Комната закрыта")) } catch { handle(error) }
     }
     private func enter(_ r: Room, mine: Bool) { play(PlaybackRequest(titleId: r.title.id, episodeId: r.episode?.id), room: (r.id, mine)) }
 

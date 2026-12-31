@@ -286,17 +286,31 @@ class AppModel(val context: Application) {
         inbox.clear(); shelves.clear()
     }
 
-    /** Приглашение из другого приложения: dalycinema://watch/<тайтл>?room=<комната> */
+    /** Ссылка `dalycinema://…` из другого приложения: место в нашем или приглашение */
     suspend fun open(link: String) {
         if (link.startsWith("dalycinema://plugins")) { site?.complete(android.net.Uri.parse(link).getQueryParameter("oauth")); return }
         // Приложение могло запуститься от этого нажатия
         repeat(50) { if (me == null && phase is Phase.Launching) delay(100) }
-        if (me == null) return say(L("Войдите, а\u00A0потом откройте приглашение ещё раз"))
+        val place = AppLink.parse(link)
+        if (me == null) return say(if (place != null) L("Войдите, а\u00A0потом откройте ссылку ещё раз") else L("Войдите, а\u00A0потом откройте приглашение ещё раз"))
+        val elsewhere = AppLink.elsewhere(link, api?.base)
+        when (place) {
+            is AppLink.Play -> return run { if (has(place.id, elsewhere)) play(PlaybackRequest(titleId = place.id, episodeId = place.episode), at = place.at) }
+            is AppLink.Title -> return run { if (has(place.id, elsewhere)) { closePlayer(); jump = Route.Title(place.id) } }
+            null -> {}
+        }
         when (val i = Invite.parse(link, api?.base)) {
-            is Invite.Found.Room -> join(i.id)
+            is Invite.Found.Room -> join(i.id, elsewhere)
             Invite.Found.OtherServer -> say(L("Это приглашение на\u00A0другой сервер"))
             null -> {}
         }
+    }
+
+    /** Адрес в ссылке не наш: свой сервер под другим именем тайтл знает, чужой — нет */
+    private suspend fun has(title: String, elsewhere: Boolean): Boolean {
+        if (!elsewhere) return true
+        try { api?.call("GET", "/api/titles/$title"); return true } catch (e: ApiError) { if (e.isNotFound) say(L("Эта ссылка на\u00A0другой сервер")) else handle(e) }
+        return false
     }
 
     /** 401 посреди работы: вход отозвали на сайте */
@@ -452,13 +466,14 @@ class AppModel(val context: Application) {
 
     // Плеер
 
-    fun play(request: PlaybackRequest, room: Pair<String, Boolean>? = null) {
+    /** at — с этого места, а не с того, что помнит сервер */
+    fun play(request: PlaybackRequest, room: Pair<String, Boolean>? = null, at: Int? = null) {
         val api = api ?: return
         val old = player
         val p = PlayerModel(this, api, request)
         player = p
         playerVisible = true
-        go { old?.close(); p.start(room) }
+        go { old?.close(); p.start(room, at) }
     }
     fun play(t: PlayTarget) = play(PlaybackRequest(titleId = t.titleId, episodeId = t.episodeId))
     suspend fun closePlayer() {
@@ -499,10 +514,10 @@ class AppModel(val context: Application) {
     suspend fun openRoom(titleId: String, episode: String?) {
         try { api?.send<Room>("POST", "/api/rooms", if (episode != null) body("titleId" to titleId, "episodeId" to episode) else body("titleId" to titleId))?.let { enter(it, true) } } catch (e: ApiError) { handle(e) }
     }
-    suspend fun join(id: String) {
+    suspend fun join(id: String, elsewhere: Boolean = false) {
         // Уже там
         if (player?.together?.id == id) { playerVisible = true; return }
-        try { api?.get<Room>("/api/rooms/$id")?.let { enter(it, false) } } catch (e: ApiError) { if (e.isNotFound) say(L("Комната закрыта")) else handle(e) }
+        try { api?.get<Room>("/api/rooms/$id")?.let { enter(it, false) } } catch (e: ApiError) { if (e.isNotFound) say(if (elsewhere) L("Это приглашение на\u00A0другой сервер") else L("Комната закрыта")) else handle(e) }
     }
     private fun enter(r: Room, mine: Boolean) = play(PlaybackRequest(titleId = r.title.id, episodeId = r.episode?.id), r.id to mine)
 }
