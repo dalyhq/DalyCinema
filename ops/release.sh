@@ -83,7 +83,8 @@ sentry_release() {
   run="$(gh run list --repo "$repo" --workflow images.yml --branch "v$version" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
   [ -n "$run" ] || { echo "«Образы» для v$version ещё не собраны"; exit 1; }
   maps="$(mktemp -d)"
-  trap 'rm -rf "$maps"' EXIT
+  # Имя папки — сразу: при выходе из программы переменной функции уже нет
+  trap "rm -rf '$maps'" EXIT
   gh run download "$run" --repo "$repo" --pattern 'maps-*' --dir "$maps"
   sentry release view "dalynkaa/$name" > /dev/null 2>&1 || sentry release create "dalynkaa/$name" --project dalycinema --url "https://github.com/$repo/releases/tag/v$version"
   # Сайт собран отдельно для каждой архитектуры, имена файлов могут различаться
